@@ -1,3 +1,7 @@
+# v0.46.0 — Intelligent Regeneration
+
+- Regenerate selected components while preserving locked work. Reuse unchanged generated frames across exports with transition-aware invalidation.
+
 # v0.45.0 — Seamless Continuation
 
 - Preview and extend generated clips without restarting poses, prop physics or world animation. Preserve original motion timing and coast camera movement into the tail.

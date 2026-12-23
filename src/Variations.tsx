@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { variations, type Take } from "./takes";
-import type { Clip, Protection } from "./model";
+import type { Clip, Protection, Group } from "./model";
+import { selective } from "./regeneration";
 export function Variations({
   clip: c,
   locks,
@@ -22,8 +23,10 @@ export function Variations({
     () => variations(c, base, locks, round),
     [c, base, locks, round],
   );
+  const targets: Group[] = ["Camera", "Environment", "Performance"];
+  const [selected, change] = useState<Group[]>(targets);
   const all = [...options, ...saved],
-    take = all[index];
+    take = selective(c, all[index], selected, locks);
   const kept = index < options.length ? [...saved, take] : saved;
   return (
     <div>
@@ -48,7 +51,10 @@ export function Variations({
               </option>
             ))}
           </select>
-          {render(base?.scene ?? c.scene, frame)}
+          {render(
+            { ...(base?.scene ?? c.scene), frames: c.scene.frames },
+            frame,
+          )}
         </div>
         <div>
           <p>Compare take</p>
@@ -66,6 +72,31 @@ export function Variations({
           {render(take.scene, frame)}
         </div>
       </div>
+      <fieldset>
+        <legend>Regenerate only</legend>
+        {targets.map((g) => (
+          <label key={g}>
+            {g}
+            <input
+              type="checkbox"
+              aria-label={g}
+              disabled={c.locks.includes(g) || locks.includes(g)}
+              checked={
+                selected.includes(g) &&
+                !c.locks.includes(g) &&
+                !locks.includes(g)
+              }
+              onChange={(e) =>
+                change(
+                  e.target.checked
+                    ? [...selected, g]
+                    : selected.filter((v) => v !== g),
+                )
+              }
+            />
+          </label>
+        ))}
+      </fieldset>
       <label>
         Source frame {frame}
         <input
