@@ -4,6 +4,12 @@ export function sound(
   t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
 ) {
   const n = total(t.clips) * samplesPerFrame;
+  const bytes = wave(n);
+  const d = new DataView(bytes.buffer);
+  if (t.tracks?.some((a) => a.foley)) return bytes;
+  return synth(t, bytes, d);
+}
+export function wave(n: number) {
   const bytes = new Uint8Array(44 + n * 4),
     d = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("RIFF    WAVEfmt "));
@@ -23,7 +29,13 @@ export function sound(
     [34, 16],
   ])
     d.setUint16(i, v, true);
-  if (t.tracks?.some((a) => a.foley)) return bytes;
+  return bytes;
+}
+function synth(
+  t: Pick<Runtime, "clips">,
+  bytes: Uint8Array<ArrayBuffer>,
+  d: DataView,
+) {
   let offset = 44;
   for (const { scene: s, start, end, media } of t.clips) {
     if (media) {

@@ -212,6 +212,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  music?: import("./music").Song[];
   voices?: import("./voices").Voice[];
   independentLighting?: boolean;
   planning?: import("./planning").Planning;

@@ -93,7 +93,11 @@ export function enforce(before: Project, after: Project) {
     deny("Bible");
   if (locks.includes("Catalog") && different(before.assets, after.assets))
     deny("Catalog");
-  if (locks.includes("Audio") && different(before.voices, after.voices))
+  if (
+    locks.includes("Audio") &&
+    (different(before.voices, after.voices) ||
+      different(before.music, after.music))
+  )
     deny("Audio");
   if (
     locks.includes("Sequence") &&

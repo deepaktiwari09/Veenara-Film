@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Music Studio
+
+Catalog → Music Studio imports local songs or composes a stereo score for up to three minutes. Follow scene chooses motifs by mood and doubles subdivisions for running; each cut starts a new phrase. Choose a direction to override the mood. Onset detection estimates tempo from repeated attacks. Audition, align an onset to the playhead or save the library for other timelines. Project packs carry the audio and markers.
+
 ## Spatial Audio
 
 Sound Director → Spatial Audio adjusts stereo width, stage scale, occlusion, reflection send and room size. The listener follows camera translation, roll and zoom. Distance changes drive Doppler and attenuation in the director mixer. Resolved pillars, screens, trees and rocks between a source and the listener reduce level and high frequencies. Hidden and broken layers do not block sound. Reset acoustics restores automatic indoor/outdoor sends.

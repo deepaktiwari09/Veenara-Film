@@ -103,6 +103,7 @@ import { BatchStudio } from "./BatchStudio";
 import { VoiceStudio } from "./VoiceStudio";
 import { SpeechStudio } from "./SpeechStudio";
 import { SoundDirector } from "./SoundDirector";
+import { MusicStudio } from "./MusicStudio";
 import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
@@ -787,6 +788,7 @@ function Studio({
         ...(!busy && !p.locks?.includes("Audio")
           ? [
               "Sound Director",
+              "Music Studio",
               "Voice Studio",
               ...(t.cues?.length ? ["Voice Generation"] : []),
             ]
@@ -1519,6 +1521,12 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <button
+                        disabled={!!busy || p.locks?.includes("Audio")}
+                        onClick={() => openModal("Music Studio")}
+                      >
+                        Music Studio
+                      </button>
                       <button
                         disabled={!!busy || p.locks?.includes("Audio")}
                         onClick={() => openModal("Sound Director")}
@@ -2475,6 +2483,21 @@ function Studio({
                     (_, __, t) => extend(t, index, extra),
                     offset + length(c),
                   )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Music Studio" ? (
+            <MusicStudio
+              p={p}
+              t={t}
+              frame={frame}
+              save={(songs, track) => {
+                if (
+                  edit((_, p, t) => {
+                    p.music = songs;
+                    if (track) (t.tracks ??= []).push(track);
+                  })
                 )
                   D("");
               }}

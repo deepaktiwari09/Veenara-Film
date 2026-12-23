@@ -1,3 +1,7 @@
+# v0.55.0 — Music Studio
+
+- Build a project music library, estimate tempo and place detected attacks at the playhead. Compose original scores from shot moods, movement and cut timing.
+
 # v0.54.0 — Spatial Audio
 
 - Follow the moving camera with distance and Doppler, model foreground occlusion, and adjust stereo spread, room reflections and stage scale.

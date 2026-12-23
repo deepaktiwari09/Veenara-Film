@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { song } from "./music";
 import { z } from "zod";
 import { planningSchema } from "./planning";
 import { draftSchema } from "./writing";
@@ -73,6 +74,7 @@ const asset = snapshot
   );
 const projectData = z.object({
   voices: z.array(voiceSchema).optional(),
+  music: z.array(song).optional(),
   independentLighting: z.boolean().optional(),
   planning: planningSchema.optional(),
   profile: profileSchema.optional(),
@@ -177,6 +179,7 @@ const header = z.object({
 function refs(p: Project) {
   return [
     ...(p.voices ?? []).flatMap((v) => (v.sample ? [v.sample] : [])),
+    ...(p.music ?? []),
     ...p.assets.flatMap((a) =>
       [a, ...(a.history ?? [])].flatMap<{ key: string }>((v) =>
         v.media ? [v.media] : v.sound ? [v.sound] : [],
