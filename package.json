@@ -1,6 +1,6 @@
 {
   "name": "video-agent-studio",
-  "version": "0.88.0",
+  "version": "0.89.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "canvaskit-wasm": "0.42.0",
+    "gsap": "3.13.0",
     "idb-keyval": "^6.3.0",
     "lucide-react": "latest",
     "react": "^19",

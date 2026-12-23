@@ -50,6 +50,7 @@ mod agents;
 mod chapters;
 mod blender;
 mod comfy;
+mod hyper;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -296,6 +297,7 @@ fn main() {
             blender::blender_job,
             comfy::comfy,
             comfy::still_clip,
+            hyper::hyper_project,
             lab
         ])
         .run(tauri::generate_context!())

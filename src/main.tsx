@@ -72,6 +72,7 @@ import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
 import { BlenderStudio } from "./BlenderStudio";
 import { ComfyStudio } from "./ComfyStudio";
+import { HyperStudio } from "./HyperStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -1596,6 +1597,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("HyperFrames Integration")}
+                  >
+                    HyperFrames Integration
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy}
@@ -3224,6 +3233,13 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "HyperFrames Integration" ? (
+            <HyperStudio
+              t={t}
+              save={(items) => {
+                if (edit((_, __, t) => (t.graphics = items))) D("");
               }}
             />
           ) : modal === "ComfyUI Integration" ? (

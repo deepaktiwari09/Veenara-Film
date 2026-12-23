@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## HyperFrames Integration
+
+Storyboard → HyperFrames Integration turns shot titles and scripts or timeline graphics into an editable motion-graphics project. Scrub the Studio approximation, adjust text and export `index.html`, local GSAP, timed HTML sub-compositions and `graphics.json`. Open the folder with HyperFrames for final layout and rendering. Load the JSON on another timeline to reuse the designs. Original footage and sound are separate from this graphics pass.
+
 ## ComfyUI Integration
 
 Storyboard → ComfyUI Integration loads a trusted API-format workflow on a running loopback server. Bind exact node input strings `$prompt`, `$seed` and `$reference` (an existing ComfyUI input image) for text-to-image or image-to-video. Studio checks the queue and available node classes, submits once, and monitors the returned ID. Resume monitoring by ID. Stopping monitoring leaves the server queue alone. Import MP4/WebM or a 90-frame still from a PNG, JPEG or WebP output. Original files remain on the server. The bridge requires compatible installed workflows and models.

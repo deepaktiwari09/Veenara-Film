@@ -1,3 +1,7 @@
+# v0.89.0 — HyperFrames Integration
+
+- Export motion graphics and shot explainers as editable HyperFrames HTML compositions and reuse graphics manifests across timelines.
+
 # v0.88.0 — ComfyUI Integration
 
 - Bind local image and video workflows, check node availability, submit and monitor GPU jobs and ingest outputs. Tested against an isolated API fixture; model inference is workflow-dependent.
