@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { sourceAt } from "./engine/remap";
 import { evaluate, place } from "./engine/curves";
 const cache = new FrameCache();
 export { draw, sound };
@@ -35,7 +36,8 @@ export async function render(
   try {
     for (let frame = 0; frame < n; frame++) {
       signal.throwIfAborted();
-      const { c, local, index } = locate(t.clips, frame);
+      const { c, local: output, index } = locate(t.clips, frame),
+        local = sourceAt(c, output);
       const key = frameKey(
         { clips: t.clips, index },
         local,
@@ -43,14 +45,14 @@ export async function render(
         device.name,
       );
       const stack = layers(t.video, frame);
-      const layered = stack.length || c.keys?.length;
+      const layered = stack.length || c.keys?.length || c.timeMap;
       let data = layered ? undefined : cache.get(key);
       if (data) reused++;
       else {
         if (c.media) await reader.frame(canvas, c.media.key, local);
         else {
           device.draw(exposureBase(c.scene), local);
-          composite(canvas, c.scene, local, { clips: t.clips, index });
+          composite(canvas, c.scene, local, { clips: t.clips, index, output });
         }
         if (c.keys?.length) {
           const ctx = canvas.getContext("2d")!,

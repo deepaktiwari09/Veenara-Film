@@ -12,7 +12,8 @@ export function compile(t: Timeline) {
     ...(t.video ? { video: t.video } : {}),
     name: t.name,
     ratio: t.ratio,
-    clips: t.clips.map(({ scene, start, end, media, keys }) => ({
+    clips: t.clips.map(({ scene, start, end, media, keys, timeMap }) => ({
+      ...(timeMap ? { timeMap } : {}),
       ...(keys ? { keys } : {}),
       scene,
       start,

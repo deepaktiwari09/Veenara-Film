@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Speed Studio
+
+Speed maps output frames to source frames without changing shot length. Reverse the shot, freeze the current frame, or start with a smooth ramp. Scrub and pin source frames for custom motion. Embedded audio follows the map with pitch changes and is silent on holds. Separate audio tracks stay anchored. Re-render Foley after retiming.
+
 ## Keyframe Studio
 
 Keys edits the selected V1 shot in source frames. Set a starting key, scrub and change position (percent of frame), rotation (degrees), scale or opacity to create another key. Interpolation belongs to the outgoing key; Bézier A/B adjust its two progress handles. The graph follows the last edited property. Keyframes follow trims, splits and copies to higher lanes. Camera locks protect the transform.

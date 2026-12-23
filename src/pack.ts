@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { remap } from "./engine/remap";
 import { curve } from "./engine/curves";
 import { videoLane } from "./engine/runtime";
 import { gag } from "./engine/comedy";
@@ -127,6 +128,7 @@ const projectData = z.object({
                 ...range,
                 nested: z.int().nonnegative().optional(),
                 keys: curve.optional(),
+                timeMap: remap.optional(),
                 takes: z
                   .array(
                     z.object({

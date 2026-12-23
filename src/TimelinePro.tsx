@@ -106,6 +106,7 @@ export function TimelinePro({
                       opacity: 1,
                       shot: structuredClone({
                         keys: t.clips[source].keys,
+                        timeMap: t.clips[source].timeMap,
                         scene,
                         start,
                         end: Math.min(end, start + n - at),

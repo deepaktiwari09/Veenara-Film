@@ -1,5 +1,6 @@
 import { total, fps, samplesPerFrame, sampleRate } from "./scene";
 import type { Runtime } from "./runtime";
+import { timeAt } from "./remap";
 export function sound(
   t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
 ) {
@@ -37,7 +38,8 @@ function synth(
   d: DataView,
 ) {
   let offset = 44;
-  for (const { scene: s, start, end, media } of t.clips) {
+  for (const c of t.clips) {
+    const { scene: s, start, end, media } = c;
     if (media) {
       offset += (end - start) * (samplesPerFrame * 4);
       continue;
@@ -45,7 +47,17 @@ function synth(
     const hz = { City: 65, Forest: 110, Laboratory: 82, Observatory: 98 }[
       s.setting
     ];
-    for (let i = start * samplesPerFrame; i < end * samplesPerFrame; i++) {
+    for (let j = start * samplesPerFrame; j < end * samplesPerFrame; j++) {
+      const i = c.timeMap
+        ? timeAt(c, j / samplesPerFrame) * samplesPerFrame
+        : j;
+      if (
+        c.timeMap &&
+        i === timeAt(c, (j + 1) / samplesPerFrame) * samplesPerFrame
+      ) {
+        offset += 4;
+        continue;
+      }
       const sec = i / sampleRate,
         phase = sec * 2 * Math.PI,
         u = Math.min(1, i / ((s.sourceSpan ?? s.frames) * samplesPerFrame)),
@@ -81,8 +93,8 @@ function synth(
         s.volume *
         Math.min(
           1,
-          (i - start * samplesPerFrame) / 500,
-          (end * samplesPerFrame - i) / 500,
+          (j - start * samplesPerFrame) / 500,
+          (end * samplesPerFrame - j) / 500,
         );
       for (const pan of [0.65, 1]) {
         d.setInt16(offset, gain * (bed + air + pan * ping), true);

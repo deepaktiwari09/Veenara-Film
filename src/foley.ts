@@ -2,6 +2,7 @@ import { sizes, total, type Timeline } from "./model";
 import { pose } from "./engine/stage";
 import { cameraView } from "./engine/camera";
 import { bridge } from "./transition";
+import { sourceAt } from "./engine/remap";
 import { performer } from "./director";
 import { faceAt } from "./engine/expression";
 import { sway } from "./engine/wardrobe";
@@ -133,7 +134,8 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       activation: 0.25,
     };
     const blockers = resolveWorld(s.world ?? []);
-    for (let f = c.start; f < c.end; f++, frame++) {
+    for (let out = c.start; out < c.end; out++, frame++) {
+      const f = sourceAt(c, out);
       const p = pose(s, f, w, h),
         v = cameraView(s, p);
       const z = (260 * Math.min(w / 410, h / 540)) / v.z;
@@ -186,7 +188,10 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
           -80,
           s.machinery === "Gears" ? 1 : 0.3 + Math.abs(s.wind ?? 0),
         );
-      if (t.director?.impacts !== false) {
+      if (
+        t.director?.impacts !== false &&
+        (out === c.start || sourceAt(c, out - 1) !== f)
+      ) {
         const add = (
           sound: string,
           other: string,
@@ -303,7 +308,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
               ? p.lift
               : 0,
         );
-      if (f === c.end - 1 && bridge({ clips: t.clips, index }, f))
+      if (out === c.end - 1 && bridge({ clips: t.clips, index }, out))
         emit("@transition", v.x, -v.y, z, Math.min(15, s.bridgeFrames ?? 6));
     }
   }

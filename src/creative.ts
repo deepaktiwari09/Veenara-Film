@@ -74,6 +74,7 @@ function changed(c: Clip, next: Clip, g: Group) {
   return (
     groups[g].some((k) => fieldChanged(c.scene, next.scene, k)) ||
     (g === "Camera" && different(c.keys, next.keys)) ||
+    (g === "Timing" && different(c.timeMap, next.timeMap)) ||
     (g === "Timing" && (c.start !== next.start || c.end !== next.end))
   );
 }

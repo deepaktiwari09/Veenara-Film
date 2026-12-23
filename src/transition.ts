@@ -6,7 +6,11 @@ export function exposureBase(s: Scene): Scene {
   return s.motionBlur ? { ...s, caption: false, fade: false } : s;
 }
 type Shot = { scene: Scene; start: number; end: number; media?: unknown };
-export type CutContext = { clips: readonly Shot[]; index: number };
+export type CutContext = {
+  clips: readonly Shot[];
+  index: number;
+  output?: number;
+};
 export function bridge({ clips, index }: CutContext, frame: number) {
   const shot = clips[index],
     next = clips[index + 1],
@@ -93,7 +97,7 @@ export function composite(
   if (scene.motionBlur)
     overlay(canvasPainter(canvas), canvas.width, canvas.height, scene, f);
   if (!context) return;
-  const cut = bridge(context, f);
+  const cut = bridge(context, context.output ?? f);
   if (!cut) return;
   const { mode, weight: t, next } = cut;
   const c = canvas.getContext("2d")!,

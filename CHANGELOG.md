@@ -1,3 +1,7 @@
+# v0.62.0 — Speed Studio
+
+- Reverse, freeze or ramp footage with editable source pins, synchronized embedded audio and trim-safe time maps.
+
 # v0.61.0 — Keyframe Studio
 
 - Edit source-frame transforms and opacity with curve previews and six interpolation modes across generated and imported footage.

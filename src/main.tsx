@@ -107,6 +107,8 @@ import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
 import { KeyframeStudio } from "./KeyframeStudio";
+import { SpeedStudio } from "./SpeedStudio";
+import { sourceAt } from "./engine/remap";
 import { styleAt } from "./engine/curves";
 import { PrecisionEditor } from "./PrecisionEditor";
 import { SequenceManager, type SequenceAction } from "./SequenceManager";
@@ -287,7 +289,7 @@ function Frame({
   useLayoutEffect(() => {
     if (backend === "Canvas" && ref.current) ref.current.title = "Canvas";
     repaint();
-  }, [s, f, width, ratio, media, backend, cut?.clips, cut?.index]);
+  }, [s, f, width, ratio, media, backend, cut?.clips, cut?.index, cut?.output]);
   if (media) return <img src={media.thumb} alt={media.name} />;
   return (
     <canvas
@@ -468,7 +470,8 @@ function Studio({
     cs = t.clips,
     n = total(cs),
     frame = Math.min(n - 1, pos),
-    { c, index, local, offset } = locate(cs, frame),
+    { c, index, local: outputFrame, offset } = locate(cs, frame),
+    local = sourceAt(c, outputFrame),
     s = c.scene;
   const liveTarget = useRef("");
   liveTarget.current = JSON.stringify([
@@ -805,6 +808,7 @@ function Studio({
               "Precision Editing",
               "Sequence Manager",
               "Keyframe Studio",
+              "Speed Studio",
             ]
           : []),
         ...(!busy && !p.locks?.includes("Audio")
@@ -1976,7 +1980,7 @@ function Studio({
                       media={c.media}
                       frame={local}
                       ratio={t.ratio}
-                      play={play}
+                      play={play && !c.timeMap}
                     />
                   ) : (
                     <Live
@@ -1997,7 +2001,7 @@ function Studio({
                       {(scene) => (
                         <Frame
                           backend={prefs.renderer}
-                          cut={{ clips: cs, index }}
+                          cut={{ clips: cs, index, output: outputFrame }}
                           s={scene}
                           f={local}
                           ratio={t.ratio}
@@ -2024,7 +2028,7 @@ function Studio({
                         media={shot.media}
                         frame={local}
                         ratio={t.ratio}
-                        play={play}
+                        play={play && !shot.timeMap}
                       />
                     ) : (
                       <Frame
@@ -2515,6 +2519,17 @@ function Studio({
               >
                 Keys
               </button>
+              <button
+                disabled={
+                  !!busy ||
+                  c.locks.includes("Timing") ||
+                  p.locks?.includes("Timing")
+                }
+                title="Speed Studio"
+                onClick={() => openModal("Speed Studio")}
+              >
+                Speed
+              </button>
               <i />
               <button
                 title="Move left"
@@ -2659,6 +2674,31 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Speed Studio" ? (
+            <SpeedStudio
+              c={c}
+              at={outputFrame}
+              preview={(f) =>
+                c.media ? (
+                  <Movie
+                    media={c.media}
+                    frame={f}
+                    ratio={t.ratio}
+                    play={false}
+                  />
+                ) : (
+                  <Frame
+                    s={s}
+                    f={f}
+                    ratio={t.ratio}
+                    width={t.ratio === "9:16" ? 110 : 300}
+                  />
+                )
+              }
+              save={(map) => {
+                if (edit((_, __, ___, c) => (c.timeMap = map))) D("");
               }}
             />
           ) : modal === "Keyframe Studio" ? (

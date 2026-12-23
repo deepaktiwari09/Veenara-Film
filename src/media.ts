@@ -2,6 +2,7 @@ import { get, set } from "idb-keyval";
 import { comedy } from "./engine/comedy";
 import { channel, finishMix, flat } from "./engine/master";
 import { wave } from "./engine/sound";
+import { retime } from "./engine/remap";
 import { id, Media, length } from "./model";
 import type { Runtime } from "./engine/runtime";
 export async function decode(file: Blob) {
@@ -126,6 +127,7 @@ export async function mix(
     ...a,
     inPoint: 0,
     count: Infinity,
+    mapped: undefined as Runtime["clips"][number] | undefined,
   }));
   let at = 0;
   for (const c of t.clips) {
@@ -134,6 +136,7 @@ export async function mix(
         ...c.media,
         at,
         inPoint: c.start,
+        mapped: c.timeMap ? c : undefined,
         count: length(c),
         volume: c.scene.volume,
       });
@@ -147,6 +150,7 @@ export async function mix(
             ...shot.media,
             at,
             inPoint: shot.start,
+            mapped: shot.timeMap ? shot : undefined,
             count: length(shot),
             volume: shot.scene.volume,
           });
@@ -156,14 +160,19 @@ export async function mix(
     if (!a.volume) continue;
     const buffer = cache.get(a.key) ?? (await decode(await source(a.key)));
     cache.set(a.key, buffer);
-    const start = a.inPoint * 1600,
-      stop = Math.min(buffer.length, start + a.count * 1600);
+    const start = a.mapped ? 0 : a.inPoint * 1600,
+      stop = a.mapped
+        ? a.count * 1600
+        : Math.min(buffer.length, start + a.count * 1600);
     const file = stem ? wave(pcm.length / 2) : null;
     const samples = file ? new Int16Array(file.buffer, 44) : null;
     for (let ch = 0; ch < 2; ch++) {
-      const x = buffer.getChannelData(
+      const raw = buffer.getChannelData(
         Math.min(ch, buffer.numberOfChannels - 1),
       );
+      const x = a.mapped
+        ? retime(raw, a.mapped, a.mapped.start, a.mapped.end)
+        : raw;
       let j = 44 + 4 * a.at * 1600 + ch * 2;
       const process = channel(x.subarray(start, stop), a.strip ?? flat, ch);
       for (let i = start; i < stop && j + 1 < bytes.length; i++, j += 4) {

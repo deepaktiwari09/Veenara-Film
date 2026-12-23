@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { remap, sourceAt } from "./remap";
 import { curve } from "./curves";
 import { gag } from "./comedy";
 import { strip, mastering } from "./master";
@@ -10,6 +11,7 @@ const shot = z
   .strictObject({
     scene: schema,
     keys: curve.optional(),
+    timeMap: remap.optional(),
     start: frame,
     end: frame,
     media: source
@@ -53,7 +55,13 @@ export function layers(lanes: VideoLane[] | undefined, f: number) {
       (a) => a.at <= f && f - a.at < a.shot.end - a.shot.start,
     );
     return item && item.opacity > 0
-      ? [{ ...item, local: item.shot.start + f - item.at, i }]
+      ? [
+          {
+            ...item,
+            local: sourceAt(item.shot, item.shot.start + f - item.at),
+            i,
+          },
+        ]
       : [];
   });
 }
