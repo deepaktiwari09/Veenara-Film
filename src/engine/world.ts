@@ -1,5 +1,6 @@
 import type { Painter } from "./animation";
 import { drawProp } from "./props";
+import { gust } from "./living";
 import type { WorldNode, Scene } from "./scene";
 export function resolveWorld(nodes: WorldNode[]) {
   const index = new Map(nodes.map((n) => [n.id, n]));
@@ -52,6 +53,9 @@ export function paintWorld(
     const color = n.color;
     switch (n.kind) {
       case "Tree":
+        c.translate(0, 92);
+        c.rotate(gust(s, f) * 0.15);
+        c.translate(0, -92);
         c.rect(-10, -40, 20, 132, "#312137");
         for (let i = 0; i < 3; i++)
           c.poly([-64, 42 - i * 42, 0, -76 - i * 42, 64, 42 - i * 42], color);

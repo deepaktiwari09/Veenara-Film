@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Living Environments
+
+Open **Living Environments** under Environment. Set rain, snow, drifting leaves or mist and adjust intensity. Wind changes drift, World Builder tree sway and loose clothing. Add birds, fireflies or traffic outside. Place a windmill outdoors or gears indoors with Machine X. Activity speed zero freezes machines and background activity while weather continues.
+
 ## Physics Engine
 
 Set Interaction Studio to **Off**, choose a prop, then open **Physics Studio** under Prop. Choose Release to detach the prop at a source frame, or Collision to add a movable orb. Throw X and Y are world units per second; use zero for a drop. Gravity is units per second squared. Restitution controls bounce, friction slows floor motion and mass ratio sets the orb’s mass relative to the prop. The solver uses circular bounds, a floor at Y 191 and walls at X ±390. The World Builder scenery is decorative. Select Off to restore the original attachment.

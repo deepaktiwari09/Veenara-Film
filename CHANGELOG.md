@@ -1,3 +1,8 @@
+# v0.21.0 — Living Environments
+
+- Layer rain, snow, leaves or mist behind room windows, and direct wind across particles, trees and clothing.
+- Add animated traffic, flocks, fireflies, windmills or interlocking gears with seekable motion.
+
 # v0.20.0 — Physics Engine
 
 - Release a prop from an animated attachment, throw it, bounce off the floor and walls or transfer momentum to a second body.

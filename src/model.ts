@@ -10,6 +10,7 @@ import {
   motion,
   behavior,
   environments,
+  living,
   propDesign,
   interactions,
   physics,
@@ -55,6 +56,7 @@ export const groups = {
     ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
   ],
   Environment: [
+    ...(Object.keys(living) as (keyof typeof living)[]),
     "world",
     "setting",
     "sky",

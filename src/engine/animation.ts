@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { outdoors, gears } from "./living";
 import { resolveWorld, paintWorld } from "./world";
 import { drawProp } from "./props";
 import { exterior, interior } from "./environment";
@@ -98,8 +99,10 @@ export function paint(
     );
   c.halo(157, -121, 175, "#ffe3b885");
   c.dot(157, -121, 52, paper);
-  if (s.landscape && s.landscape !== "Classic") exterior(c, s);
-  else {
+  if (s.landscape && s.landscape !== "Classic") {
+    exterior(c, s);
+    outdoors(c, s, f);
+  } else {
     for (let i = -12; i < 12; i++) {
       let x = i * 90,
         y = 60 + Math.cos(i * 27) * 45;
@@ -138,6 +141,7 @@ export function paint(
           s.setting === "Forest" ? "#163f46" : "#302841",
         );
     }
+    outdoors(c, s, f);
     if (s.setting === "Observatory" || s.setting === "Laboratory") {
       c.ring(0, 70, 350, 50, ink);
       for (let i = -5; i <= 5; i++)
@@ -187,6 +191,7 @@ export function paint(
     }
   }
   interior(c, s);
+  gears(c, s, f);
   c.rect(-1200, 191, 2400, 950, ink);
   const world = resolveWorld(s.world ?? []);
   paintWorld(c, s, f, pan, world, false);

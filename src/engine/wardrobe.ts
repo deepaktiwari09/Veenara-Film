@@ -1,4 +1,5 @@
 import type { Painter } from "./animation";
+import { gust } from "./living";
 import { fps, type Scene } from "./scene";
 
 const ink = "#17182d";
@@ -15,7 +16,8 @@ export function sway(s: Scene, f: number) {
     ((s.fabricMotion ?? 0.7) *
       10 *
       Math.sin(t * frequency - Math.atan2(damping, elastic))) /
-    Math.hypot(elastic, damping)
+      Math.hypot(elastic, damping) +
+    gust(s, f) * 0.35 * (s.fabricMotion ?? 0.7)
   );
 }
 export function clothes(c: Painter, s: Scene) {

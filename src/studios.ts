@@ -10,6 +10,20 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Living Environments",
+    group: "Environment",
+    defaults: {
+      weather: "Clear",
+      intensity: 0.65,
+      wind: 0,
+      activity: "None",
+      machinery: "None",
+      machineX: -150,
+      activitySpeed: 1,
+    },
+    hint: "Weather and activity sit outside room windows. Wind moves trees and loose clothing. Speed controls background activity and machinery.",
+  },
+  {
     name: "Physics Studio",
     group: "Prop",
     defaults: {

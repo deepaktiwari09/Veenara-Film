@@ -9,6 +9,15 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const living = {
+  weather: z.enum(["Clear", "Snow", "Rain", "Leaves", "Mist"]).optional(),
+  intensity: z.number().min(0).max(1).optional(),
+  wind: z.number().min(-1).max(1).optional(),
+  machinery: z.enum(["None", "Windmill", "Gears"]).optional(),
+  machineX: z.number().min(-480).max(480).optional(),
+  activity: z.enum(["None", "Birds", "Traffic", "Fireflies"]).optional(),
+  activitySpeed: z.number().min(0).max(3).optional(),
+};
 export const physics = {
   simulation: z.enum(["Off", "Release", "Collision"]).optional(),
   releaseFrame: z.int().min(0).max(17999).optional(),
@@ -169,6 +178,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...living,
   ...physics,
   ...interactions,
   world: worldSchema.optional(),
