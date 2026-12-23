@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { inspect, inspectSources, type Report } from "./quality";
 import { total, type Timeline } from "./model";
 import { source } from "./media";
+import { visualQA } from "./visualQA";
 export function QualityInspector({
   t,
   go,
@@ -14,14 +15,19 @@ export function QualityInspector({
     [level, filter] = useState("All"),
     [run, again] = useState(0),
     [busy, lock] = useState(true),
+    [progress, update] = useState(""),
     [error, report] = useState("");
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     lock(true);
     report("");
     async function scan() {
       const result = inspect(t);
       result.push(await inspectSources(t, source));
+      if (!active) return;
+      set([...result]);
+      result.push(await visualQA(t, update, controller.signal));
       if (active) set(result);
     }
     void scan()
@@ -33,6 +39,7 @@ export function QualityInspector({
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [t, run]);
   const rows = reports.flatMap((r) =>
@@ -48,7 +55,7 @@ export function QualityInspector({
       <p role="status">
         {error ||
           (busy
-            ? "Inspecting…"
+            ? progress || "Inspecting…"
             : `${reports.length} stages · ${rows.filter((f) => f.severity === "Error").length} errors · ${rows.filter((f) => f.severity === "Review").length} review flags`)}
       </p>
       <button disabled={busy} onClick={() => again(run + 1)}>

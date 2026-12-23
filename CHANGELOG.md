@@ -1,3 +1,7 @@
+# v0.73.0 — Visual QA
+
+- Scan composited frames for flashes, exposure, clipping, coverage and render failures, with frame links and cancellable progress.
+
 # v0.72.0 — Animation QA
 
 - Evaluate animated contacts, planted feet, grip, weight transfer, collisions and continuity at timeline frames.

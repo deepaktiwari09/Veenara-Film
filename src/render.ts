@@ -23,6 +23,7 @@ export async function render(
   signal: AbortSignal,
   backend: Backend = "Skia Auto",
   proxy = false,
+  inspect?: (canvas: HTMLCanvasElement, frame: number, index: number) => void,
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -31,6 +32,11 @@ export async function render(
   if (n > 18000) throw Error("Export up to ten minutes at a time");
   if (t.captions) for (const c of t.clips) c.scene.caption = false;
   [canvas.width, canvas.height] = sizes[t.ratio];
+  if (inspect) {
+    const scale = 320 / Math.max(canvas.width, canvas.height);
+    canvas.width = Math.round(canvas.width * scale);
+    canvas.height = Math.round(canvas.height * scale);
+  }
   const reader = new Reader();
   const readers = new Map<number, Reader>();
   const overlay = document.createElement("canvas");
@@ -51,6 +57,7 @@ export async function render(
       );
       const stack = layers(t.video, frame);
       const layered =
+        inspect ||
         c.grade ||
         t.captions ||
         stack.length ||
@@ -98,6 +105,14 @@ export async function render(
         }
         if (t.graphics) paintGraphics(canvas, t.graphics, frame);
         if (t.captions) paintCaptions(canvas, t.captions, frame);
+        if (inspect) {
+          inspect(canvas, frame, index);
+          if (frame % 12 === 0) {
+            progress(`Analyzing frame ${frame + 1} / ${n}`);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+          continue;
+        }
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
         if (!layered) cache.put(key, data);
       }
@@ -110,6 +125,7 @@ export async function render(
         `Rendering ${frame + 1} / ${n} · ${device.name} · ${reused} reused`,
       );
     }
+    if (inspect) return device.name;
     const bytes = await mix(t, sound(t)),
       chunks = [];
     for (let i = 0; i < bytes.length; i += 24576)
@@ -129,6 +145,6 @@ export async function render(
     device.close();
     reader.close();
     for (const r of readers.values()) r.close();
-    await invoke("clean", { job }).catch(() => {});
+    if (!inspect) await invoke("clean", { job }).catch(() => {});
   }
 }
