@@ -7,15 +7,15 @@ import { composite, exposureBase } from "./transition";
 import { sound } from "./engine/sound";
 import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
-import { FrameCache, frameKey } from "./regeneration";
+import { compositionKey } from "./regeneration";
+import { cache } from "./smartCache";
 import { layers } from "./engine/runtime";
 import { correct } from "./engine/grade";
 import { paintCaptions } from "./engine/captions";
-import { paintGraphics, entrance } from "./engine/graphics";
+import { paintGraphics } from "./engine/graphics";
 import { maskAt } from "./engine/compositing";
 import { sourceAt } from "./engine/remap";
 import { evaluate, place } from "./engine/curves";
-const cache = new FrameCache();
 export { draw, sound };
 export async function render(
   timeline: Timeline,
@@ -51,22 +51,11 @@ export async function render(
       signal.throwIfAborted();
       const { c, local: output, index } = locate(t.clips, frame),
         local = sourceAt(c, output);
-      const key = frameKey(
-        { clips: t.clips, index },
-        local,
-        t.ratio,
-        device.name,
-      );
       const stack = layers(t.video, frame);
-      const layered =
-        inspect ||
-        c.grade ||
-        t.captions ||
-        stack.length ||
-        c.keys?.length ||
-        c.timeMap ||
-        t.graphics?.some((g) => entrance(g, frame));
-      let data = layered ? undefined : cache.get(key);
+      const key = inspect
+        ? null
+        : compositionKey(t, index, output, frame, stack, device.name);
+      let data = await cache.get(key);
       if (data) reused++;
       else {
         if (c.media) await reader.frame(canvas, c.media.key, local);
@@ -116,7 +105,7 @@ export async function render(
           continue;
         }
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
-        if (!layered) cache.put(key, data);
+        await cache.put(key, data);
       }
       await invoke("put", {
         frame,

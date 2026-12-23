@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Smart Cache
+
+Generated MP4 frames reuse matching dependencies across exports and restarts. Keys include source time, transition neighbors, grades, transforms, visible generated layers and active captions and graphics. Imported video, QA and audio bypass reuse. The cache uses 128 MiB of in-memory LRU storage and 2,048 replaceable local disk slots for small frames. Export → Clear render cache removes cached renders without touching sources.
+
 ## Render Manager
 
 Export → Queue MP4 snapshots the current timeline for background export. Close the dialog and keep editing; reopen Export for frame counts, output paths, pause, resume and cancellation. Jobs run serially per window, with up to 20 recent results. Pause and cancellation take effect at checkpoints before final encoding. Keep the window open until completion.

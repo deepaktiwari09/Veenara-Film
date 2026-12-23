@@ -64,6 +64,7 @@ import {
   id,
 } from "./model";
 import { draw, render, sound } from "./render";
+import { cache as smartCache } from "./smartCache";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
 import {
@@ -3680,6 +3681,24 @@ function Studio({
                 Export timeline MP4
               </button>
               <h4>Render Manager</h4>
+              <p>
+                Smart Cache · {smartCache.count} frames in memory · local disk
+                reuse
+              </p>
+              <button
+                disabled={!!pending}
+                onClick={() =>
+                  void smartCache
+                    .clear()
+                    .then(() => {
+                      showJobs([...jobs]);
+                      S("Render cache cleared");
+                    })
+                    .catch((e) => S(String(e)))
+                }
+              >
+                Clear render cache
+              </button>
               <p>
                 Background jobs use a snapshot. Keep this project window open.
                 Pause and cancel apply at frame boundaries until final encoding.

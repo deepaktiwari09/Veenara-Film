@@ -3,6 +3,32 @@ import test from "node:test";
 import { project } from "../src/model";
 import { variations } from "../src/takes";
 import { frameKey, FrameCache, selective } from "../src/regeneration";
+import { compositionKey } from "../src/regeneration";
+import { compile } from "../src/runtimeBridge";
+import { neutral } from "../src/engine/grade";
+import { standard } from "../src/engine/captions";
+test("Composited cache invalidates only affected captions and grades and promotes recent hits", () => {
+  const t = compile(project("Cache").timelines[0]);
+  t.captions = {
+    ...standard,
+    lines: [{ at: 10, end: 20, starts: [], text: "First" }],
+  };
+  const key = (f: number) => compositionKey(t, 0, f, f, [], "Canvas");
+  const first = key(0),
+    active = key(10);
+  t.captions.lines[0].text = "Second";
+  assert.equal(first, key(0));
+  assert.notEqual(active, key(10));
+  t.clips[0].grade = { ...neutral, exposure: 0.2 };
+  assert.notEqual(first, key(0));
+  const lru = new FrameCache(8);
+  lru.put("a", "1");
+  lru.put("b", "2");
+  lru.get("a");
+  lru.put("c", "3");
+  assert.equal(lru.get("b"), undefined);
+  assert.equal(lru.get("a"), "1");
+});
 test("Frame dependencies include visible bridges but ignore sound and editorial metadata", () => {
   const { clips } = project("Cut", true).timelines[0];
   clips[0].scene.transition = "Dissolve";

@@ -1,3 +1,7 @@
+# v0.80.0 — Smart Cache
+
+- Reuse generated composites across exports with per-frame dependency tracking, bounded disk storage, LRU memory and manual clearing.
+
 # v0.79.0 — Render Manager
 
 - Queue independent timeline snapshots for background MP4 export with progress, pause, resume, cancellation and result history.
