@@ -94,6 +94,7 @@ import { ScriptStudio } from "./ScriptStudio";
 import { commitDraft } from "./writing";
 import { StoryStudio } from "./StoryStudio";
 import { BoardStudio } from "./BoardStudio";
+import { AnimaticStudio } from "./AnimaticStudio";
 import { SeriesStudio } from "./SeriesStudio";
 import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
@@ -769,7 +770,10 @@ function Studio({
       ...[
         "Projects",
         ...(!busy && !p.locks?.includes("Sequence")
-          ? ["Storyboard Studio"]
+          ? [
+              "Storyboard Studio",
+              ...(t.board?.length ? ["Animatic Studio"] : []),
+            ]
           : []),
         ...(!busy && !p.locks?.includes("Script")
           ? ["Script Studio", "Story Intelligence"]
@@ -1406,6 +1410,18 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={
+                      !!busy ||
+                      !t.board?.length ||
+                      p.locks?.includes("Sequence")
+                    }
+                    onClick={() => openModal("Animatic Studio")}
+                  >
+                    Animatic Studio
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy || p.locks?.includes("Sequence")}
@@ -2329,7 +2345,26 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Storyboard Studio" ? (
+          {modal === "Animatic Studio" && t.board?.length ? (
+            <AnimaticStudio
+              timeline={t}
+              locked={!!p.locks?.includes("Audio")}
+              save={(next, convert) => {
+                if (
+                  edit(
+                    (_, p, t) => {
+                      t.board = structuredClone(next.board);
+                      if (convert) p.timelines.push(next);
+                    },
+                    convert ? 0 : frame,
+                  )
+                ) {
+                  if (convert) T(p.timelines.length);
+                  D("");
+                }
+              }}
+            />
+          ) : modal === "Storyboard Studio" ? (
             <BoardStudio
               timeline={t}
               save={(board) => {

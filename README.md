@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Animatic Studio
+
+After saving a board, open Animatic Studio from Storyboard. Scrub the rough cut, adjust individual panel durations and preview against an existing track or temporary local audio file. Save timing to the board or convert to independent editable clips in a new timeline. Annotations become clip notes. Temporary audio stays in the preview; copying original timeline tracks is optional.
+
 ## Storyboard Studio
 
 Open Storyboard Studio from the Storyboard tab. Each nonblank script line generates an editable panel using timeline character and environment references. Review the original line, switch framing, adjust acting, props and setting, and annotate, duplicate or reorder panels. Save the board separately from the cut. Rebuild explicitly after script changes. Sequence locks protect boards.

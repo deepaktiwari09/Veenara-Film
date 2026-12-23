@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { animatic } from "../src/animatic";
+import { panels } from "../src/boards";
+import { project, locate, total } from "../src/model";
+test("Rough cut timing survives independent conversion with guide tracks opt-in", () => {
+  const t = project("Bay").timelines[0];
+  t.script = "Kai: Wait\n[The boat slips]";
+  t.tracks = [{ key: "local", name: "Voice", at: 0, volume: 1 }];
+  const board = panels(t);
+  board[0].scene.frames = 21;
+  const cut = animatic(t, board, false);
+  assert.equal(locate(cut.clips, 21).index, 1);
+  assert.equal(total(cut.clips), 21 + board[1].scene.frames);
+  assert.equal(cut.clips[1].scene.lipMode, "Off");
+  assert.equal(cut.tracks?.length, 0);
+  assert.equal(animatic(t, board, true).tracks!.length, 1);
+  cut.clips[0].scene.frames = 8;
+  assert.equal(board[0].scene.frames, 21);
+});

@@ -1,3 +1,8 @@
+# v0.39.0 — Animatic Studio
+
+- Preview animated storyboard sequences against guide audio and adjust panel timing in frames.
+- Convert panels, notes and optional original tracks into an independent timeline.
+
 # v0.38.0 — Storyboard Studio
 
 - Generate editable storyboard panels from script lines and story map reveals. Compare framing alternatives, annotate and resequence panels independently of the timeline cut.
