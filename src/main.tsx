@@ -65,6 +65,8 @@ import {
 } from "./model";
 import { draw, render, sound } from "./render";
 import { cache as smartCache } from "./smartCache";
+import { useProxy } from "./useProxy";
+import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
 import {
@@ -504,6 +506,7 @@ function Studio({
     local = sourceAt(c, outputFrame),
     s = c.scene;
   const liveTarget = useRef("");
+  const proxy = useProxy(t, frame, play);
   liveTarget.current = JSON.stringify([
     home,
     selection.current,
@@ -1654,6 +1657,37 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <h4>Proxy Engine</h4>
+                      <select
+                        aria-label="Proxy mode"
+                        value={proxy.mode}
+                        onChange={(e) =>
+                          proxy.select(e.target.value as ProxyMode)
+                        }
+                      >
+                        <option>Auto</option>
+                        <option>Original</option>
+                        <option>Proxy</option>
+                      </select>
+                      {proxy.progress ? (
+                        <button onClick={proxy.stop}>Cancel proxy</button>
+                      ) : proxy.count ? (
+                        <button onClick={proxy.drop}>Discard proxy</button>
+                      ) : (
+                        <button
+                          disabled={!!busy}
+                          onClick={() => void proxy.build()}
+                        >
+                          Build preview proxy
+                        </button>
+                      )}
+                      <p aria-label="Proxy status">
+                        {proxy.error ||
+                          proxy.progress ||
+                          (proxy.count
+                            ? `${proxy.count} frames · ${proxy.src ? "Proxy" : "Original"}`
+                            : "Original · build to accelerate playback and scrubbing")}
+                      </p>
                       <button
                         disabled={
                           !!busy ||
@@ -2128,6 +2162,16 @@ function Studio({
                   >
                     Audio only · {clock(frame)}
                   </div>
+                ) : proxy.src ? (
+                  <img
+                    src={proxy.src}
+                    alt={`Proxy frame ${frame}`}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "contain",
+                    }}
+                  />
                 ) : (
                   <>
                     <div
@@ -2802,7 +2846,10 @@ function Studio({
                 min={0}
                 max={n - 1}
                 value={frame}
-                onChange={(e) => jump(+e.target.value)}
+                onChange={(e) => {
+                  proxy.seeking();
+                  jump(+e.target.value);
+                }}
               />
               <div className="strip">
                 {cs.map((a, i) => (

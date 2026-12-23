@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Proxy Engine
+
+Catalog → Build preview proxy prepares a 320 px composite of every timeline frame, including imports, overlays and text. Auto uses the proxy during playback and playhead dragging and restores the editable stage after settling. Force Proxy for inspection or Original for direct interaction. Changing timelines or editing invalidates the preview. The 96 MiB proxy budget is separate from export caching; an incomplete build falls back to originals. MP4 export always uses original sources.
+
 ## Smart Cache
 
 Generated MP4 frames reuse matching dependencies across exports and restarts. Keys include source time, transition neighbors, grades, transforms, visible generated layers and active captions and graphics. Imported video, QA and audio bypass reuse. The cache uses 128 MiB of in-memory LRU storage and 2,048 replaceable local disk slots for small frames. Export → Clear render cache removes cached renders without touching sources.

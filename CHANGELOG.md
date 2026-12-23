@@ -1,3 +1,7 @@
+# v0.81.0 — Proxy Engine
+
+- Generate low-resolution timeline proxies, scrub by exact frame and automatically switch back to originals for editing.
+
 # v0.80.0 — Smart Cache
 
 - Reuse generated composites across exports with per-frame dependency tracking, bounded disk storage, LRU memory and manual clearing.
