@@ -1,3 +1,8 @@
+# v0.11.0 — Wardrobe Studio
+
+- Combine four outfits and hair styles with hats, headphones, scarves, pendants and bow ties. Edit fabric and trim colors.
+- Preview motion with adjustable spring response. Save named character variants or borrow just their wardrobe.
+
 # v0.10.0 — Character Studio
 
 - Design a character from a brief using offline keywords or a configured Video Agent. Preview before applying.

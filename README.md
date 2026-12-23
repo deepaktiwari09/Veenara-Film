@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Wardrobe Studio
+
+In Inspector → Character, open **Wardrobe Studio**. Combine garments, hairstyles, hats and accessories. Preview motion plays an eight-second sample. Fabric motion controls the damped swing of the scarf, pendant and ponytail; set it to zero for a fixed pose. **Apply and save variant** stores a named Character snapshot with the Wardrobe tag. **Project looks** copies only wardrobe and hair settings, preserving the current face and body.
+
 ## Character Studio
 
 Open **Inspector → Character → Character Studio** or search Commands. Try “A tall inventor named Asha, silver hair, teal coat, freckles, pointed ears and square glasses” with **Match keywords** for an offline draft. **Video Agent** uses your configured CLI for free-form briefs, including the current character settings. Both routes preview before applying. The character must be unlocked.

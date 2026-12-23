@@ -9,7 +9,16 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const wardrobe = {
+  outfit: z.enum(["Coat", "Hoodie", "Uniform", "Overalls"]).optional(),
+  hairstyle: z.enum(["Bun", "Crop", "Curls", "Ponytail"]).optional(),
+  headwear: z.enum(["None", "Cap", "Beanie", "Headphones"]).optional(),
+  accessory: z.enum(["None", "Scarf", "Pendant", "Bow tie"]).optional(),
+  trim: color.optional(),
+  fabricMotion: z.number().min(0).max(1).optional(),
+};
 export const anatomy = {
+  ...wardrobe,
   face: z.enum(["Soft", "Square", "Oval"]).optional(),
   eyes: z.enum(["Round", "Wide", "Narrow"]).optional(),
   nose: z.enum(["None", "Button", "Angular"]).optional(),

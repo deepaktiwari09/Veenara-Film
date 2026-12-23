@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { backHair, clothes, accessory, hat } from "./wardrobe";
 
 // Backends receive resolved geometry in painter order, never editor state.
 export interface Painter {
@@ -195,12 +196,10 @@ export function paint(
   c.translate(0, -42);
   c.rect(-78, 42, 155, 225, ink, 52);
   c.rect(-72, 48, 143, 213, s.coat, 48);
-  c.poly([-40, 45, 0, 115, 42, 45], ink);
-  c.line(0, 112, 0, 219, 4, ink);
-  c.rect(-57, 130, 42, 34, "#0003", 6);
-  c.line(-56, 130, -16, 130, 4, paper);
+  clothes(c, s);
   c.restore();
   c.dot(0, 39, 24, s.skin, 34);
+  accessory(c, s, f);
   c.save();
   c.translate(0, -42 + bob);
   c.rotate(-0.08 + lift * 0.09);
@@ -208,9 +207,7 @@ export function paint(
   c.translate(0, 64);
   c.scale(head, head);
   c.translate(0, -64);
-  c.dot(-43, -66, 61, ink);
-  c.dot(-43, -66, 56, s.hair);
-  c.dot(-60, -82, 16, "#ffffff20");
+  backHair(c, s, f);
   c.dot(0, -8, 92, ink, 96);
   c.dot(0, -8, 87, s.hair, 91);
   if (s.ears === "Pointed") {
@@ -229,8 +226,15 @@ export function paint(
   if (s.freckles)
     for (const x of [-39, -31, -23, 57, 64, 71])
       c.dot(x, 40 + (x % 3) * 2, 1.9, "#602423ac");
-  c.dot(-36, -45, 49, s.hair, 35);
-  c.dot(14, -60, 38, s.hair, 23);
+  if (s.hairstyle === "Crop") c.rect(-59, -70, 134, 35, s.hair, 15);
+  else if (s.hairstyle === "Curls")
+    for (let i = -2; i < 4; i++)
+      c.dot(i * 23, -50 + Math.sin(i * 2) * 7, 21, s.hair);
+  else {
+    c.dot(-36, -45, 49, s.hair, 35);
+    c.dot(14, -60, 38, s.hair, 23);
+  }
+  hat(c, s);
   c.line(-65, 10, -30, 14, 7, ink);
   c.line(21, 14, 39, 14, 6, ink);
   for (const x of [-6, 56]) {

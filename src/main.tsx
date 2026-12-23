@@ -85,6 +85,7 @@ import { fromIdea, setupRequest, resumeKey } from "./setup";
 import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
+import { Wardrobe } from "./Wardrobe";
 import { anatomy } from "./engine/scene";
 import { Memory } from "./Memory";
 import {
@@ -746,7 +747,7 @@ function Studio({
         !c.media &&
         !c.locks.includes("Character") &&
         !p.locks?.includes("Character")
-          ? ["Character Studio"]
+          ? ["Character Studio", "Wardrobe Studio"]
           : []),
         "Settings",
         ...(desktop ? ["Versions"] : []),
@@ -1928,6 +1929,14 @@ function Studio({
                           {g === "Character" && (
                             <button
                               disabled={!!busy}
+                              onClick={() => openModal("Wardrobe Studio")}
+                            >
+                              Wardrobe Studio
+                            </button>
+                          )}
+                          {g === "Character" && (
+                            <button
+                              disabled={!!busy}
                               onClick={() => openModal("Character Studio")}
                             >
                               Character Studio
@@ -2122,7 +2131,28 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Character Studio" ? (
+          {modal === "Wardrobe Studio" ? (
+            <Wardrobe
+              scene={s}
+              assets={p.assets}
+              apply={(value, name) => {
+                if (
+                  edit((_, p, __, c) => {
+                    revise(c, value, "Wardrobe Studio");
+                    if (name)
+                      p.assets.push({
+                        id: id(),
+                        name,
+                        kind: "Character",
+                        tags: ["Wardrobe"],
+                        scene: structuredClone(c.scene),
+                      });
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Character Studio" ? (
             <CharacterStudio
               scene={s}
               prefs={prefs}
