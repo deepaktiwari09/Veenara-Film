@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { effectLayer } from "./effects";
 import { outdoors, gears } from "./living";
 import { resolveWorld, paintWorld } from "./world";
 import { drawProp } from "./props";
@@ -195,6 +196,7 @@ export function paint(
   c.rect(-1200, 191, 2400, 950, ink);
   const world = resolveWorld(s.world ?? []);
   paintWorld(c, s, f, pan, world, false);
+  if (s.behindActor) effectLayer(c, s, f, position);
   c.save();
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);
@@ -269,6 +271,7 @@ export function paint(
   }
   c.restore();
   paintWorld(c, s, f, pan, world, true);
+  if (!s.behindActor) effectLayer(c, s, f, position);
   c.restore();
   overlay(c, w, h, s, f);
 }

@@ -9,6 +9,29 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const effects = {
+  effect: z
+    .enum([
+      "None",
+      "Fire",
+      "Smoke",
+      "Water",
+      "Electricity",
+      "Explosion",
+      "Debris",
+      "Sparks",
+    ])
+    .optional(),
+  emitter: z.enum(["World", "Prop", "Wrist"]).optional(),
+  effectX: z.number().min(-600).max(600).optional(),
+  effectY: z.number().min(-420).max(420).optional(),
+  effectFrame: z.int().min(0).max(17999).optional(),
+  effectLength: z.int().min(1).max(600).optional(),
+  effectScale: z.number().min(0.1).max(4).optional(),
+  particles: z.int().min(1).max(120).optional(),
+  seed: z.int().min(1).max(999).optional(),
+  behindActor: z.boolean().optional(),
+};
 export const living = {
   weather: z.enum(["Clear", "Snow", "Rain", "Leaves", "Mist"]).optional(),
   intensity: z.number().min(0).max(1).optional(),
@@ -178,6 +201,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...effects,
   ...living,
   ...physics,
   ...interactions,

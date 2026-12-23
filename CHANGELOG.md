@@ -1,3 +1,8 @@
+# v0.22.0 — Effects Studio
+
+- Cue seven effects with adjustable particle count, scale, placement, duration and repeatable seeds. Bind emitters to moving wrists or props.
+- Restore Skia opacity with each drawing layer so fading effects do not dim later layers.
+
 # v0.21.0 — Living Environments
 
 - Layer rain, snow, leaves or mist behind room windows, and direct wind across particles, trees and clothing.

@@ -68,6 +68,7 @@ export function skiaPainter(
   brush.setStrokeCap(k.StrokeCap.Round);
   brush.setStrokeJoin(k.StrokeJoin.Round);
   let alpha = 1;
+  const alphaStack: number[] = [];
   function style(color: string, width = 0) {
     brush.setStyle(width ? k.PaintStyle.Stroke : k.PaintStyle.Fill);
     if (width) brush.setStrokeWidth(width);
@@ -86,8 +87,14 @@ export function skiaPainter(
     }
   }
   const painter: Painter = {
-    save: () => c.save(),
-    restore: () => c.restore(),
+    save: () => {
+      alphaStack.push(alpha);
+      c.save();
+    },
+    restore: () => {
+      alpha = alphaStack.pop() ?? 1;
+      c.restore();
+    },
     translate: (x, y) => c.translate(x, y),
     scale: (x, y) => c.scale(x, y),
     rotate: (a) => c.rotate((a * 180) / Math.PI, 0, 0),

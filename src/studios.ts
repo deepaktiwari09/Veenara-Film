@@ -10,6 +10,23 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Effects Studio",
+    group: "Environment",
+    defaults: {
+      effect: "None",
+      emitter: "World",
+      effectFrame: 0,
+      effectLength: 60,
+      effectX: 0,
+      effectY: 0,
+      effectScale: 1,
+      particles: 38,
+      seed: 1,
+      behindActor: false,
+    },
+    hint: "Set the start and duration in source frames. Attach to the wrist, prop or world. Change the seed for another repeatable pattern.",
+  },
+  {
     name: "Living Environments",
     group: "Environment",
     defaults: {

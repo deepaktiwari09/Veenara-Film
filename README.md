@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Effects Studio
+
+Under Environment, choose **Effects Studio**. Set the source start and duration, then scrub to a frame inside the effect. Fire, water, smoke, electricity and sparks run continuously during the interval. Debris and explosion play a single burst. Place the emitter in the world or attach it to the wrist or visible prop. Choose Behind actor for background effects. Adjust the seed for a new repeatable pattern.
+
 ## Living Environments
 
 Open **Living Environments** under Environment. Set rain, snow, drifting leaves or mist and adjust intensity. Wind changes drift, World Builder tree sway and loose clothing. Add birds, fireflies or traffic outside. Place a windmill outdoors or gears indoors with Machine X. Activity speed zero freezes machines and background activity while weather continues.
