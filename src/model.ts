@@ -11,6 +11,7 @@ import {
   behavior,
   environments,
   living,
+  lighting,
   effects,
   propDesign,
   interactions,
@@ -57,6 +58,7 @@ export const groups = {
     ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
   ],
   Environment: [
+    ...(Object.keys(lighting) as (keyof typeof lighting)[]),
     ...(Object.keys(effects) as (keyof typeof effects)[]),
     ...(Object.keys(living) as (keyof typeof living)[]),
     "world",

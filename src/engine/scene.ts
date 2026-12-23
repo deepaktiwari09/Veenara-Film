@@ -9,6 +9,17 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const lighting = {
+  lightRig: z.enum(["Classic", "Studio", "Sun", "Prop", "Sweep"]).optional(),
+  dayPhase: z.enum(["Original", "Dawn", "Day", "Sunset", "Night"]).optional(),
+  keyColor: color.optional(),
+  keyPower: z.number().min(0).max(1).optional(),
+  keyX: z.number().min(-520).max(520).optional(),
+  keyY: z.number().min(-360).max(280).optional(),
+  shadowStrength: z.number().min(0).max(1).optional(),
+  reflection: z.number().min(0).max(1).optional(),
+  bloom: z.number().min(0).max(1).optional(),
+};
 export const effects = {
   effect: z
     .enum([
@@ -201,6 +212,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...lighting,
   ...effects,
   ...living,
   ...physics,

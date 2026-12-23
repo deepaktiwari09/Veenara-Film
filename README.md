@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Lighting Studio
+
+Choose Lighting Studio under Environment. Day phase controls the sky, stars and sun position. Studio uses a fixed key, Sweep moves it across the shot, Sun follows the chosen phase and Prop tracks the visible prop. Tune power, bloom, cast shadows and stylized floor reflections. Choose Classic and Original to restore legacy shading and sky.
+
 ## Effects Studio
 
 Under Environment, choose **Effects Studio**. Set the source start and duration, then scrub to a frame inside the effect. Fire, water, smoke, electricity and sparks run continuously during the interval. Debris and explosion play a single burst. Place the emitter in the world or attach it to the wrist or visible prop. Choose Behind actor for background effects. Adjust the seed for a new repeatable pattern.

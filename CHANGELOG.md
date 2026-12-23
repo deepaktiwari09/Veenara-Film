@@ -1,3 +1,8 @@
+# v0.23.0 — Lighting Studio
+
+- Light the actor with a fixed, moving, solar or prop-driven key and directional toon shading.
+- Set time of day, bloom, shadows and floor reflections. Save the rig with an Environment preset.
+
 # v0.22.0 — Effects Studio
 
 - Cue seven effects with adjustable particle count, scale, placement, duration and repeatable seeds. Bind emitters to moving wrists or props.

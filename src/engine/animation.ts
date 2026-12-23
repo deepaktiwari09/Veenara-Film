@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { daylight, lightAt, groundLight, toon, type Light } from "./lighting";
 import { effectLayer } from "./effects";
 import { outdoors, gears } from "./living";
 import { resolveWorld, paintWorld } from "./world";
@@ -75,8 +76,10 @@ export function paint(
     gold = "#ffbb76",
     paper = "#fff0cf";
 
-  c.sky(s.sky, s.setting === "Forest" ? "#80baa1" : "#ed8c76", ink);
+  const sun = daylight(s);
+  c.sky(sun.top, sun.middle, ink);
   const position = pose(s, f, w, h);
+  const light = lightAt(s, f, position);
   const {
     z,
     pan,
@@ -91,15 +94,21 @@ export function paint(
   c.translate(w / 2, h / 2);
   c.scale(z, z);
   c.translate(pan * 0.55, 0);
-  for (let i = 0; i < 190; i++)
-    c.dot(
-      ((i * 353) % 1900) - 950,
-      ((i * 137) % 750) - 540,
-      1 + (i % 3) * 0.45,
-      `rgba(255,242,204,${0.55 + 0.38 * Math.sin(i + t)})`,
-    );
-  c.halo(157, -121, 175, "#ffe3b885");
-  c.dot(157, -121, 52, paper);
+  if (sun.stars)
+    for (let i = 0; i < 190; i++)
+      c.dot(
+        ((i * 353) % 1900) - 950,
+        ((i * 137) % 750) - 540,
+        1 + (i % 3) * 0.45,
+        `rgba(255,242,204,${0.55 + 0.38 * Math.sin(i + t)})`,
+      );
+  c.halo(
+    sun.x,
+    sun.y,
+    175,
+    sun.color === paper ? "#ffe3b885" : sun.color + "85",
+  );
+  c.dot(sun.x, sun.y, 52, sun.color);
   if (s.landscape && s.landscape !== "Classic") {
     exterior(c, s);
     outdoors(c, s, f);
@@ -196,6 +205,19 @@ export function paint(
   c.rect(-1200, 191, 2400, 950, ink);
   const world = resolveWorld(s.world ?? []);
   paintWorld(c, s, f, pan, world, false);
+  groundLight(c, s, position, light);
+  if (light && (s.reflection ?? 0.26) > 0) {
+    c.save();
+    c.opacity(s.reflection ?? 0.26);
+    const feet = 42 + (s.torso ?? 1) * 225 + (position.motion.moving ? 120 : 0);
+    c.translate(
+      light.actorX,
+      191 + Math.max(feet * scale, 191 - actorY) * 0.28,
+    );
+    c.scale(scale, -0.28 * scale);
+    actor(c, s, f, position, null);
+    c.restore();
+  }
   if (s.behindActor) effectLayer(c, s, f, position);
   c.save();
   c.translate(actorX - pan * 0.55, actorY);
@@ -230,15 +252,27 @@ export function paint(
         mood: pair.flash ? "Happy" : s.mood,
         ik: false,
       };
-      actor(c, partner, f, {
-        ...position,
-        px: pair.partnerX,
-        hand: pair.partnerY,
-      });
+      actor(
+        c,
+        partner,
+        f,
+        {
+          ...position,
+          px: pair.partnerX,
+          hand: pair.partnerY,
+        },
+        light
+          ? {
+              ...light,
+              direction:
+                light.x < light.actorX + pair.distance * scale ? 1 : -1,
+            }
+          : null,
+      );
     }
     c.restore();
   }
-  actor(c, s, f, position);
+  actor(c, s, f, position, light);
   if (position.obstacle) {
     const b = position.obstacle;
     c.save();
@@ -281,6 +315,7 @@ function actor(
   s: Scene,
   f: number,
   { motion, lift, px, hand, bones }: ReturnType<typeof pose>,
+  light: Light,
 ) {
   const ink = "#17182d",
     paper = "#fff0cf",
@@ -320,6 +355,7 @@ function actor(
   c.rect(-78, 42, 155, 225, ink, 52);
   c.rect(-72, 48, 143, 213, s.coat, 48);
   clothes(c, s);
+  toon(c, light, false);
   c.restore();
   c.dot(0, 39, 24, s.skin, 34);
   accessory(c, s, f);
@@ -351,6 +387,7 @@ function actor(
   const radius = s.face === "Square" ? 27 : s.face === "Oval" ? 72 : 61;
   c.rect(-62, -59, 144, 145, ink, radius);
   c.rect(-57, -54, 134, 135, s.skin, radius - 5);
+  toon(c, light, true);
   c.dot(-29, 40, 19, "#c2494c66", 8);
   c.dot(65, 40, 11, "#c2494c66", 7);
   if (s.freckles)

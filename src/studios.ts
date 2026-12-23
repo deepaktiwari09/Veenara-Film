@@ -10,6 +10,22 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Lighting Studio",
+    group: "Environment",
+    defaults: {
+      lightRig: "Classic",
+      dayPhase: "Original",
+      keyColor: "#ffe3b8",
+      keyPower: 0.8,
+      keyX: -180,
+      keyY: -160,
+      shadowStrength: 0.7,
+      reflection: 0.26,
+      bloom: 0.6,
+    },
+    hint: "Studio uses X/Y. Sweep moves across the shot. Sun follows time of day. Prop tracks the animated object. Use Classic for the original shading.",
+  },
+  {
     name: "Effects Studio",
     group: "Environment",
     defaults: {
