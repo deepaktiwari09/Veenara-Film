@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Clip Generator
+
+Open Storyboard → Clip Generator. Try `Kai runs left through a rainy forest with a lantern for 4 seconds. “Wait!”` Local keyword matching uses existing actors, locations, props, actions, moods, weather and shot directions. Name a project preset or pin a group to override the prompt. A generated Clip preset supplies the base scene. Preview before inserting after the current clip. The result is an editable runtime scene with asset version references.
+
 ## Animatic Studio
 
 After saving a board, open Animatic Studio from Storyboard. Scrub the rough cut, adjust individual panel durations and preview against an existing track or temporary local audio file. Save timing to the board or convert to independent editable clips in a new timeline. Annotations become clip notes. Temporary audio stays in the preview; copying original timeline tracks is optional.

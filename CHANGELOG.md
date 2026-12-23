@@ -1,3 +1,7 @@
+# v0.40.0 — Clip Generator
+
+- Preview and insert scenes from local natural-language cues, quoted dialogue and reusable project assets. Track the versions used.
+
 # v0.39.0 — Animatic Studio
 
 - Preview animated storyboard sequences against guide audio and adjust panel timing in frames.
