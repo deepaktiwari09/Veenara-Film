@@ -73,20 +73,88 @@ const fresh = (): Library => ({
   projects: [project("Midnight Science", true)],
   global: [],
 });
+import { get } from "idb-keyval";
+import { importMovie, mix, storeTrack } from "./media";
+import type { Media } from "./model";
+function Movie({
+  media,
+  frame,
+  play,
+  ratio,
+}: {
+  media: Media;
+  frame: number;
+  play: boolean;
+  ratio: Timeline["ratio"];
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [url, set] = useState("");
+  useEffect(() => {
+    let active = true,
+      src = "";
+    get<Blob>(media.key).then((blob) => {
+      if (active && blob) {
+        src = URL.createObjectURL(blob);
+        set(src);
+      }
+    });
+    return () => {
+      active = false;
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [media.key]);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !url) return;
+    if (!play || Math.abs(v.currentTime - frame / 30) > 0.12)
+      v.currentTime = frame / 30;
+    if (play && v.paused) v.play().catch(() => {});
+    if (!play) v.pause();
+  }, [url, frame, play]);
+  return (
+    <div
+      style={{
+        height: "100%",
+        width: "100%",
+        display: "grid",
+        placeItems: "center",
+        containerType: "size",
+      }}
+    >
+      <video
+        ref={ref}
+        muted
+        playsInline
+        src={url || undefined}
+        style={{
+          background: "black",
+          objectFit: "contain",
+          width: `min(100cqw, ${(100 * sizes[ratio][0]) / sizes[ratio][1]}cqh)`,
+          aspectRatio: sizes[ratio].join("/"),
+        }}
+      />
+    </div>
+  );
+}
 function Frame({
+  media,
   s,
   f,
   width = 224,
   ratio = "16:9",
 }: {
   s: Scene;
+  media?: Media;
   f: number;
   width?: number;
   ratio?: Timeline["ratio"];
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [w, h] = sizes[ratio];
-  useLayoutEffect(() => draw(ref.current!, s, f), [s, f, width, ratio]);
+  useLayoutEffect(() => {
+    if (ref.current) draw(ref.current, s, f);
+  }, [s, f, width, ratio, media]);
+  if (media) return <img src={media.thumb} alt={media.name} />;
   return (
     <canvas
       ref={ref}
@@ -155,6 +223,8 @@ function Studio({ initial }: { initial: Library }) {
         '{"adapter":"opencode","program":"opencode","model":"","python":"python","mode":"Assisted"}',
     ),
   );
+  const selection = useRef("");
+  selection.current = `${pi}/${ti}`;
   const past = useRef<Library[]>([]),
     future = useRef<Library[]>([]),
     cancel = useRef(new AbortController()),
@@ -240,6 +310,10 @@ function Studio({ initial }: { initial: Library }) {
     );
   }
   function saveAsset(kind: Group | "Clip", global = false) {
+    if (c.media && kind !== "Clip") {
+      S("Save an imported movie as a clip.");
+      return;
+    }
     const asset = {
       name:
         kind === "Character"
@@ -250,6 +324,8 @@ function Studio({ initial }: { initial: Library }) {
               ? s.prop
               : s.title,
       kind,
+      media: c.media,
+      range: [c.start, c.end] as [number, number],
       scene: s,
     };
     edit((l, p) => {
@@ -258,7 +334,17 @@ function Studio({ initial }: { initial: Library }) {
     select("Catalog");
   }
   function useAsset(a: Asset) {
-    if (a.kind === "Clip") edit((_, __, t) => t.clips.push(clip(a.scene)), n);
+    if (a.kind === "Clip")
+      edit(
+        (_, __, t) =>
+          t.clips.push({
+            ...clip(a.scene),
+            media: a.media,
+            start: a.range?.[0] ?? 0,
+            end: a.range?.[1] ?? a.scene.frames,
+          }),
+        n,
+      );
     else
       change(
         Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
@@ -267,8 +353,9 @@ function Studio({ initial }: { initial: Library }) {
   }
   useEffect(() => {
     if (!play) return;
-    const start = performance.now(),
-      first = frame;
+    let start = performance.now(),
+      active = true;
+    const first = frame;
     let raf = 0;
     function tick() {
       const now = first + Math.floor((performance.now() - start) * 0.03);
@@ -282,14 +369,28 @@ function Studio({ initial }: { initial: Library }) {
     }
     let audio: HTMLAudioElement | undefined;
     if (!mute && n <= 18000) {
-      audio = new Audio(
-        URL.createObjectURL(new Blob([sound(t)], { type: "audio/wav" })),
-      );
-      audio.currentTime = first / 30;
-      audio.play().catch(() => {});
-    }
-    raf = requestAnimationFrame(tick);
+      mix(t, sound(t))
+        .then(async (bytes) => {
+          if (!active) return;
+          audio = new Audio(
+            URL.createObjectURL(new Blob([bytes], { type: "audio/wav" })),
+          );
+          audio.currentTime = first / 30;
+          await audio.play();
+          if (active) {
+            start = performance.now();
+            raf = requestAnimationFrame(tick);
+          }
+        })
+        .catch((e) => {
+          if (active) {
+            playing(false);
+            S(String(e));
+          }
+        });
+    } else raf = requestAnimationFrame(tick);
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
       if (audio) {
         audio.pause();
@@ -322,6 +423,47 @@ function Studio({ initial }: { initial: Library }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  async function ingest(file: File) {
+    const target = selection.current;
+    B("Importing…");
+    try {
+      const movie = file.type.startsWith("video/")
+        ? await importMovie(file)
+        : null;
+      const track = movie ? null : await storeTrack(file, frame);
+      if (current.current !== lib || selection.current !== target)
+        throw Error("Timeline changed during import. Retry.");
+      edit(
+        (_, p, t) => {
+          if (movie) {
+            const scene = {
+              ...defaults,
+              title: file.name.slice(0, 80),
+              frames: movie.frames,
+              volume: 1,
+            };
+            p.assets.push({
+              name: file.name,
+              kind: "Clip",
+              scene,
+              media: movie.media,
+            });
+            t.clips.push({ ...clip(scene), media: movie.media });
+          } else if (track) (t.tracks ??= []).push(track);
+        },
+        movie ? n : frame,
+      );
+      S(
+        movie && !movie.media.audio
+          ? "Imported without audio: silent or unsupported audio stream."
+          : "",
+      );
+    } catch (e) {
+      S(String(e));
+    } finally {
+      B("");
+    }
+  }
   async function task(label: string, fn: () => Promise<string>) {
     if (!desktop) {
       S("Open the desktop app for native tools.");
@@ -380,7 +522,7 @@ function Studio({ initial }: { initial: Library }) {
   const choose = (i: number) => jump(total(cs.slice(0, i)));
   const card = (a: Asset, i: number) => (
     <button className="shot" key={i} onClick={() => useAsset(a)}>
-      <Frame s={a.scene} f={Math.floor(a.scene.frames * 0.6)} />
+      <Frame media={a.media} s={a.scene} f={Math.floor(a.scene.frames * 0.6)} />
       <span>
         {a.name}
         <small>
@@ -524,7 +666,11 @@ function Studio({ initial }: { initial: Library }) {
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => move(drag.current, i)}
                 >
-                  <Frame s={a.scene} f={Math.floor((a.start + a.end) / 2)} />
+                  <Frame
+                    media={a.media}
+                    s={a.scene}
+                    f={Math.floor((a.start + a.end) / 2)}
+                  />
                   <span>
                     {i + 1}. {a.scene.title}
                     <small>
@@ -535,6 +681,63 @@ function Studio({ initial }: { initial: Library }) {
               ))}
             {tab === "Catalog" && (
               <>
+                <h4>Import video or audio</h4>
+                <input
+                  aria-label="Import media"
+                  type="file"
+                  style={{ width: "100%" }}
+                  accept="video/mp4,video/webm,audio/*"
+                  disabled={!!busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) ingest(file);
+                    e.target.value = "";
+                  }}
+                />
+                <p>Video appends a shot. Audio starts at the playhead.</p>
+                {t.tracks?.map((a, i) => (
+                  <details key={a.key} open>
+                    <summary>{a.name}</summary>
+                    <label>
+                      Frame
+                      <input
+                        type="number"
+                        min={0}
+                        value={a.at}
+                        onChange={(e) =>
+                          edit(
+                            (_, __, t) =>
+                              (t.tracks![i].at = Math.max(
+                                0,
+                                Math.floor(+e.target.value),
+                              )),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      Level
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={a.volume}
+                        onChange={(e) =>
+                          edit(
+                            (_, __, t) =>
+                              (t.tracks![i].volume = +e.target.value),
+                          )
+                        }
+                      />
+                    </label>
+                    <button
+                      onClick={() => edit((_, __, t) => t.tracks!.splice(i, 1))}
+                    >
+                      Remove track
+                    </button>
+                  </details>
+                ))}
                 <h4>Save selected look</h4>
                 {(["Character", "Environment", "Prop", "Clip"] as const).map(
                   (g) => (
@@ -665,12 +868,22 @@ function Studio({ initial }: { initial: Library }) {
             </select>
           </header>
           <div className="stage">
-            <Frame
-              s={s}
-              f={local}
-              ratio={t.ratio}
-              width={t.ratio === "9:16" ? 540 : 1120}
-            />
+            {c.media ? (
+              <Movie
+                key={c.media.key}
+                media={c.media}
+                frame={local}
+                ratio={t.ratio}
+                play={play}
+              />
+            ) : (
+              <Frame
+                s={s}
+                f={local}
+                ratio={t.ratio}
+                width={t.ratio === "9:16" ? 540 : 1120}
+              />
+            )}
           </div>
           <header>
             <code>
@@ -766,6 +979,8 @@ function Studio({ initial }: { initial: Library }) {
           ) : (
             <section key={c.id}>
               {(Object.keys(groups) as Group[]).map((g) => {
+                if (c.media && g !== "Timing" && g !== "Audio" && g !== "Story")
+                  return null;
                 const locked = c.locks.includes(g);
                 return (
                   <details
@@ -789,7 +1004,11 @@ function Studio({ initial }: { initial: Library }) {
                       </button>
                     </summary>
                     <fieldset disabled={locked}>
-                      {groups[g].map(field)}
+                      {groups[g]
+                        .filter(
+                          (k) => !c.media || k === "volume" || k === "title",
+                        )
+                        .map(field)}
                       {g === "Timing" &&
                         (["start", "end"] as const).map((k) => (
                           <label key={k + c[k]}>
@@ -913,7 +1132,7 @@ function Studio({ initial }: { initial: Library }) {
                 className={index === i ? "chosen" : ""}
                 onClick={() => choose(i)}
               >
-                <Frame s={a.scene} f={a.start} />
+                <Frame media={a.media} s={a.scene} f={a.start} />
                 <span>
                   {a.scene.title}
                   <small>{(length(a) / 30).toFixed(2)}s</small>
@@ -929,7 +1148,8 @@ function Studio({ initial }: { initial: Library }) {
                 onClick={() => choose(i)}
               >
                 <Volume2 />
-                {a.scene.setting} · {Math.round(a.scene.volume * 100)}%
+                {a.media ? "Source" : a.scene.setting} ·{" "}
+                {Math.round(a.scene.volume * 100)}%
               </button>
             ))}
           </div>

@@ -171,6 +171,7 @@ section {
   gap: 10px;
   border: 1px solid #30313a;
 }
+.shot img,
 .shot canvas {
   width: 43%;
   border-radius: 4px;
@@ -315,6 +316,7 @@ footer header {
   border: 1px solid #535179;
   gap: 10px;
 }
+.strip img,
 .strip canvas {
   height: 100%;
   border-radius: 3px;

@@ -70,8 +70,22 @@ export const groups = {
   Audio: ["volume"],
 } satisfies Record<string, (keyof Scene)[]>;
 export type Group = keyof typeof groups;
-export type Asset = { name: string; kind: Group | "Clip"; scene: Scene };
+export type Media = {
+  key: string;
+  name: string;
+  thumb: string;
+  audio: boolean;
+};
+export type Track = { key: string; name: string; at: number; volume: number };
+export type Asset = {
+  name: string;
+  kind: Group | "Clip";
+  scene: Scene;
+  media?: Media;
+  range?: [number, number];
+};
 export type Clip = {
+  media?: Media;
   id: string;
   scene: Scene;
   start: number;
@@ -81,6 +95,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  tracks?: Track[];
   name: string;
   ratio: keyof typeof sizes;
   clips: Clip[];
@@ -177,6 +192,18 @@ export function revise(
   range?: [number, number],
 ) {
   const scene = schema.parse({ ...c.scene, ...changes });
+  if (
+    c.media &&
+    Object.keys(changes).some(
+      (k) =>
+        k !== "volume" &&
+        k !== "title" &&
+        scene[k as keyof Scene] !== c.scene[k as keyof Scene],
+    )
+  )
+    throw Error(
+      "Imported video supports trim, title and volume. Revise visuals in its source.",
+    );
   const [start, end] =
     range ??
     (scene.frames === c.scene.frames ? [c.start, c.end] : [0, scene.frames]);

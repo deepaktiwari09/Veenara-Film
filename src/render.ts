@@ -288,6 +288,7 @@ export function draw(canvas: HTMLCanvasElement, s: Scene, f: number) {
   }
 }
 
+import { Reader, mix } from "./media";
 export function sound(t: Timeline) {
   const n = total(t.clips) * 1600;
   const bytes = new Uint8Array(44 + n * 4),
@@ -310,7 +311,11 @@ export function sound(t: Timeline) {
   ])
     d.setUint16(i, v, true);
   let offset = 44;
-  for (const { scene: s, start, end } of t.clips) {
+  for (const { scene: s, start, end, media } of t.clips) {
+    if (media) {
+      offset += (end - start) * 6400;
+      continue;
+    }
     const hz = { City: 65, Forest: 110, Laboratory: 82, Observatory: 98 }[
       s.setting
     ];
@@ -355,11 +360,13 @@ export async function render(
     n = total(t.clips);
   if (n > 18000) throw Error("Export up to ten minutes at a time");
   [canvas.width, canvas.height] = sizes[t.ratio];
+  const reader = new Reader();
   try {
     for (let frame = 0; frame < n; frame++) {
       signal.throwIfAborted();
       const { c, local } = locate(t.clips, frame);
-      draw(canvas, c.scene, local);
+      if (c.media) await reader.frame(canvas, c.media.key, local);
+      else draw(canvas, c.scene, local);
       await invoke("put", {
         frame,
         job,
@@ -367,7 +374,7 @@ export async function render(
       });
       progress(`Rendering ${frame + 1} / ${n}`);
     }
-    const bytes = sound(t),
+    const bytes = await mix(t, sound(t)),
       chunks = [];
     for (let i = 0; i < bytes.length; i += 24576)
       chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
@@ -376,6 +383,7 @@ export async function render(
     progress("Encoding and verifying…");
     return await invoke<string>("finish", { job, frames: n });
   } finally {
+    reader.close();
     await invoke("clean", { job }).catch(() => {});
   }
 }
