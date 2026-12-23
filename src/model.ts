@@ -196,6 +196,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  cues?: import("./voices").Cue[];
   board?: import("./boards").Panel[];
   drafts?: import("./writing").Draft[];
   memory?: string;
@@ -207,6 +208,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  voices?: import("./voices").Voice[];
   independentLighting?: boolean;
   planning?: import("./planning").Planning;
   profile?: Profile;

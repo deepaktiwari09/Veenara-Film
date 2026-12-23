@@ -100,6 +100,7 @@ import { Variations } from "./Variations";
 import { FeedbackStudio } from "./FeedbackStudio";
 import { ComponentLocks } from "./ComponentLocks";
 import { BatchStudio } from "./BatchStudio";
+import { VoiceStudio } from "./VoiceStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
 import { request as revisionRequest } from "./feedback";
@@ -780,6 +781,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !p.locks?.includes("Audio") ? ["Voice Studio"] : []),
         ...(!busy ? ["Component Locks", "Batch Production"] : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
@@ -1644,6 +1646,12 @@ function Studio({
                     />
                     <h4>Timeline script</h4>
                     <button
+                      disabled={!!busy || p.locks?.includes("Audio")}
+                      onClick={() => openModal("Voice Studio")}
+                    >
+                      Voice Studio
+                    </button>
+                    <button
                       disabled={!!busy || p.locks?.includes("Script")}
                       onClick={() => openModal("Story Intelligence")}
                     >
@@ -2435,6 +2443,20 @@ function Studio({
                     (_, __, t) => extend(t, index, extra),
                     offset + length(c),
                   )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Voice Studio" ? (
+            <VoiceStudio
+              project={p}
+              timeline={t}
+              save={(voices, cues) => {
+                if (
+                  edit((_, p, t) => {
+                    p.voices = voices;
+                    t.cues = cues;
+                  })
                 )
                   D("");
               }}

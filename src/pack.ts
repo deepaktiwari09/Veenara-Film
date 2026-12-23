@@ -4,6 +4,7 @@ import { planningSchema } from "./planning";
 import { draftSchema } from "./writing";
 import { boardsSchema } from "./boards";
 import { feedbackSchema } from "./feedback";
+import { cueSchema, voiceSchema } from "./voices";
 import {
   schema,
   groups,
@@ -69,6 +70,7 @@ const asset = snapshot
     ),
   );
 const projectData = z.object({
+  voices: z.array(voiceSchema).optional(),
   independentLighting: z.boolean().optional(),
   planning: planningSchema.optional(),
   profile: profileSchema.optional(),
@@ -89,6 +91,7 @@ const projectData = z.object({
         plan: planSchema.optional(),
         script: name,
         drafts: z.array(draftSchema).optional(),
+        cues: z.array(cueSchema).optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(
@@ -167,6 +170,7 @@ const header = z.object({
 });
 function refs(p: Project) {
   return [
+    ...(p.voices ?? []).flatMap((v) => (v.sample ? [v.sample] : [])),
     ...p.assets.flatMap((a) =>
       [a, ...(a.history ?? [])].flatMap<{ key: string }>((v) =>
         v.media ? [v.media] : v.sound ? [v.sound] : [],

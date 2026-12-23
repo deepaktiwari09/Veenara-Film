@@ -1,3 +1,7 @@
+# v0.48.0 — Voice Studio
+
+- Catalog and audition voice profiles, cast recurring roles and manage timed multilingual narration and dialogue cues.
+
 # v0.47.0 — Batch Production
 
 - Queue clip prompts, planned episodes and alternate takes. Stop, recover from errors and commit completed work together.

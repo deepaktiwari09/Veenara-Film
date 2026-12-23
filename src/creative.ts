@@ -93,6 +93,8 @@ export function enforce(before: Project, after: Project) {
     deny("Bible");
   if (locks.includes("Catalog") && different(before.assets, after.assets))
     deny("Catalog");
+  if (locks.includes("Audio") && different(before.voices, after.voices))
+    deny("Audio");
   if (
     locks.includes("Sequence") &&
     before.timelines.length !== after.timelines.length
@@ -107,7 +109,10 @@ export function enforce(before: Project, after: Project) {
     )
       deny("Script");
     if (locks.includes("Format") && t.ratio !== next.ratio) deny("Format");
-    if (locks.includes("Audio") && different(t.tracks, next.tracks))
+    if (
+      locks.includes("Audio") &&
+      (different(t.tracks, next.tracks) || different(t.cues, next.cues))
+    )
       deny("Audio");
     if (
       locks.includes("Sequence") &&
