@@ -186,7 +186,8 @@ const fresh = (): Library => ({
 });
 import { get } from "idb-keyval";
 import { pack, unpack } from "./pack";
-import { importMovie, mix, storeTrack } from "./media";
+import { importMovie, mix } from "./media";
+import { engines } from "./engines";
 import type { Media } from "./model";
 function Movie({
   media,
@@ -1093,10 +1094,12 @@ function Studio({
     const target = selection.current;
     B("Importing…");
     try {
-      const movie = file.type.startsWith("video/")
-        ? await importMovie(file)
-        : null;
-      const track = movie ? null : await storeTrack(file, frame);
+      const media = await engines.execute("media", "studio.media", {
+        file,
+        at: frame,
+      });
+      const movie = media.kind === "video" ? media : null;
+      const track = media.kind === "audio" ? media.track : null;
       if (current.current !== lib || selection.current !== target)
         throw Error("Timeline changed during import. Retry.");
       if (
@@ -3695,6 +3698,14 @@ function Studio({
               <HardwarePanel
                 activate={(renderer) => settings({ ...prefs, renderer })}
               />
+              <details>
+                <summary>Engine SDK · API 1</summary>
+                {engines.list().map((a) => (
+                  <p key={a.id}>
+                    {a.kind} · {a.id} · {a.name}
+                  </p>
+                ))}
+              </details>
               <label>
                 Display name
                 <input

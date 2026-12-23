@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Engine SDK
+
+Settings → Engine SDK lists registered adapters. [API 1](ENGINE-SDK.md) covers typed rendering, generation and media import with isolated inputs, validation and job controls.
+
 ## Production Automation
 
 Storyboard → Production Automation converts the current script into a new editable timeline. Set shot and duration budgets, optionally enable Windows narration, and run through boards, animation, speech alignment, captions, technical inspection, audio and picture checks. Each step depends on the prior output. Errors or budget overruns halt production; review flags remain for creative review. The optional MP4 job is recoverable from Export.

@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { generate } from "./generate";
+import { useEffect, useState } from "react";
+import { engines } from "./engines";
+import { context, type Results } from "./sdk";
 import { sizes, total, type Asset, type Clip, type Timeline } from "./model";
 import { ShotPreview } from "./ShotPreview";
 export function ClipGenerator({
@@ -15,12 +16,29 @@ export function ClipGenerator({
     [selected, pick] = useState<Asset[]>([]),
     [at, seek] = useState(0);
   const [w, h] = sizes[timeline.ratio];
-  const result = useMemo(() => {
-    try {
-      return generate(prompt, timeline, assets, selected);
-    } catch {
-      return null;
-    }
+  const [result, set] = useState<Results["generate"]>();
+  useEffect(() => {
+    const controller = new AbortController();
+    set(undefined);
+    const timeout = setTimeout(
+      () =>
+        void engines
+          .execute(
+            "generate",
+            "studio.shot",
+            { prompt, timeline, assets, selected },
+            context(controller.signal),
+          )
+          .then((r) => {
+            if (!controller.signal.aborted) set(r);
+          })
+          .catch(() => {}),
+      100,
+    );
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [prompt, timeline, assets, selected]);
   const scene = result?.shot.scene;
   const full = scene && total(timeline.clips) + scene.frames > 18000;

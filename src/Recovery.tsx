@@ -5,7 +5,7 @@ import { refs } from "./pack";
 import { id, type Project, type Timeline } from "./model";
 import { decode, importMovie } from "./media";
 import { compile } from "./runtimeBridge";
-import { render } from "./render";
+import { engines } from "./engines";
 import type { Backend } from "./skia";
 import type { RenderQueue } from "./renderQueue";
 const journal = createStore("vas-recovery", "renders");
@@ -16,7 +16,11 @@ type Snapshot = {
   backend: Backend;
   stamp: string;
 };
-export async function enqueue(queue: RenderQueue, s: Snapshot, key:string = id()) {
+export async function enqueue(
+  queue: RenderQueue,
+  s: Snapshot,
+  key: string = id(),
+) {
   if (running.has(key)) return;
   compile(s.timeline);
   running.add(key);
@@ -29,7 +33,12 @@ export async function enqueue(queue: RenderQueue, s: Snapshot, key:string = id()
   queue.add(
     s.timeline.name,
     (c) =>
-      render(s.timeline, c.progress, c.signal, s.backend, false, undefined, c),
+      engines.execute(
+        "render",
+        "studio.mp4",
+        { timeline: s.timeline, backend: s.backend },
+        c,
+      ),
     (state) => {
       if (state === "Failed") {
         running.delete(key);

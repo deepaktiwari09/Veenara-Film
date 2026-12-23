@@ -1,3 +1,7 @@
+# v0.86.0 — Engine SDK
+
+- Route shot generation, queued MP4 rendering and media ingestion through versioned TypeScript adapter contracts.
+
 # v0.85.0 — Production Automation
 
 - Run budgeted script-to-timeline production with optional system speech, stage checkpoints, technical QA and queued MP4 delivery.
