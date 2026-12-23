@@ -9,6 +9,20 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const interactions = {
+  interaction: z
+    .enum(["Off", "High five", "Pass", "Catch", "Strike"])
+    .optional(),
+  cue: z.int().min(0).max(17999).optional(),
+  duration: z.int().min(4).max(120).optional(),
+  partnerCoat: color.optional(),
+  partnerHair: color.optional(),
+  separation: z.number().min(175).max(360).optional(),
+  targetProp: z
+    .enum(["Orb", "Flask", "Crystal", "Chest", "Lantern", "Fan"])
+    .optional(),
+  targetColor: color.optional(),
+};
 export const objectKinds = z.enum([
   "Orb",
   "Flask",
@@ -144,6 +158,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...interactions,
   world: worldSchema.optional(),
   ...environments,
   ...behavior,

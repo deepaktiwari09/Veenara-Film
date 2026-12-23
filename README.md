@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Interaction Engine
+
+Open **Interaction Studio** under Performance. High five stages a mirrored partner and hides the primary prop. Pass and Catch send the primary prop between wrists. Strike sends it into a second prop and animates the target’s recoil. Choose a primary prop first for these three modes. Set cue and duration so their sum falls inside the shot. The interaction takes over arm poses and prop placement; choose Off to resume manual controls. Partner appearance uses the shot character with independent hair and coat colors.
+
 ## World Builder
 
 Open **World Builder** under Environment. Add a group, then add objects while the group is selected to parent them. X and Y are local to the parent; the preview reports world coordinates. Rotation, scale, visibility and depth propagate to children. Positive total depth places objects in front of the actor. Reparent children before removing their parent. Apply to save the hierarchy in the shot. Environment locks and presets include these layers.

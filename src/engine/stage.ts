@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { skeleton } from "./rig";
+import { contact } from "./interaction";
 import { motionAt } from "./motion";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
@@ -29,9 +30,21 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     hand = bones.right.wrist.y;
   }
   const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
-  const x = s.x + pan - 32 + motion.dx,
+  const interaction = contact(s, f, px, hand);
+  if (interaction) {
+    px = interaction.px;
+    hand = interaction.hand;
+  }
+  const x =
+      s.x +
+      pan -
+      (interaction
+        ? interaction.distance * 0.5 * (s.actorScale ?? 1) * 0.76
+        : 32) +
+      motion.dx,
     y = (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
-  const scale = (s.actorScale ?? 1) * (motion.moving ? 0.74 : 1);
+  const scale =
+    (s.actorScale ?? 1) * (motion.moving ? 0.74 : interaction ? 0.76 : 1);
   const left = bones?.left.wrist ?? {
     x: -86 * (s.reach ?? 1) - motion.swing * 44,
     y: 174 * (s.reach ?? 1),
@@ -44,8 +57,8 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
         : s.attachment === "World"
           ? { x: (pan - x) / scale, y: (145 - y) / scale }
           : { x: px, y: py };
-  const propX = anchor.x + (s.propX ?? 0),
-    propY = anchor.y + (s.propY ?? 0);
+  const propX = interaction?.propX ?? anchor.x + (s.propX ?? 0),
+    propY = interaction?.propY ?? anchor.y + (s.propY ?? 0);
   return {
     z,
     pan,
@@ -56,7 +69,8 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     x,
     y,
     scale,
-    bones,
+    bones: interaction ? null : bones,
+    interaction,
     motion,
     propX,
     propY,

@@ -1,3 +1,8 @@
+# v0.19.0 — Interaction Engine
+
+- Cue a high five, pass, catch or two-prop strike. Customize partner colors, spacing, target and timing.
+- Scrub contact and follow-through in Interaction Studio and save reusable Performance presets.
+
 # v0.18.0 — World Builder
 
 - Arrange up to 64 objects and groups per shot with inherited transforms, visibility, depth and camera parallax.

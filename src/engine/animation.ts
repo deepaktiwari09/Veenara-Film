@@ -74,20 +74,17 @@ export function paint(
     paper = "#fff0cf";
 
   c.sky(s.sky, s.setting === "Forest" ? "#80baa1" : "#ed8c76", ink);
+  const position = pose(s, f, w, h);
   const {
     z,
     pan,
-    lift,
-    hand,
-    px,
-    propX,
-    propY,
     x: actorX,
     y: actorY,
-    bones,
-    motion,
     scale,
-  } = pose(s, f, w, h);
+    interaction: pair,
+    propX,
+    propY,
+  } = position;
   c.save();
   c.translate(w / 2, h / 2);
   c.scale(z, z);
@@ -196,6 +193,82 @@ export function paint(
   c.save();
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);
+  if (pair) {
+    c.save();
+    if (pair.strike) {
+      c.translate(pair.targetX, pair.targetY);
+      c.rotate(pair.after * 3);
+      drawProp(
+        c,
+        {
+          ...s,
+          prop: s.targetProp ?? "Orb",
+          glow: s.targetColor ?? "#f5b767",
+          finish: "Glow",
+        },
+        f,
+      );
+    } else {
+      c.translate(pair.distance, 0);
+      c.scale(-1, 1);
+      const partner: Scene = {
+        ...s,
+        interaction: "Off",
+        hair: s.partnerHair ?? "#543628",
+        coat: s.partnerCoat ?? "#ad4256",
+        prop: "None",
+        lipMode: "Off",
+        stimulus: "None",
+        attention: "Right",
+        mood: pair.flash ? "Happy" : s.mood,
+        ik: false,
+      };
+      actor(c, partner, f, {
+        ...position,
+        px: pair.partnerX,
+        hand: pair.partnerY,
+      });
+    }
+    c.restore();
+  }
+  actor(c, s, f, position);
+  if (pair?.flash) {
+    c.save();
+    c.translate(
+      pair.strike
+        ? pair.targetX - 31
+        : s.interaction === "High five"
+          ? pair.px
+          : propX,
+      s.interaction === "High five" ? pair.hand : propY,
+    );
+    for (let i = 0; i < 8; i++) {
+      c.rotate(Math.PI / 4);
+      c.line(0, -38, 0, -38 - 27 * pair.flash, 4, gold);
+    }
+    c.restore();
+  }
+  if (s.prop !== "None" && s.interaction !== "High five") {
+    c.translate(propX, propY);
+    c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
+    c.scale(s.propScale ?? 1, s.propScale ?? 1);
+    drawProp(c, s, f);
+  }
+  c.restore();
+  paintWorld(c, s, f, pan, world, true);
+  c.restore();
+  overlay(c, w, h, s, f);
+}
+
+function actor(
+  c: Painter,
+  s: Scene,
+  f: number,
+  { motion, lift, px, hand, bones }: ReturnType<typeof pose>,
+) {
+  const ink = "#17182d",
+    paper = "#fff0cf",
+    t = f / fps;
   if (motion.moving) legs(c, s, motion);
   const bob = Math.sin(3 * t) * 3;
   const build = s.build ?? 1,
@@ -330,16 +403,6 @@ export function paint(
   c.restore();
   c.dot(px, hand, 21, ink);
   c.dot(px, hand, 16, s.skin);
-  if (s.prop !== "None") {
-    c.translate(propX, propY);
-    c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
-    c.scale(s.propScale ?? 1, s.propScale ?? 1);
-    drawProp(c, s, f);
-  }
-  c.restore();
-  paintWorld(c, s, f, pan, world, true);
-  c.restore();
-  overlay(c, w, h, s, f);
 }
 
 export function overlay(

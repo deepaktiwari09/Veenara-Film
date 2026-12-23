@@ -11,6 +11,7 @@ import {
   behavior,
   environments,
   propDesign,
+  interactions,
   sizes,
   ratios,
   length,
@@ -69,6 +70,7 @@ export const groups = {
     ...(Object.keys(propDesign) as (keyof typeof propDesign)[]),
   ],
   Performance: [
+    ...(Object.keys(interactions) as (keyof typeof interactions)[]),
     "action",
     "mood",
     "x",

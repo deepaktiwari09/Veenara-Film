@@ -129,7 +129,11 @@ export function DesignStudio({
                   aria-label={k}
                   type="range"
                   min={rule.minValue!}
-                  max={rule.maxValue!}
+                  max={
+                    k === "cue" || k === "hingeFrame"
+                      ? s.frames - 1
+                      : rule.maxValue!
+                  }
                   step={rule.isInt || rule.maxValue! > 10 ? 1 : 0.01}
                   value={+value}
                   onChange={(e) => update(+e.target.value)}

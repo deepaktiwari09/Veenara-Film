@@ -59,7 +59,11 @@ export function Live({
     );
   }
   function button(which: Target) {
-    if (which === "Prop" && s.prop === "None") return null;
+    if (
+      which === "Prop" &&
+      (s.prop === "None" || (s.interaction && s.interaction !== "Off"))
+    )
+      return null;
     const box = bounds(s, frame, w, h, which),
       fixed = locked(which);
     const label = `${which} · ${which === "Actor" ? s.actor : s.prop}`;

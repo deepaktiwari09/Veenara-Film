@@ -10,6 +10,21 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Interaction Studio",
+    group: "Performance",
+    defaults: {
+      interaction: "Off",
+      cue: 0,
+      duration: 24,
+      separation: 260,
+      partnerCoat: "#ad4256",
+      partnerHair: "#543628",
+      targetProp: "Orb",
+      targetColor: "#f5b767",
+    },
+    hint: "Choose a primary prop in Prop Studio for Pass, Catch or Strike. Cue starts the action. Duration counts source frames to contact. Strike hits a second prop.",
+  },
+  {
     name: "Prop Studio",
     group: "Prop",
     defaults: {
