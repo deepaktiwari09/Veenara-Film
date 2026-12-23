@@ -10,6 +10,21 @@ export const sizes = {
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 export const lens = {
+  direction: z
+    .enum([
+      "Manual",
+      "Auto",
+      "Reaction",
+      "Two shot",
+      "Insert",
+      "Establish",
+      "Follow",
+    ])
+    .optional(),
+  lookRoom: z.number().min(0).max(1).optional(),
+  headRoom: z.number().min(0.03).max(0.35).optional(),
+  framingMargin: z.number().min(0.03).max(0.3).optional(),
+  focusStyle: z.enum(["Natural", "Deep", "Shallow"]).optional(),
   cameraMove: z
     .enum([
       "Off",

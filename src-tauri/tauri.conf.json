@@ -1,6 +1,6 @@
 {
   "productName": "Video Agent Studio",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "identifier": "com.deepaktiwari09.videoagentstudio",
   "build": {
     "beforeBuildCommand": "npm run build",

@@ -6,7 +6,7 @@ import { simulate } from "./physics";
 import { motionAt } from "./motion";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
-  const current = { ...attached(s, f, w, h), frame: f };
+  const current = { ...attached(s, f, w, h), frame: f, width: w, height: h };
   if (
     !s.simulation ||
     s.simulation === "Off" ||

@@ -10,6 +10,18 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Cinematic Director",
+    group: "Camera",
+    defaults: {
+      direction: "Manual",
+      lookRoom: 0.65,
+      headRoom: 0.13,
+      framingMargin: 0.12,
+      focusStyle: "Natural",
+    },
+    hint: "Auto selects a shot from action, attention and dialogue. Directed shots override manual framing and motion until you return to Manual. Insert falls back to Reaction without a visible prop.",
+  },
+  {
     name: "Camera Motion",
     group: "Camera",
     defaults: {

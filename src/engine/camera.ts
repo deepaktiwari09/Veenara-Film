@@ -1,6 +1,8 @@
 import type { Scene } from "./scene";
 import type { pose } from "./stage";
+import { compose } from "./director";
 export function cameraView(s: Scene, p: ReturnType<typeof pose>) {
+  if (s.direction && s.direction !== "Manual") return compose(s, p);
   let x = s.cameraX ?? 0,
     y = s.cameraY ?? 0,
     magnification = 1;
@@ -94,6 +96,10 @@ export function rotatePoint(x: number, y: number, angle: number) {
   return { x: x * a - y * b, y: x * b + y * a };
 }
 export function blurAt(s: Scene, plane: Scene["focusPlane"], z: number) {
+  if (s.direction && s.direction !== "Manual") {
+    if (s.focusStyle === "Deep" || plane === "Actor") return 0;
+    return Math.min(20, z * (s.focusStyle === "Shallow" ? 4 : 1.25));
+  }
   return (s.focusPlane ?? "Actor") === plane
     ? 0
     : Math.min(24, (s.defocus ?? 0) * z);

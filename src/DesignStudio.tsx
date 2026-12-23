@@ -5,6 +5,7 @@ import { id, schema, groups, type Scene } from "./model";
 import { runAgent, ResponseStream } from "./agent";
 import type { defaultsForSettings } from "./storage";
 import { ShotPreview } from "./ShotPreview";
+import { chooseShot } from "./engine/director";
 import type { StudioSpec } from "./studios";
 export function DesignStudio({
   spec,
@@ -69,6 +70,11 @@ export function DesignStudio({
     <div className="cast-studio">
       <div>
         <ShotPreview scene={s} at={at} seek={seek} aspect={aspect} />
+        {spec.group === "Camera" && s.direction && s.direction !== "Manual" && (
+          <p role="status">
+            Directed shot: {chooseShot(s)} · {s.focusStyle ?? "Natural"} focus
+          </p>
+        )}
         {spec.describe && (
           <>
             <textarea

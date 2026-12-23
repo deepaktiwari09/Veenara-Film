@@ -44,6 +44,7 @@ export function RigStudio({
       actorScale: 1,
       camera: "Still",
       cameraMove: "Off",
+      direction: "Manual",
       framing: "Manual",
       cameraX: 0,
       cameraY: 0,

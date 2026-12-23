@@ -1,3 +1,8 @@
+# v0.28.0 — Cinematic Director
+
+- Select a shot automatically from performance cues or explicitly direct a reaction, two-shot, insert, establishing or follow shot.
+- Compose for gaze, safety margins, subject position and focus across aspect ratios.
+
 # v0.27.0 — Camera Motion
 
 - Add dolly, crane, parallax orbit, drone, handheld and tracking moves. Draw custom curved camera paths with editable timing, zoom and roll.

@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Cinematic Director
+
+Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
+
 ## Camera Motion
 
 In Camera → Camera Motion, choose Dolly, Crane, Drone, Handheld, tracking, a layered 2.5D Orbit or Custom. Moves run over the source shot. Custom offsets follow a quadratic Bézier curve from the current framing toward the control handle and end at the X/Y offsets. End zoom multiplies the starting zoom and end roll adds degrees. Select Linear or eased timing. Tracking uses the magnitude of Move amount for follow strength. Turn motion Off to return to Camera Studio framing.
