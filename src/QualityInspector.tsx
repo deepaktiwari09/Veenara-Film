@@ -3,6 +3,7 @@ import { inspect, inspectSources, type Report } from "./quality";
 import { total, type Timeline } from "./model";
 import { source } from "./media";
 import { visualQA } from "./visualQA";
+import { audioQA } from "./audioQA";
 export function QualityInspector({
   t,
   go,
@@ -21,10 +22,13 @@ export function QualityInspector({
     let active = true;
     const controller = new AbortController();
     lock(true);
+    update("Checking sound…");
     report("");
     async function scan() {
       const result = inspect(t);
       result.push(await inspectSources(t, source));
+      if (!active) return;
+      result.push(await audioQA(t, controller.signal));
       if (!active) return;
       set([...result]);
       result.push(await visualQA(t, update, controller.signal));

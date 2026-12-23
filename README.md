@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Audio QA
+
+Quality Inspector measures integrated loudness and full-scale samples on the 48 kHz stereo mix. It flags silence, missing contributions, cue offsets above four frames and interrupted dialogue. Speech masking compares linked or voice-tagged tracks with other recording and video tracks before ducking, excluding synthesized effects. Audition flagged passages to judge intelligibility. The peak reading is sample peak, not true peak.
+
 ## Visual QA
 
 Quality Inspector renders each timeline frame through the Canvas composition path at 320 pixels on the long edge. The report checks transparency, contrast, exposure, near-clipping, single-frame luminance reversals within shots and V1 subject bounds. Intentional black frames, flashes and close-ups may need review. Closing the inspector cancels scanning. Full-resolution export verification remains separate.

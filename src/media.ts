@@ -118,6 +118,7 @@ export async function mix(
   bytes: Uint8Array<ArrayBuffer>,
   meter?: (stats: { lufs: number; peak: number }) => void,
   stem?: (index: number, data: Uint8Array<ArrayBuffer>) => Promise<void>,
+  inspect?: (index: number, frame: number, value: number) => void,
 ) {
   const view = new DataView(bytes.buffer);
   const pcm = new Int16Array(bytes.buffer, 44);
@@ -185,11 +186,13 @@ export async function mix(
             k = (j - 44) / 2;
           const bus = a.strip?.voice ? voices : bed;
           bus[k] += value;
+          inspect?.(index, Math.floor(k / 3200), value);
           if (samples)
             samples[k] = Math.max(-32768, Math.min(32767, value * 32767));
           continue;
         }
         const sum = view.getInt16(j, true) + x[i] * 32767 * gain;
+        inspect?.(index, Math.floor((j - 44) / 12800), x[i] * gain);
         view.setInt16(j, Math.min(32767, Math.max(-32768, sum)), true);
       }
     }

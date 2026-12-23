@@ -1,3 +1,7 @@
+# v0.74.0 — Audio QA
+
+- Measure the stereo mix and flag clipping, loudness deviations, missing sounds, late dialogue and potential masking.
+
 # v0.73.0 — Visual QA
 
 - Scan composited frames for flashes, exposure, clipping, coverage and render failures, with frame links and cancellable progress.
