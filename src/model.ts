@@ -39,8 +39,8 @@ export const defaults: Scene = {
 export const groups = {
   Character: ["actor", "hair", "skin", "coat", "glasses"],
   Environment: ["setting", "sky", "light"],
-  Prop: ["prop", "glow"],
-  Performance: ["action", "mood", "x"],
+  Prop: ["prop", "glow", "propX", "propY", "propScale", "propAngle"],
+  Performance: ["action", "mood", "x", "y", "actorScale"],
   Camera: ["camera", "zoom", "fade"],
   Story: ["title", "prompt", "script", "caption"],
   Timing: ["frames"],

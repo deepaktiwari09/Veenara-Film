@@ -217,6 +217,59 @@ article header {
   height: 100%;
   object-fit: contain;
 }
+.object-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.object-layer .object-handle {
+  position: absolute;
+  display: block;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.object-layer .object-handle:hover {
+  border-color: #fff9;
+  background: #ffffff08;
+}
+.object-layer .object-handle:is([aria-pressed="true"], :focus-visible) {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 1px #15171a77;
+}
+.object-layer .object-handle:active {
+  cursor: grabbing;
+}
+.object-layer .object-handle[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.object-handle span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--lime);
+  color: #101310;
+  padding: 3px 6px;
+  font-size: 11px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.stage-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
 .dot {
   border-radius: 100%;
   width: 6px;

@@ -1,4 +1,5 @@
 import { fps, type Scene } from "./scene";
+import { pose } from "./stage";
 
 // Backends receive resolved geometry in painter order, never editor state.
 export interface Painter {
@@ -60,21 +61,26 @@ export function paint(
 ) {
   if (!Number.isSafeInteger(f) || f < 0 || f >= s.frames)
     throw RangeError("Invalid source frame");
-  const u = f / Math.max(1, s.frames - 1),
-    t = f / fps;
+  const t = f / fps;
   const ink = "#17182d",
     gold = "#ffbb76",
     paper = "#fff0cf";
 
   c.sky(s.sky, s.setting === "Forest" ? "#80baa1" : "#ed8c76", ink);
-  const z =
-    Math.min(h / 540, w / 410) *
-    s.zoom *
-    (1 + 0.18 * (s.camera === "Push" ? u : s.camera === "Pull" ? 1 - u : 0));
+  const {
+    z,
+    pan,
+    lift,
+    hand,
+    px,
+    py,
+    x: actorX,
+    y: actorY,
+    scale,
+  } = pose(s, f, w, h);
   c.save();
   c.translate(w / 2, h / 2);
   c.scale(z, z);
-  let pan = s.camera === "Pan" ? 90 * (0.5 - u) : 0;
   c.translate(pan * 0.55, 0);
   for (let i = 0; i < 190; i++)
     c.dot(
@@ -171,17 +177,8 @@ export function paint(
     }
   }
   c.rect(-1200, 191, 2400, 950, ink);
-  c.translate(s.x + pan * 0.45 - 32, Math.sin(t * 3) * 2);
-  const lift =
-    s.action === "Raise"
-      ? Math.min(1, u * 1.85)
-      : s.action === "Idle"
-        ? 0
-        : 0.85;
-  const hand =
-    107 - 100 * lift + (s.action === "Wave" ? Math.sin(t * 9) * 20 : 0);
-  const px = 136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0),
-    py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
+  c.translate(actorX - pan * 0.55, actorY);
+  c.scale(scale, scale);
   const bob = Math.sin(3 * t) * 3;
   c.line(-50, 74, -86, 174, 44, ink);
   c.line(-50, 74, -86, 174, 35, s.coat);
@@ -237,6 +234,10 @@ export function paint(
   c.dot(px, hand, 21, ink);
   c.dot(px, hand, 16, s.skin);
   if (s.prop !== "None") {
+    c.translate(px + (s.propX ?? 0), py + (s.propY ?? 0));
+    c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
+    c.scale(s.propScale ?? 1, s.propScale ?? 1);
+    c.translate(-px, -py);
     c.opacity(s.light);
     c.halo(px, py, 190, s.glow + "dd");
     c.opacity(1);

@@ -1,0 +1,59 @@
+import { fps, type Scene } from "./scene";
+
+export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
+  const u = f / Math.max(1, s.frames - 1),
+    t = f / fps;
+  const z =
+    Math.min(h / 540, w / 410) *
+    s.zoom *
+    (1 + 0.18 * (s.camera === "Push" ? u : s.camera === "Pull" ? 1 - u : 0));
+  const pan = s.camera === "Pan" ? 90 * (0.5 - u) : 0;
+  const lift =
+    s.action === "Raise"
+      ? Math.min(1, u * 1.85)
+      : s.action === "Idle"
+        ? 0
+        : 0.85;
+  const hand =
+    107 - 100 * lift + (s.action === "Wave" ? Math.sin(t * 9) * 20 : 0);
+  const px = 136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0);
+  const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
+  const x = s.x + pan - 32,
+    y = (s.y ?? 0) + Math.sin(t * 3) * 2;
+  const scale = s.actorScale ?? 1;
+  return { z, pan, lift, hand, px, py, x, y, scale };
+}
+export type Target = "Actor" | "Prop";
+export function bounds(
+  s: Scene,
+  f: number,
+  w: number,
+  h: number,
+  target: Target,
+) {
+  const { z, scale, x, y, px, py } = pose(s, f, w, h);
+  const actor = target === "Actor",
+    size = z * scale * (actor ? 1 : (s.propScale ?? 1));
+  return {
+    x: w / 2 + z * (x + (actor ? 0 : (px + (s.propX ?? 0)) * scale)),
+    y: h / 2 + z * (y + (actor ? 36 : py + (s.propY ?? 0)) * scale),
+    width: size * (actor ? 226 : 88),
+    height: size * (actor ? 450 : 108),
+    units: actor ? z : z * scale,
+  };
+}
+const clamp = (v: number, max: number) =>
+  Math.max(-max, Math.min(max, Math.round(v)));
+export function moved(
+  s: Scene,
+  target: Target,
+  dx: number,
+  dy: number,
+): Partial<Scene> {
+  return target === "Actor"
+    ? { x: clamp(s.x + dx, 100), y: clamp((s.y ?? 0) + dy, 150) }
+    : {
+        propX: clamp((s.propX ?? 0) + dx, 350),
+        propY: clamp((s.propY ?? 0) + dy, 250),
+      };
+}

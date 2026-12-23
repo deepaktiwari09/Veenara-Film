@@ -118,6 +118,12 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Live Stage
+
+Pause a generated shot and drag the actor or prop. The outline follows the pose at the selected frame. Release to save one edit, or press Escape during the drag to cancel. Arrow keys nudge the focused object; Shift increases the step to ten. Use `[` and `]` to scale. Inspector → Performance edits actor X/Y and scale. Inspector → Prop edits offsets relative to the animated hand, scale and angle in degrees. The corresponding clip and project locks apply. Playback and export hide handles.
+
+Use Preview zoom, then Alt-drag (Option on macOS) or middle-drag to pan. Fit resets the view. Panning and preview zoom are independent of the camera.
+
 ## Universal Renderer
 
 Settings → Renderer selects **Skia Auto**, **Skia CPU** or **Canvas**. Auto tries WebGL, then software Skia. If initialization fails the studio uses Canvas. Hover the stage to see its active renderer. The export progress also reports the renderer. GPU availability depends on the system WebView and driver. If a graphics context is lost during export, retry with Skia CPU.

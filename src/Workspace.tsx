@@ -252,6 +252,7 @@ export function Stage({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, h] = sizes[ratio];
+  const pan = useRef({ x: 0, y: 0 });
   useLayoutEffect(() => {
     const el = ref.current!;
     const center = () => {
@@ -264,7 +265,30 @@ export function Stage({
     return () => observer.disconnect();
   }, [zoom, ratio]);
   return (
-    <div className="stage" ref={ref}>
+    <div
+      className="stage"
+      ref={ref}
+      title="Zoom in, then Alt-drag or middle-drag to pan"
+      onPointerDownCapture={(e) => {
+        if (!e.isPrimary || !(e.button === 1 || (e.button === 0 && e.altKey)))
+          return;
+        e.preventDefault();
+        e.stopPropagation();
+        const el = e.currentTarget;
+        pan.current = {
+          x: el.scrollLeft + e.clientX,
+          y: el.scrollTop + e.clientY,
+        };
+        el.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const el = e.currentTarget;
+        if (el.hasPointerCapture(e.pointerId)) {
+          el.scrollLeft = pan.current.x - e.clientX;
+          el.scrollTop = pan.current.y - e.clientY;
+        }
+      }}
+    >
       <div
         className="picture"
         style={{

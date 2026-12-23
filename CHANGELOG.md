@@ -1,3 +1,9 @@
+# v0.9.0 — Live Stage
+
+- Select and drag actors and props in a paused generated shot. See the edit live, then undo the entire gesture in one step.
+- Nudge with arrows, scale with brackets and rotate props in the inspector. Performance and Prop locks apply.
+- Pan a magnified preview with Alt-drag or middle-drag. Selection outlines stay out of exports.
+
 # v0.8.0 — Universal Renderer
 
 - Render generated shots with bundled Skia in the stage and MP4 export at every project resolution.

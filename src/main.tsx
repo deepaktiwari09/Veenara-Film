@@ -78,6 +78,7 @@ import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
 import { compile, importScene } from "./runtimeBridge";
 import { source } from "./media";
+import { Live } from "./Live";
 import { renderer, type Backend, type Renderer } from "./skia";
 import { Dashboard } from "./Dashboard";
 import { fromIdea, setupRequest, resumeKey } from "./setup";
@@ -1089,7 +1090,7 @@ function Studio({
   const issues = check(t);
   const choose = (i: number) => jump(total(cs.slice(0, i)));
   function field(k: keyof Scene) {
-    const v = s[k],
+    const v = s[k] ?? (k === "actorScale" || k === "propScale" ? 1 : 0),
       spec = schema.shape[k];
     const input =
       spec instanceof z.ZodEnum ? (
@@ -1632,13 +1633,30 @@ function Studio({
                     play={play}
                   />
                 ) : (
-                  <Frame
-                    backend={prefs.renderer}
-                    s={s}
-                    f={local}
+                  <Live
+                    clipId={c.id}
+                    scene={s}
+                    frame={local}
                     ratio={t.ratio}
-                    width={t.ratio === "9:16" ? 540 : 1120}
-                  />
+                    playing={play}
+                    commit={change}
+                    locked={(which) => {
+                      const group = which === "Actor" ? "Performance" : "Prop";
+                      return (
+                        c.locks.includes(group) || !!p.locks?.includes(group)
+                      );
+                    }}
+                  >
+                    {(scene) => (
+                      <Frame
+                        backend={prefs.renderer}
+                        s={scene}
+                        f={local}
+                        ratio={t.ratio}
+                        width={t.ratio === "9:16" ? 540 : 1120}
+                      />
+                    )}
+                  </Live>
                 )}
               </Stage>
               <header>
