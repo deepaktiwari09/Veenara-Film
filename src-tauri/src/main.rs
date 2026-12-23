@@ -49,6 +49,7 @@ fn output(o: std::process::Output) -> ResultS<String> {
 mod agents;
 mod chapters;
 mod blender;
+mod comfy;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -293,6 +294,8 @@ fn main() {
             finish,
             chapters::join_chapters,
             blender::blender_job,
+            comfy::comfy,
+            comfy::still_clip,
             lab
         ])
         .run(tauri::generate_context!())

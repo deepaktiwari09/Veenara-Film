@@ -1,3 +1,7 @@
+# v0.88.0 — ComfyUI Integration
+
+- Bind local image and video workflows, check node availability, submit and monitor GPU jobs and ingest outputs. Tested against an isolated API fixture; model inference is workflow-dependent.
+
 # v0.87.0 — Blender Integration
 
 - Create editable Blender blocking scenes, exchange orthographic cameras, render local projects and import MP4 shots.

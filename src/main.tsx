@@ -71,6 +71,7 @@ import { LongForm } from "./LongForm";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
 import { BlenderStudio } from "./BlenderStudio";
+import { ComfyStudio } from "./ComfyStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -1595,6 +1596,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("ComfyUI Integration")}
+                  >
+                    ComfyUI Integration
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy}
@@ -3215,6 +3224,13 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "ComfyUI Integration" ? (
+            <ComfyStudio
+              ingest={(file) => {
+                D("");
+                void ingest(file);
               }}
             />
           ) : modal === "Blender Integration" ? (
