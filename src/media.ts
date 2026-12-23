@@ -1,4 +1,5 @@
 import { get, set } from "idb-keyval";
+import { comedy } from "./engine/comedy";
 import { id, Media, length } from "./model";
 import type { Runtime } from "./engine/runtime";
 export async function decode(file: Blob) {
@@ -108,7 +109,7 @@ export class Reader {
   }
 }
 export async function mix(
-  t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
+  t: Pick<Runtime, "clips" | "comedy"> & Partial<Pick<Runtime, "tracks">>,
   bytes: Uint8Array<ArrayBuffer>,
 ) {
   const view = new DataView(bytes.buffer);
@@ -147,5 +148,5 @@ export async function mix(
       }
     }
   }
-  return bytes;
+  return comedy(bytes, t.comedy ?? []);
 }

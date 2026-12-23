@@ -199,6 +199,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  comedy?: import("./engine/comedy").Gag[];
   director?: import("./director").Director;
   cues?: import("./voices").Cue[];
   board?: import("./boards").Panel[];

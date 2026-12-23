@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { gag } from "./engine/comedy";
 import { song } from "./music";
 import { z } from "zod";
 import { planningSchema } from "./planning";
@@ -97,6 +98,7 @@ const projectData = z.object({
         drafts: z.array(draftSchema).optional(),
         cues: z.array(cueSchema).optional(),
         director: directorSchema.optional(),
+        comedy: z.array(gag).optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(

@@ -1,3 +1,7 @@
+# v0.56.0 — Comedy Sound Director
+
+- Time crowd reactions, accents and full-mix pauses to individual frames. Audition in context and retain editable cues in projects and runtime scenes.
+
 # v0.55.0 — Music Studio
 
 - Build a project music library, estimate tempo and place detected attacks at the playhead. Compose original scores from shot moods, movement and cut timing.

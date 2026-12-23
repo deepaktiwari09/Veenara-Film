@@ -116,6 +116,7 @@ export function enforce(before: Project, after: Project) {
     if (
       locks.includes("Audio") &&
       (different(t.tracks, next.tracks) ||
+        different(t.comedy, next.comedy) ||
         different(t.cues, next.cues) ||
         different(t.director, next.director))
     )

@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Comedy Sound Director
+
+Open Catalog → Comedy Sound Director at the punchline. Set the start, duration, level and crowd size for synthesized laughter, gasps or applause. Add a rimshot, spring accent or a silence window across the entire mix. Preview includes the pending cue. Add or update each cue before saving the list. Select any saved cue to retime it.
+
 ## Music Studio
 
 Catalog → Music Studio imports local songs or composes a stereo score for up to three minutes. Follow scene chooses motifs by mood and doubles subdivisions for running; each cut starts a new phrase. Choose a direction to override the mood. Onset detection estimates tempo from repeated attacks. Audition, align an onset to the playhead or save the library for other timelines. Project packs carry the audio and markers.

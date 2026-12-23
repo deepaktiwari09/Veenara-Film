@@ -7,6 +7,7 @@ export function compile(t: Timeline) {
     format: "video-agent.scene",
     version: 1,
     fps,
+    ...(t.comedy ? { comedy: t.comedy } : {}),
     name: t.name,
     ratio: t.ratio,
     clips: t.clips.map(({ scene, start, end, media }) => ({
@@ -39,6 +40,7 @@ export async function importScene(
       name: t.name,
       ratio: t.ratio,
       tracks: t.tracks,
+      comedy: t.comedy,
       script: t.clips.map((c) => c.scene.script).join("\n"),
       clips: t.clips.map((c) => ({ ...clip(c.scene), ...c })),
     },
