@@ -8,6 +8,7 @@ import { sound } from "./engine/sound";
 import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
+import { layers } from "./engine/runtime";
 const cache = new FrameCache();
 export { draw, sound };
 export async function render(
@@ -23,6 +24,10 @@ export async function render(
   if (n > 18000) throw Error("Export up to ten minutes at a time");
   [canvas.width, canvas.height] = sizes[t.ratio];
   const reader = new Reader();
+  const readers = new Map<number, Reader>();
+  const overlay = document.createElement("canvas");
+  overlay.width = canvas.width;
+  overlay.height = canvas.height;
   const device = await renderer(canvas, backend);
   let reused = 0;
   try {
@@ -35,7 +40,8 @@ export async function render(
         t.ratio,
         device.name,
       );
-      let data = cache.get(key);
+      const stack = layers(t.video, frame);
+      let data = stack.length ? undefined : cache.get(key);
       if (data) reused++;
       else {
         if (c.media) await reader.frame(canvas, c.media.key, local);
@@ -43,8 +49,23 @@ export async function render(
           device.draw(exposureBase(c.scene), local);
           composite(canvas, c.scene, local, { clips: t.clips, index });
         }
+        for (const { shot, local, opacity, i } of stack) {
+          if (shot.media) {
+            const r = readers.get(i) ?? new Reader();
+            readers.set(i, r);
+            await r.frame(overlay, shot.media.key, local);
+          } else {
+            draw(overlay, exposureBase(shot.scene), local);
+            composite(overlay, shot.scene, local);
+          }
+          const ctx = canvas.getContext("2d")!;
+          ctx.save();
+          ctx.globalAlpha = opacity;
+          ctx.drawImage(overlay, 0, 0);
+          ctx.restore();
+        }
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
-        cache.put(key, data);
+        if (!stack.length) cache.put(key, data);
       }
       await invoke("put", {
         frame,
@@ -67,6 +88,7 @@ export async function render(
   } finally {
     device.close();
     reader.close();
+    for (const r of readers.values()) r.close();
     await invoke("clean", { job }).catch(() => {});
   }
 }

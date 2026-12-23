@@ -124,9 +124,13 @@ export function enforce(before: Project, after: Project) {
       deny("Audio");
     if (
       locks.includes("Sequence") &&
-      (different(order(t), order(next)) || different(t.board, next.board))
+      (different(order(t), order(next)) ||
+        different(t.board, next.board) ||
+        different(t.video, next.video))
     )
       deny("Sequence");
+    if (locks.includes("Audio") && different(t.video, next.video))
+      deny("Audio");
     const byId = new Map(next.clips.map((c) => [c.id, c]));
     for (const c of t.clips) {
       const current = byId.get(c.id);

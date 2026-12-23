@@ -105,6 +105,8 @@ import { SpeechStudio } from "./SpeechStudio";
 import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
+import { TimelinePro } from "./TimelinePro";
+import { layers } from "./engine/runtime";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
@@ -787,6 +789,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy ? ["Timeline Pro"] : []),
         ...(!busy && !p.locks?.includes("Audio")
           ? [
               "Sound Director",
@@ -1918,6 +1921,35 @@ function Studio({
                     )}
                   </Live>
                 )}
+                {layers(t.video, frame).map(({ i, shot, local, opacity }) => (
+                  <div
+                    key={i}
+                    data-lane={i + 2}
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      pointerEvents: "none",
+                      opacity,
+                    }}
+                  >
+                    {shot.media ? (
+                      <Movie
+                        key={shot.media.key}
+                        media={shot.media}
+                        frame={local}
+                        ratio={t.ratio}
+                        play={play}
+                      />
+                    ) : (
+                      <Frame
+                        s={shot.scene}
+                        f={local}
+                        ratio={t.ratio}
+                        width={t.ratio === "9:16" ? 540 : 1120}
+                      />
+                    )}
+                  </div>
+                ))}
               </Stage>
               <header>
                 <button
@@ -2365,6 +2397,13 @@ function Studio({
               >
                 <Plus />
               </button>
+              <button
+                title="Timeline Pro"
+                disabled={!!busy}
+                onClick={() => openModal("Timeline Pro")}
+              >
+                V{1 + (t.video?.length ?? 0)} · A{t.tracks?.length ?? 0}
+              </button>
               <i />
               <button
                 title="Move left"
@@ -2509,6 +2548,21 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Timeline Pro" ? (
+            <TimelinePro
+              t={t}
+              frame={frame}
+              index={index}
+              save={(video, tracks) => {
+                if (
+                  edit((_, __, t) => {
+                    if (video.length || t.video) t.video = video;
+                    if (tracks.length || t.tracks) t.tracks = tracks;
+                  })
+                )
+                  D("");
               }}
             />
           ) : modal === "Audio Mastering" ? (

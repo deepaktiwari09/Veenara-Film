@@ -1,3 +1,7 @@
+# v0.58.0 — Timeline Pro
+
+- Arrange simultaneous video and audio lanes with independent timing, visibility, locks, gain and opacity. Preserve layers in preview, export and portable projects.
+
 # v0.57.0 — Audio Mastering
 
 - Mix, automate and EQ tracks, duck backgrounds under speech, compress and meter integrated loudness. Export aligned stems and a stereo master.

@@ -200,6 +200,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  video?: import("./engine/runtime").VideoLane[];
   master?: import("./engine/master").Master;
   comedy?: import("./engine/comedy").Gag[];
   director?: import("./director").Director;

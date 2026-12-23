@@ -9,6 +9,7 @@ export function compile(t: Timeline) {
     fps,
     ...(t.comedy ? { comedy: t.comedy } : {}),
     ...(t.master ? { master: t.master } : {}),
+    ...(t.video ? { video: t.video } : {}),
     name: t.name,
     ratio: t.ratio,
     clips: t.clips.map(({ scene, start, end, media }) => ({
@@ -35,6 +36,8 @@ export async function importScene(
   const t = validate(value);
   const keys = new Set(t.tracks.map((a) => a.key));
   for (const c of t.clips) if (c.media) keys.add(c.media.key);
+  for (const lane of t.video ?? [])
+    for (const { shot } of lane.items) if (shot.media) keys.add(shot.media.key);
   for (const key of keys) await resolve(key);
   const p = project(t.name || "Imported scene");
   p.timelines = [
@@ -44,6 +47,7 @@ export async function importScene(
       tracks: t.tracks,
       comedy: t.comedy,
       master: t.master,
+      video: t.video,
       script: t.clips.map((c) => c.scene.script).join("\n"),
       clips: t.clips.map((c) => ({ ...clip(c.scene), ...c })),
     },

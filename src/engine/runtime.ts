@@ -22,6 +22,39 @@ const shot = z
     "Invalid source trim",
   );
 
+export const videoLane = z
+  .object({
+    name: z.string(),
+    hidden: z.boolean(),
+    mute: z.boolean(),
+    locked: z.boolean(),
+    items: z.array(
+      z.object({ at: frame, shot, opacity: z.number().min(0).max(1) }),
+    ),
+  })
+  .refine((lane) => {
+    const ordered = [...lane.items].sort((a, b) => a.at - b.at);
+    return ordered.every(
+      (a, i) =>
+        !i ||
+        a.at >=
+          ordered[i - 1].at +
+            ordered[i - 1].shot.end -
+            ordered[i - 1].shot.start,
+    );
+  }, "Overlapping shots on one video lane");
+export type VideoLane = z.infer<typeof videoLane>;
+export function layers(lanes: VideoLane[] | undefined, f: number) {
+  return (lanes ?? []).flatMap((lane, i) => {
+    if (lane.hidden) return [];
+    const item = lane.items.find(
+      (a) => a.at <= f && f - a.at < a.shot.end - a.shot.start,
+    );
+    return item && item.opacity > 0
+      ? [{ ...item, local: item.shot.start + f - item.at, i }]
+      : [];
+  });
+}
 export const runtimeSchema = z
   .strictObject({
     format: z.literal("video-agent.scene"),
@@ -32,6 +65,7 @@ export const runtimeSchema = z
     clips: z.array(shot).min(1).max(18000),
     comedy: z.array(gag).optional(),
     master: mastering.optional(),
+    video: z.array(videoLane).optional(),
     tracks: z.array(
       source.extend({
         at: frame,

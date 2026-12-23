@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { videoLane } from "./engine/runtime";
 import { gag } from "./engine/comedy";
 import { strip, mastering } from "./engine/master";
 import { song } from "./music";
@@ -101,6 +102,7 @@ const projectData = z.object({
         director: directorSchema.optional(),
         comedy: z.array(gag).optional(),
         master: mastering.optional(),
+        video: z.array(videoLane).optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(
@@ -192,6 +194,9 @@ function refs(p: Project) {
     ),
     ...p.timelines.flatMap((t) => [
       ...(t.tracks ?? []),
+      ...(t.video ?? []).flatMap((l) =>
+        l.items.flatMap(({ shot }) => (shot.media ? [shot.media] : [])),
+      ),
       ...t.clips.flatMap((c) => (c.media ? [c.media] : [])),
     ]),
   ];

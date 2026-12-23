@@ -111,7 +111,7 @@ export class Reader {
   }
 }
 export async function mix(
-  t: Pick<Runtime, "clips" | "comedy" | "master"> &
+  t: Pick<Runtime, "clips" | "comedy" | "master" | "video"> &
     Partial<Pick<Runtime, "tracks">>,
   bytes: Uint8Array<ArrayBuffer>,
   meter?: (stats: { lufs: number; peak: number }) => void,
@@ -139,6 +139,18 @@ export async function mix(
       });
     at += length(c);
   }
+  for (const lane of t.video ?? [])
+    if (!lane.mute)
+      for (const { shot, at } of lane.items) {
+        if (shot.media?.audio)
+          clips.push({
+            ...shot.media,
+            at,
+            inPoint: shot.start,
+            count: length(shot),
+            volume: shot.scene.volume,
+          });
+      }
   const cache = new Map<string, AudioBuffer>();
   for (const [index, a] of clips.entries()) {
     if (!a.volume) continue;
