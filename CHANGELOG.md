@@ -1,3 +1,7 @@
+# v0.71.0 — Character QA
+
+- Compare identity, wardrobe and anatomy to character references and inspect sampled rig reach across visible generated layers.
+
 # v0.70.0 — Quality Inspector
 
 - Inspect stage reports, check local media, filter actionable findings, navigate to frames and recheck edits.

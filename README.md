@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Character QA
+
+Quality Inspector compares named performers across visible generated shots and overlays. The first character-locked shot takes precedence over the earliest appearance. Inspect identity, proportions, rig lengths, clothing, missing mouth data and repeated unreachable wrist targets. Changes are review flags, since costume and model changes can be deliberate.
+
 ## Quality Inspector
 
 Quality → Quality Inspector runs stage reports for runtime validation, picture edits, captions, sound, unresolved feedback and local media. Filter by stage or severity and click findings to visit the relevant frame. Recheck after changes or copy the JSON report. Media presence checks do not certify decoding. Review technical results separately from creative approval.
