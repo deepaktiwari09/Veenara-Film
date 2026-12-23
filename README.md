@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Delivery Studio
+
+Export → Delivery Studio offers H.264 or HEVC with AAC in MP4, and VP9 with Opus in WebM. Pick a preset or tune target video (250–150,000 kb/s) and audio (64–320 kb/s) bitrates. Choose timelines for serial, independently recoverable jobs. Each uses the timeline's dimensions, 30 fps and existing mix. Actual average bitrate depends on the content. Studio probes codecs, dimensions, frame count, duration and stereo 48 kHz audio and decodes the result before publishing it to Documents → Video Agent Studio.
+
 ## Professional Exchange
 
 Export → Queue professional exchange builds a folder with a decoded-frame-count-checked ProRes 422 picture master, zero-based JPEG sequence, stereo WAV master and synchronized numbered stems, and a runtime scene. Import `Edit.otio` or Final Cut Pro 7 `Edit.xml` for picture cuts and mix, or `Edit.edl` for 30 fps non-drop picture cuts. Relink `Picture.mov` and `Master.wav` in the same folder if needed. V1 cuts reference the composited master with timing, overlays and grades baked in. Keep the original Studio project for editable layers. Allow space for both image sequence and master.

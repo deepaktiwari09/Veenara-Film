@@ -11,6 +11,7 @@ import type { RenderQueue } from "./renderQueue";
 const journal = createStore("vas-recovery", "renders");
 const running = new Set<string>();
 type Snapshot = {
+  delivery?: import("./delivery").Delivery;
   slot: number;
   timeline: Timeline;
   backend: Backend;
@@ -31,12 +32,14 @@ export async function enqueue(
     throw e;
   }
   queue.add(
-    s.timeline.name,
+    s.delivery
+      ? `${s.timeline.name} · ${s.delivery.codec} ${s.delivery.video}k`
+      : s.timeline.name,
     (c) =>
       engines.execute(
         "render",
         "studio.mp4",
-        { timeline: s.timeline, backend: s.backend },
+        { timeline: s.timeline, backend: s.backend, delivery: s.delivery },
         c,
       ),
     (state) => {

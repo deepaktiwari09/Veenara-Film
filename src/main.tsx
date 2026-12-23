@@ -68,6 +68,7 @@ import { cache as smartCache } from "./smartCache";
 import { useProxy } from "./useProxy";
 import { HardwarePanel } from "./HardwarePanel";
 import { LongForm } from "./LongForm";
+import { DeliveryStudio } from "./DeliveryStudio";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
 import { BlenderStudio } from "./BlenderStudio";
@@ -3933,6 +3934,13 @@ function Studio({
                 Queue professional exchange
               </button>
               <Recovery p={p} slot={pi} queue={queue} />
+              <DeliveryStudio
+                all={p.timelines}
+                ti={ti}
+                slot={pi}
+                queue={queue}
+                backend={prefs.renderer}
+              />
               <LongForm
                 all={p.timelines}
                 queue={queue}

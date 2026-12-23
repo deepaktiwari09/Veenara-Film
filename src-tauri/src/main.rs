@@ -52,6 +52,7 @@ mod blender;
 mod comfy;
 mod hyper;
 mod exchange;
+mod delivery;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -311,6 +312,7 @@ fn main() {
             comfy::still_clip,
             hyper::hyper_project,
             exchange::exchange_job,
+            delivery::deliver,
             mcp_config,
             lab
         ])

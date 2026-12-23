@@ -1,3 +1,7 @@
+# v0.93.0 — Delivery Studio
+
+- Queue multi-timeline deliveries with configurable codecs and target bitrates, recoverable settings, stream checks and full decode validation.
+
 # v0.92.0 — Professional Exchange
 
 - Export an editor handoff with OpenTimelineIO, CMX-style EDL, Final Cut XML, ProRes, JPEG frames, audio stems and runtime source.

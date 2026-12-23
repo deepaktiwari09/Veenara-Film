@@ -28,6 +28,7 @@ export async function render(
   inspect?: (canvas: HTMLCanvasElement, frame: number, index: number) => void,
   control?: import("./renderQueue").Control,
   exchange = false,
+  delivery?: import("./delivery").Delivery,
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -161,6 +162,15 @@ export async function render(
         frames: n,
         ...exchangeFiles(timeline),
         scene: JSON.stringify(compile(timeline)),
+      });
+    if (delivery)
+      return await invoke<string>("deliver", {
+        job,
+        frames: n,
+        threads,
+        width: canvas.width,
+        height: canvas.height,
+        ...delivery,
       });
     const path = await invoke<string>("finish", {
       job,

@@ -16,8 +16,18 @@ engines.register({
   id: "studio.mp4",
   name: "Studio MP4",
   kind: "render",
-  run: ({ timeline, backend }, c) =>
-    render(timeline, c.progress, c.signal, backend, false, undefined, c),
+  run: ({ timeline, backend, delivery }, c) =>
+    render(
+      timeline,
+      c.progress,
+      c.signal,
+      backend,
+      false,
+      undefined,
+      c,
+      false,
+      delivery,
+    ),
 });
 engines.register({
   api: 1,

@@ -16,7 +16,11 @@ export type Requests = {
     assets: Asset[];
     selected: Asset[];
   };
-  render: { timeline: Timeline; backend: Backend };
+  render: {
+    timeline: Timeline;
+    backend: Backend;
+    delivery?: import("./delivery").Delivery;
+  };
   media: { file: File; at: number };
 };
 export type Results = {
