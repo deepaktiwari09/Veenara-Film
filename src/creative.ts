@@ -109,7 +109,10 @@ export function enforce(before: Project, after: Project) {
     if (locks.includes("Format") && t.ratio !== next.ratio) deny("Format");
     if (locks.includes("Audio") && different(t.tracks, next.tracks))
       deny("Audio");
-    if (locks.includes("Sequence") && different(order(t), order(next)))
+    if (
+      locks.includes("Sequence") &&
+      (different(order(t), order(next)) || different(t.board, next.board))
+    )
       deny("Sequence");
     const byId = new Map(next.clips.map((c) => [c.id, c]));
     for (const c of t.clips) {

@@ -1,3 +1,7 @@
+# v0.38.0 — Storyboard Studio
+
+- Generate editable storyboard panels from script lines and story map reveals. Compare framing alternatives, annotate and resequence panels independently of the timeline cut.
+
 # v0.37.0 — Story Intelligence
 
 - Map Story Circle phases, causal links and reveals to script lines. Check hook timing, pacing, long visual gaps and payoff placement.

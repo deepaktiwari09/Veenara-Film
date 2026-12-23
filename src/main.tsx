@@ -93,6 +93,7 @@ import { IdeaStudio } from "./IdeaStudio";
 import { ScriptStudio } from "./ScriptStudio";
 import { commitDraft } from "./writing";
 import { StoryStudio } from "./StoryStudio";
+import { BoardStudio } from "./BoardStudio";
 import { SeriesStudio } from "./SeriesStudio";
 import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
@@ -767,6 +768,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !p.locks?.includes("Sequence")
+          ? ["Storyboard Studio"]
+          : []),
         ...(!busy && !p.locks?.includes("Script")
           ? ["Script Studio", "Story Intelligence"]
           : []),
@@ -1402,6 +1406,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy || p.locks?.includes("Sequence")}
+                    onClick={() => openModal("Storyboard Studio")}
+                  >
+                    Storyboard Studio
+                  </button>
+                )}
                 {tab === "Storyboard" &&
                   cs.map((a, i) => (
                     <button
@@ -2317,7 +2329,14 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Story Intelligence" ? (
+          {modal === "Storyboard Studio" ? (
+            <BoardStudio
+              timeline={t}
+              save={(board) => {
+                if (edit((_, __, t) => (t.board = board))) D("");
+              }}
+            />
+          ) : modal === "Story Intelligence" ? (
             <StoryStudio
               timeline={t}
               save={(draft) => {

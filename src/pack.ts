@@ -2,6 +2,7 @@ import { get, setMany } from "idb-keyval";
 import { z } from "zod";
 import { planningSchema } from "./planning";
 import { draftSchema } from "./writing";
+import { boardsSchema } from "./boards";
 import {
   schema,
   groups,
@@ -86,6 +87,7 @@ const project = z.object({
         plan: planSchema.optional(),
         script: name,
         drafts: z.array(draftSchema).optional(),
+        board: boardsSchema.optional(),
         tracks: z
           .array(
             z.object({

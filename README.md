@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Storyboard Studio
+
+Open Storyboard Studio from the Storyboard tab. Each nonblank script line generates an editable panel using timeline character and environment references. Review the original line, switch framing, adjust acting, props and setting, and annotate, duplicate or reorder panels. Save the board separately from the cut. Rebuild explicitly after script changes. Sequence locks protect boards.
+
 ## Story Intelligence
 
 Open Story Intelligence in Script. Map each line to a Story Circle phase, mark the hook and payoff, and explain the cause and visible change. Select a review flag to jump to that line. Timing uses words per minute and an estimated 1.5 seconds per action. These are editorial checks, not audience analytics. Save the story map as a script version.
