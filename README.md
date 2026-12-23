@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## World Foley
+
+In Sound Director → World Foley, choose automatic or fixed ambience and contact surfaces. Physics reports wall, floor and object impulses from simulation substeps. The director adds contact sounds for catches, strikes, high fives and chest hinges, and follows machinery and liquid movement. Reactions.json records explicit events alongside the trace.
+
 ## Character Foley
 
 In Sound Director, select a performer and tune mass, shoes, clothing, exertion breaths and comic blinks. Footfalls follow landings from the animation’s gait; joint motion drives gestures, fabric and accessory sounds. Save settings independently or apply with the rendered mix.

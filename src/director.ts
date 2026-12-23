@@ -8,6 +8,28 @@ export const performerSchema = z.object({
   blinks: z.boolean(),
 });
 export const directorSchema = z.object({
+  bed: z
+    .enum([
+      "Auto",
+      "rain",
+      "night",
+      "forest",
+      "laboratory",
+      "ocean",
+      "city",
+      "village",
+      "desert",
+      "office",
+      "factory",
+      "wind",
+      "cave",
+      "underwater",
+    ])
+    .optional(),
+  surface: z
+    .enum(["Auto", "wood", "tile", "metal", "dirt", "glass", "rubber"])
+    .optional(),
+  impacts: z.boolean().optional(),
   performers: z.array(performerSchema),
   muted: z.array(z.string()),
   seed: z.int(),

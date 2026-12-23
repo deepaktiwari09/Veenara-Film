@@ -1,6 +1,7 @@
 import { fps, type Scene } from "./scene";
 import { response } from "./materials";
 export type Body = {
+  contacts?: Partial<Record<"floor" | "wall" | "body", number>>;
   x: number;
   y: number;
   vx: number;
@@ -30,7 +31,7 @@ export function collide(a: Body, b: Body, e: number) {
   }
 }
 function advance(bodies: Body[], g: number, e: number, friction: number) {
-  const next = bodies.map((b) => ({ ...b }));
+  const next: Body[] = bodies.map((b) => ({ ...b, contacts: {} }));
   const dt = 1 / (fps * 8);
   for (let i = 0; i < 8; i++) {
     for (const b of next) {
@@ -38,11 +39,19 @@ function advance(bodies: Body[], g: number, e: number, friction: number) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
     }
-    if (next[1]) collide(next[0], next[1], e);
+    if (next[1]) {
+      const a = next[0],
+        vx = a.vx,
+        vy = a.vy;
+      collide(a, next[1], e);
+      const speed = Math.hypot(vx - a.vx, vy - a.vy);
+      if (speed > 12) a.contacts!.body = speed;
+    }
     for (const b of next) {
       if (b.y + b.radius >= 191) {
         b.y = 191 - b.radius;
         if (b.vy > 0) {
+          if (b.vy > 30) b.contacts!.floor = b.vy;
           b.vy = b.vy < g * dt * 2 ? 0 : -b.vy * e;
           b.vx *= Math.pow(1 - friction, b.vy === 0 ? dt * 10 : 1);
         }
@@ -50,7 +59,10 @@ function advance(bodies: Body[], g: number, e: number, friction: number) {
       if (Math.abs(b.x) + b.radius > 390) {
         const side = Math.sign(b.x);
         b.x = side * (390 - b.radius);
-        if (b.vx * side > 0) b.vx *= -e;
+        if (b.vx * side > 0) {
+          if (Math.abs(b.vx) > 12) b.contacts!.wall = Math.abs(b.vx);
+          b.vx *= -e;
+        }
       }
     }
   }

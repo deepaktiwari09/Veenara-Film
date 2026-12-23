@@ -1,3 +1,7 @@
+# v0.53.0 — World Foley
+
+- Match ambience and surfaces to the scene. Drive material impacts from physics contacts and add machinery, fluid and interaction cues.
+
 # v0.52.0 — Character Foley
 
 - Trace animated limbs, foot contact, accessories and expression changes into the sound director. Save per-performer sound profiles.

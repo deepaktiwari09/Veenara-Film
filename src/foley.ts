@@ -5,6 +5,7 @@ import { bridge } from "./transition";
 import { performer } from "./director";
 import { faceAt } from "./engine/expression";
 import { sway } from "./engine/wardrobe";
+import { opening } from "./engine/props";
 export const buses = [
   "environment",
   "body",
@@ -27,6 +28,13 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
     actors: Record<string, unknown> = {},
     emitters: Record<string, unknown> = {},
     cast: Record<string, unknown> = {};
+  const reactions: {
+    frame: number;
+    source: string;
+    sound: string;
+    material: string;
+    strength: number;
+  }[] = [];
   let frame = 0;
   for (const [index, c] of t.clips.entries()) {
     const s = c.scene,
@@ -34,14 +42,28 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       actor = `a${index}`,
       prop = `p${index}`;
     const environment =
-      s.weather === "Rain"
-        ? "rain"
-        : s.setting === "Observatory"
-          ? "night"
-          : s.setting.toLowerCase();
+      t.director?.bed && t.director.bed !== "Auto"
+        ? t.director.bed
+        : s.room && s.room !== "Outside"
+          ? "room"
+          : s.landscape === "Lake" && s.weather !== "Rain"
+            ? "ocean"
+            : s.landscape === "Dunes"
+              ? "desert"
+              : s.weather === "Rain"
+                ? "rain"
+                : s.setting === "Observatory"
+                  ? "night"
+                  : s.setting.toLowerCase();
+    const surface =
+      t.director?.surface && t.director.surface !== "Auto"
+        ? t.director.surface
+        : s.setting === "Forest"
+          ? "dirt"
+          : "tile";
     scenes[key] = {
       environment,
-      surface: s.setting === "Forest" ? "dirt" : "tile",
+      surface,
       floor_y: 0,
       reverb: s.room && s.room !== "Outside" ? 0.25 : 0.08,
     };
@@ -84,9 +106,26 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
           : (s.headwear?.toLowerCase() ?? "none"),
       outfit: cloth,
     };
+    const material =
+      s.finish === "Liquid" || s.prop === "Flask"
+        ? "glass"
+        : s.finish === "Fabric"
+          ? "cotton"
+          : s.finish === "Wood"
+            ? "wood"
+            : s.finish === "Glass"
+              ? "glass"
+              : "metal";
+    const machine = `machine${index}`;
+    if (s.machinery && s.machinery !== "None")
+      emitters[machine] = {
+        voice: "motor",
+        activation: 0.05,
+        material: "metal",
+      };
     emitters[prop] = {
-      material: s.finish?.toLowerCase() ?? "metal",
-      fluid: s.prop === "Flask",
+      material,
+      fluid: (s.prop === "Flask" || s.finish === "Liquid") && s.fillLevel !== 0,
       voice: s.prop === "Fan" ? "motor" : "reaction",
       activation: 0.25,
     };
@@ -119,6 +158,51 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       emit("@camera", v.x, -v.y, z, 50 * v.z);
       emit("@direction", Math.sin(v.angle), Math.cos(v.angle), -1, v.angle);
       if (c.media) continue;
+      if (s.machinery && s.machinery !== "None")
+        emit(
+          machine,
+          s.machineX ?? -150,
+          s.machinery === "Gears" ? -95 : 50,
+          -80,
+          s.machinery === "Gears" ? 1 : 0.3 + Math.abs(s.wind ?? 0),
+        );
+      if (t.director?.impacts !== false) {
+        const add = (
+          sound: string,
+          other: string,
+          strength: number,
+          source = prop,
+        ) =>
+          reactions.push({
+            frame,
+            sound,
+            material: `${source === prop ? material : "skin"}+${other}`,
+            source,
+            strength: Math.min(2, Math.max(0.2, strength)),
+          });
+        for (const [kind, speed] of Object.entries(p.contacts ?? {}))
+          add(
+            kind === "floor" ? "bounce" : "impact",
+            kind === "body" ? "metal" : surface,
+            speed / 280,
+          );
+        if (p.interaction?.flash === 1) {
+          if (s.interaction === "High five")
+            add("hit", "skin", 1, actor + ".hand1");
+          else
+            add(
+              p.interaction.strike ? "impact" : "touch",
+              p.interaction.strike ? "metal" : "skin",
+              0.85,
+            );
+        }
+        if (s.prop === "Chest" && f > 0) {
+          const a = opening(s, f - 1),
+            b = opening(s, f);
+          if (a <= 0.05 && b > 0.05) add("open", "metal", 0.7);
+          if (a > 0.05 && b <= 0.05) add("close", "metal", 0.9);
+        }
+      }
       const x = p.x - p.pan,
         y = -p.y;
       const m = p.motion,
@@ -206,6 +290,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
   return {
     csv: lines.join("\n"),
     cast,
+    reactions,
     config: { scenes, actors, emitters, units_per_meter: 100, seed, muted },
   };
 }

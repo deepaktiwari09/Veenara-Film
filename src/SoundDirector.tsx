@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { buses, trace } from "./foley";
+import { directorSchema } from "./director";
 import { id, type Timeline, type Track } from "./model";
 import { storeTrack, decode } from "./media";
 import {
@@ -30,6 +31,7 @@ export function SoundDirector({
       ),
     ),
     [actor, pick] = useState(0),
+    [world, configure] = useState<Partial<Director>>(t.director ?? {}),
     [loading, busy] = useState(false),
     [seed, choose] = useState(t.director?.seed ?? 42),
     [message, report] = useState(""),
@@ -37,7 +39,7 @@ export function SoundDirector({
     [file, result] = useState<File>(),
     [url, play] = useState("");
   const current = performers[actor],
-    director = { performers, muted, seed };
+    director = { ...world, performers, muted, seed };
   function patch(change: Partial<Performer>) {
     update(performers.map((a) => (a === current ? { ...a, ...change } : a)));
     result(undefined);
@@ -152,6 +154,37 @@ export function SoundDirector({
             </label>
           </details>
         )}
+        <details>
+          <summary>World Foley</summary>
+          {(["bed", "surface"] as const).map((k) => (
+            <label key={k}>
+              {k}
+              <select
+                aria-label={k}
+                value={world[k] ?? "Auto"}
+                onChange={(e) => {
+                  configure({ ...world, [k]: e.target.value });
+                  result(undefined);
+                }}
+              >
+                {directorSchema.shape[k].unwrap().options.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label>
+            Contact reactions
+            <input
+              type="checkbox"
+              checked={world.impacts ?? true}
+              onChange={(e) => {
+                configure({ ...world, impacts: e.target.checked });
+                result(undefined);
+              }}
+            />
+          </label>
+        </details>
         {buses.map((bus) => (
           <label key={bus}>
             {bus}

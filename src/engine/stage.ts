@@ -13,7 +13,7 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     s.prop === "None" ||
     current.interaction
   )
-    return { ...current, obstacle: null };
+    return { ...current, obstacle: null, contacts: undefined };
   const release = s.releaseFrame ?? 0;
   const start = attached(s, Math.min(release, s.frames - 1), w, h);
   const [body, obstacle] = simulate(
@@ -27,7 +27,7 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     current.propX = (body.x + current.pan - current.x) / current.scale;
     current.propY = (body.y - current.y) / current.scale;
   }
-  return { ...current, obstacle: obstacle ?? null };
+  return { ...current, obstacle: obstacle ?? null, contacts: body.contacts };
 }
 function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = coast(s, f),
