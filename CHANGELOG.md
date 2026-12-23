@@ -1,3 +1,12 @@
+# v0.6.0 — Studio Experience
+
+- Switch between Edit, Write, Assets and Review. Resize or hide panels and save each workspace locally.
+- Use Ctrl/Cmd+K to find actions, shots and timelines. Press G to jump to a frame or 30 fps timecode.
+- Inspect the preview with focus mode, up to 300% magnification, thirds and safe-area guides.
+- Zoom the timeline up to 32× with a timecode ruler and playhead tracking, or collapse it to a scrubber.
+
+**Windows x64:** Opens v0.5.0 projects. Preview guides and workspace preferences stay out of exports. FFmpeg and FFprobe are required for MP4 export.
+
 # v0.5.0 — Asset Manager
 
 - Open Catalog to search, tag, favorite, duplicate and archive project or global assets.

@@ -31,6 +31,16 @@ import {
   Volume2,
   VolumeX,
   Brain,
+  Search,
+  PanelLeft,
+  PanelRight,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  ChevronsDown,
+  ChevronsUp,
 } from "lucide-react";
 import {
   Library,
@@ -56,6 +66,15 @@ import {
 import { draw, render, sound } from "./render";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
+import {
+  clock,
+  Commands,
+  Stage,
+  TimelineView,
+  useWorkspace,
+  type Command,
+} from "./Workspace";
+import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
 import { version } from "./assets";
 import { Memory } from "./Memory";
@@ -76,10 +95,6 @@ const tools = {
   History,
   Quality: ShieldCheck,
 };
-const clock = (f: number) =>
-  [Math.floor(f / 1800), Math.floor(f / 30) % 60, f % 30]
-    .map((v) => String(v).padStart(2, "0"))
-    .join(":");
 const fresh = (): Library => ({
   projects: [project("Midnight Science", true)],
   global: [],
@@ -186,13 +201,17 @@ function Modal({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current!.showModal();
+  const heading = React.useId();
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("input[data-initial]")?.focus();
+    return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog ref={ref} onCancel={close} aria-labelledby={heading}>
       <header>
-        <strong>{title}</strong>
+        <h1 id={heading}>{title}</h1>
         <button onClick={close} aria-label="Close">
           <X />
         </button>
@@ -234,9 +253,19 @@ function Studio({
     [pos, F] = useState(0),
     [play, playing] = useState(false),
     [mute, M] = useState(prefs.muted === "On");
-  const [tab, select] = useState<keyof typeof tools>("Storyboard"),
-    [agent, A] = useState(false),
-    [modal, D] = useState(""),
+  const workspace = useWorkspace();
+  const { layout, visible, panel, update, focus, setFocus } = workspace;
+  const { tab, agent } = layout;
+  const [magnification, magnify] = useState(1);
+  function select(tab: keyof typeof tools) {
+    setFocus(false);
+    update({ tab, library: true });
+  }
+  function A(agent: boolean) {
+    setFocus(false);
+    update({ agent, inspector: true });
+  }
+  const [modal, D] = useState(""),
     [status, S] = useState(message),
     [saving, saveState] = useState("Local project");
   const activeAgent = useRef<{ job: string; cancelled: boolean } | null>(null);
@@ -451,8 +480,106 @@ function Studio({
     if (!play && frame === n - 1) F(0);
     playing(!play);
   }
+  function switchSpace(name: Space) {
+    workspace.switchTo(name);
+    magnify(1);
+  }
+  function resetSpace() {
+    workspace.reset();
+    magnify(1);
+  }
+  function fullscreen() {
+    setFocus(!focus);
+  }
+  function toggleDock(side: "library" | "inspector" | "compact") {
+    setFocus(false);
+    update({ [side]: !visible[side] });
+  }
+  function scaleTimeline(factor: number) {
+    update({ zoom: Math.max(1, Math.min(32, layout.zoom * factor)) });
+  }
+  function duplicate() {
+    edit(
+      (_, __, t) =>
+        t.clips.splice(index + 1, 0, { ...structuredClone(c), id: id() }),
+      offset + length(c),
+    );
+  }
+  const cut = () => edit((_, __, t) => split(t.clips, frame));
+  function openModal(name: string) {
+    jump(frame);
+    D(name);
+  }
+  function commands(): Command[] {
+    return [
+      ...spaces.map((name) => ({
+        label: `Workspace · ${name}`,
+        run: () => switchSpace(name),
+      })),
+      { label: "Reset current workspace", run: resetSpace },
+      { label: "Toggle focus mode", keys: "F", run: fullscreen },
+      { label: "Toggle left panel", run: () => toggleDock("library") },
+      { label: "Toggle right panel", run: () => toggleDock("inspector") },
+      { label: "Toggle compact timeline", run: () => toggleDock("compact") },
+      ...Object.keys(tools).map((name) => ({
+        label: `Open ${name}${name === "Catalog" ? " · Asset Manager" : ""}`,
+        run: () => select(name as keyof typeof tools),
+      })),
+      { label: "Open Video Agent", run: () => A(true) },
+      { label: "Open Inspector", run: () => A(false) },
+      ...[
+        "Projects",
+        "Settings",
+        ...(desktop ? ["Versions"] : []),
+        ...(!busy ? ["Export"] : []),
+      ].map((name) => ({ label: `Open ${name}`, run: () => openModal(name) })),
+      {
+        label: "Go to frame or timecode",
+        keys: "G",
+        run: () => openModal("Go to frame"),
+      },
+      { label: "Play / pause", keys: "Space", run: toggle },
+      { label: "Mute / unmute preview", keys: "M", run: () => M(!mute) },
+      { label: "Fit timeline", keys: "0", run: () => update({ zoom: 1 }) },
+      { label: "Zoom in timeline", keys: "+", run: () => scaleTimeline(2) },
+      { label: "Zoom out timeline", keys: "−", run: () => scaleTimeline(0.5) },
+      { label: "Split shot at playhead", keys: "S", run: cut },
+      { label: "Duplicate shot", keys: "Ctrl/⌘ D", run: duplicate },
+      {
+        label: "Save now",
+        keys: "Ctrl/⌘ S",
+        run: () => persist(current.current),
+      },
+      ...(past.current.length
+        ? [{ label: "Undo", keys: "Ctrl/⌘ Z", run: () => undo(true) }]
+        : []),
+      ...(future.current.length
+        ? [{ label: "Redo", keys: "Ctrl/⌘ Shift Z", run: () => undo(false) }]
+        : []),
+      ...p.timelines.map((tl, i) => ({
+        label: `Timeline ${i + 1} · ${tl.name}`,
+        run: () => {
+          T(i);
+          jump(0);
+          R(null);
+        },
+      })),
+      ...cs.map((a, i) => ({
+        label: `Shot ${i + 1} · ${a.scene.title}`,
+        run: () => choose(i),
+      })),
+    ];
+  }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.isComposing || modal || e.altKey) return;
+      const k = e.key.toLowerCase(),
+        mod = e.ctrlKey || e.metaKey;
+      if (mod && k === "k") {
+        e.preventDefault();
+        openModal("Commands");
+        return;
+      }
       if (!modal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (document.activeElement instanceof HTMLElement)
@@ -460,20 +587,32 @@ function Studio({
         void persist(current.current);
         return;
       }
-      if (
-        modal ||
-        /INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target as HTMLElement).tagName)
-      )
+      const el = e.target as HTMLElement;
+      if (el.closest("input,textarea,select,audio,video,[contenteditable]"))
         return;
-      if (e.key === " ") {
+      if (k === " " && el.closest("button,summary")) return;
+      const actions: Record<string, () => void> = mod
+        ? { z: () => undo(!e.shiftKey), y: () => undo(false), d: duplicate }
+        : {
+            " ": toggle,
+            f: fullscreen,
+            m: () => M(!mute),
+            g: () => openModal("Go to frame"),
+            s: cut,
+            home: () => jump(0),
+            end: () => jump(n - 1),
+            arrowleft: () => jump(frame - (e.shiftKey ? 30 : 1)),
+            arrowright: () =>
+              jump(Math.min(n - 1, frame + (e.shiftKey ? 30 : 1))),
+            "+": () => scaleTimeline(2),
+            "=": () => scaleTimeline(2),
+            "-": () => scaleTimeline(0.5),
+            "0": () => update({ zoom: 1 }),
+            ...(focus ? { escape: () => setFocus(false) } : {}),
+          };
+      if (Object.hasOwn(actions, k)) {
         e.preventDefault();
-        toggle();
-      }
-      if (e.key === "ArrowLeft") jump(frame - 1);
-      if (e.key === "ArrowRight") jump(Math.min(frame + 1, n - 1));
-      if ((e.ctrlKey || e.metaKey) && e.key === "z") {
-        e.preventDefault();
-        undo(!e.shiftKey);
+        if (!e.repeat || k.startsWith("arrow")) actions[k]();
       }
     }
     window.addEventListener("keydown", key);
@@ -800,14 +939,21 @@ function Studio({
     );
   }
   return (
-    <>
+    <div
+      className={`studio${focus ? " focus" : ""}`}
+      style={{ gridTemplateRows: `60px minmax(0,1fr) ${panel.bottom}px` }}
+    >
       <header className="top">
         <img src={new URL("../icon.svg", import.meta.url).href} width="34" />
         <strong>Video Agent Studio</strong>
         <i />
-        <button onClick={() => D("Projects")}>
+        <button
+          className="project-name"
+          title={p.name}
+          onClick={() => D("Projects")}
+        >
           <FolderOpen />
-          {p.name}
+          <span>{p.name}</span>
         </button>
         <button
           title="Save now (Ctrl/Cmd+S)"
@@ -828,6 +974,42 @@ function Studio({
           </button>
         )}
         <div className="grow" />
+        <select
+          aria-label="Workspace"
+          value={workspace.active}
+          onChange={(e) => switchSpace(e.target.value as Space)}
+        >
+          {spaces.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </select>
+        <button title="Reset current workspace" onClick={resetSpace}>
+          <RotateCcw />
+        </button>
+        <button
+          title="Commands (Ctrl/Cmd+K)"
+          className="command-button"
+          onClick={() => openModal("Commands")}
+        >
+          <Search />
+          <span>Commands</span>
+          <kbd>⌘/Ctrl K</kbd>
+        </button>
+        <button
+          title="Toggle left panel"
+          aria-pressed={visible.library}
+          onClick={() => toggleDock("library")}
+        >
+          <PanelLeft />
+        </button>
+        <button
+          title="Toggle right panel"
+          aria-pressed={visible.inspector}
+          onClick={() => toggleDock("inspector")}
+        >
+          <PanelRight />
+        </button>
+        {!workspace.saved && <small>Layout unsaved</small>}
         <button
           title="Undo"
           disabled={!past.current.length}
@@ -853,20 +1035,29 @@ function Studio({
           <Download /> Export
         </button>
       </header>
-      <main className={tab === "Catalog" ? "catalog-open" : undefined}>
+      <main
+        style={{
+          gridTemplateColumns: `${focus ? 0 : 76}px ${panel.left}px minmax(0,1fr) ${panel.right}px`,
+        }}
+      >
         <nav>
           {Object.entries(tools).map(([name, Icon]) => (
             <button
               key={name}
-              className={tab === name ? "active" : ""}
-              onClick={() => select(name as keyof typeof tools)}
+              className={tab === name && visible.library ? "active" : ""}
+              onClick={() =>
+                tab === name && visible.library
+                  ? toggleDock("library")
+                  : select(name as keyof typeof tools)
+              }
             >
               <Icon />
               {name}
             </button>
           ))}
         </nav>
-        <aside>
+        <aside inert={!visible.library}>
+          {visible.library && workspace.handle("left")}
           <header>
             <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
             <div className="grow" />
@@ -1126,9 +1317,34 @@ function Studio({
         </aside>
         <article>
           <header>
-            <span className="dot" /> {s.title}
+            <span className="dot" />{" "}
+            <span className="shot-name" title={s.title}>
+              {s.title}
+            </span>
             <div className="grow" />
-            <small>30 FPS</small>
+            <select
+              aria-label="Preview guides"
+              value={layout.guides}
+              onChange={(e) =>
+                update({ guides: e.target.value as Layout["guides"] })
+              }
+            >
+              <option value="Off">Guides</option>
+              <option>Thirds</option>
+              <option>Safe area</option>
+              <option>Both</option>
+            </select>
+            <select
+              aria-label="Preview zoom"
+              value={magnification}
+              onChange={(e) => magnify(+e.target.value)}
+            >
+              {[1, 1.5, 2, 3].map((v) => (
+                <option key={v} value={v}>
+                  {v === 1 ? "Fit" : `${v * 100}%`}
+                </option>
+              ))}
+            </select>
             <select
               aria-label="Aspect ratio"
               value={t.ratio}
@@ -1142,8 +1358,15 @@ function Studio({
                 <option key={r}>{r}</option>
               ))}
             </select>
+            <button
+              title="Focus mode (F)"
+              aria-pressed={focus}
+              onClick={fullscreen}
+            >
+              {focus ? <Minimize2 /> : <Maximize2 />}
+            </button>
           </header>
-          <div className="stage">
+          <Stage ratio={t.ratio} zoom={magnification} guides={layout.guides}>
             {c.media ? (
               <Movie
                 key={c.media.key}
@@ -1160,11 +1383,16 @@ function Studio({
                 width={t.ratio === "9:16" ? 540 : 1120}
               />
             )}
-          </div>
+          </Stage>
           <header>
-            <code>
-              {clock(frame)} <small>/ {clock(n)}</small>
-            </code>
+            <button
+              title="Go to frame (G)"
+              onClick={() => openModal("Go to frame")}
+            >
+              <code>
+                {clock(frame)} <small>/ {clock(n)}</small>
+              </code>
+            </button>
             <div className="grow" />
             <button title="Start" onClick={() => jump(0)}>
               <SkipBack />
@@ -1187,7 +1415,8 @@ function Studio({
             </button>
           </header>
         </article>
-        <aside className="right">
+        <aside className="right" inert={!visible.inspector}>
+          {visible.inspector && workspace.handle("right")}
           <header>
             <button className={!agent ? "active" : ""} onClick={() => A(false)}>
               <SlidersHorizontal />
@@ -1433,7 +1662,8 @@ function Studio({
           )}
         </aside>
       </main>
-      <footer>
+      <footer className={visible.compact ? "compact" : ""}>
+        {!visible.compact && workspace.handle("bottom")}
         <header>
           <select
             aria-label="Timeline"
@@ -1471,26 +1701,11 @@ function Studio({
           >
             <ChevronRight />
           </button>
-          <button
-            title="Split at playhead"
-            onClick={() => edit((_, __, t) => split(t.clips, frame))}
-          >
+          <button title="Split at playhead" onClick={cut}>
             <Scissors />
             Split
           </button>
-          <button
-            title="Duplicate"
-            onClick={() =>
-              edit(
-                (_, __, t) =>
-                  t.clips.splice(index + 1, 0, {
-                    ...structuredClone(c),
-                    id: id(),
-                  }),
-                offset + length(c),
-              )
-            }
-          >
+          <button title="Duplicate" onClick={duplicate}>
             <Copy />
           </button>
           <button
@@ -1502,10 +1717,33 @@ function Studio({
           </button>
           <div className="grow" />
           <small>
-            {cs.length} shots · {n} frames
+            {cs.length} shots · {n} frames · 30 FPS
           </small>
+          <button
+            title="Zoom out timeline"
+            disabled={layout.zoom === 1}
+            onClick={() => scaleTimeline(0.5)}
+          >
+            <ZoomOut />
+          </button>
+          <button title="Fit timeline" onClick={() => update({ zoom: 1 })}>
+            {layout.zoom === 1 ? "Fit" : `${layout.zoom}×`}
+          </button>
+          <button
+            title="Zoom in timeline"
+            disabled={layout.zoom === 32}
+            onClick={() => scaleTimeline(2)}
+          >
+            <ZoomIn />
+          </button>
+          <button
+            title="Toggle compact timeline"
+            onClick={() => toggleDock("compact")}
+          >
+            {visible.compact ? <ChevronsUp /> : <ChevronsDown />}
+          </button>
         </header>
-        <div className="tracks">
+        <TimelineView frame={frame} n={n} zoom={layout.zoom}>
           <input
             aria-label="Playhead"
             type="range"
@@ -1548,7 +1786,7 @@ function Studio({
             ))}
           </div>
           <b style={{ left: `${(frame / n) * 100}%` }} />
-        </div>
+        </TimelineView>
       </footer>
       {(status || busy) && (
         <div className="notice" role="status">
@@ -1567,8 +1805,45 @@ function Studio({
         </div>
       )}
       {modal && (
-        <Modal title={modal} close={() => D("")}>
-          {modal === "Versions" ? (
+        <Modal key={modal} title={modal} close={() => D("")}>
+          {modal === "Commands" ? (
+            <Commands items={commands()} close={() => D("")} />
+          ) : modal === "Go to frame" ? (
+            <form
+              method="dialog"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const input = e.currentTarget.elements.namedItem(
+                  "position",
+                ) as HTMLInputElement;
+                const next = parsePosition(input.value, n);
+                if (next === null) {
+                  input.setCustomValidity(
+                    `Enter frame 0–${n - 1} or a timecode up to ${clock(n - 1)}`,
+                  );
+                  input.reportValidity();
+                  return;
+                }
+                jump(next);
+                D("");
+              }}
+            >
+              <label className="position-field">
+                Frame (0–{n - 1}) or MM:SS:FF
+                <input
+                  data-initial
+                  name="position"
+                  defaultValue={frame}
+                  onInput={(e) => e.currentTarget.setCustomValidity("")}
+                  onFocus={(e) => e.target.select()}
+                  required
+                />
+              </label>
+              <button type="submit" className="accent">
+                Go
+              </button>
+            </form>
+          ) : modal === "Versions" ? (
             <Versions
               save={async (name) => {
                 await persist(lib, name);
@@ -1820,7 +2095,7 @@ function Studio({
           )}
         </Modal>
       )}
-    </>
+    </div>
   );
 }
 const root = createRoot(document.getElementById("root")!);

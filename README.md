@@ -11,6 +11,28 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
 6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
 
+## Studio Experience
+
+Choose a workspace from the top bar. **Edit** starts with the storyboard and inspector, **Write** pairs the script editor with Video Agent, **Assets** opens a wider catalog and **Review** pairs the viewer with quality findings. Switching workspaces keeps the project and playhead in place.
+
+Drag the dividers beside the viewer or above the timeline. Keyboard users can tab to a divider and use the arrow keys. Use the panel buttons to hide either side, the timeline chevron for a compact scrubber, or **F** for temporary focus mode. Each workspace remembers its panels, sizes, active tools, guides and timeline zoom on this device. The reset button restores just the current workspace. Layout changes do not create project revisions or travel in `.vagent` files.
+
+Use **Guides** to show thirds, a central 80% safe area, or both. Magnify the viewer up to 300% and scroll to inspect detail. These controls affect the preview only. The timeline has a separate zoom from Fit to 32×. The ruler uses minutes, seconds and frames at 30 fps. Click the timecode to jump to an exact frame.
+
+| Shortcut | Action |
+|---|---|
+| Ctrl/Cmd+K | Search commands, timelines and shots. Use ↑/↓ and Enter to choose. |
+| G | Go to a zero-based frame or `MM:SS:FF`, e.g. `00:08:16` for frame 256 |
+| Space / M | Play or pause / mute preview |
+| ← / → | Step one frame; hold Shift for one second |
+| Home / End | First / last frame |
+| F / Esc | Toggle focus / leave focus |
+| + / − / 0 | Zoom timeline in / out / fit |
+| S / Ctrl/Cmd+D | Split at playhead / duplicate selected shot |
+| Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z | Undo / redo |
+
+Text fields and other input controls keep their native editing keys. Choose **Commands** to access actions while a field has focus.
+
 ## Studio Core · saving and recovery
 
 The desktop app stores library states in `studio.sqlite` in the app data directory (`com.deepaktiwari09.videoagentstudio`). On first upgrade, Studio makes a `studio.before-v2-*.sqlite` backup of a legacy database before migrating its revision table. Keep that backup if you might return to v0.1.0. Do not open a migrated database with v0.1.0; that build prunes named checkpoints as ordinary saves.

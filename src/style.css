@@ -13,10 +13,10 @@
   --lime: #b3f97c;
   --panel: #191a20;
 }
-#root {
+.studio {
   height: 100dvh;
   display: grid;
-  grid-template-rows: 60px minmax(0, 1fr) 198px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 1000px;
 }
 button,
@@ -109,11 +109,7 @@ i {
 main {
   display: grid;
   min-height: 0;
-  grid-template-columns: 76px clamp(207px, 17vw, 287px) minmax(0, 1fr) clamp(
-      280px,
-      21vw,
-      370px
-    );
+  grid-template-rows: minmax(0, 1fr);
 }
 nav,
 aside,
@@ -124,6 +120,8 @@ footer {
 nav {
   padding: 12px 5px;
   background: #141519;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 nav button {
   display: flex;
@@ -199,12 +197,22 @@ article header {
 .stage {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
+  container-type: size;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 14px;
   min-height: 0;
 }
+.picture {
+  position: relative;
+  flex: none;
+  margin: auto;
+  align-self: flex-start;
+}
 .stage canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -278,13 +286,18 @@ textarea {
 }
 footer {
   border-top: var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 footer header {
   height: 46px;
 }
 .tracks {
   position: relative;
-  margin: 8px 22px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 .tracks input {
   width: 100%;
@@ -296,33 +309,36 @@ footer header {
 }
 .tracks b {
   position: absolute;
-  top: 11px;
-  height: 116px;
+  top: 26px;
+  bottom: 0;
   width: 1px;
   background: var(--lime);
   pointer-events: none;
 }
 .strip {
   display: flex;
-  height: 66px;
-  gap: 2px;
+  flex: 1;
+  min-height: 0;
 }
 .strip button {
+  flex: none;
   overflow: hidden;
   background: #35334d;
   justify-content: start;
   text-align: left;
-  padding: 3px 6px;
-  border: 1px solid #535179;
+  padding: 3px 0;
+  border: none;
+  box-shadow: inset 0 0 0 1px #535179;
   gap: 10px;
 }
 .strip img,
 .strip canvas {
+  margin-left: 5px;
   height: 100%;
   border-radius: 3px;
 }
 .audio {
-  height: 34px;
+  flex: 0 0 34px;
   margin-top: 4px;
 }
 .audio button {
@@ -330,6 +346,13 @@ footer header {
   border-color: #2b5a55;
   color: #91dad5;
   font-size: 11px;
+  box-shadow: inset 0 0 0 1px #2b5a55;
+}
+.strip .chosen {
+  box-shadow: inset 0 0 0 1px var(--lime);
+}
+.audio svg {
+  margin-left: 6px;
 }
 h4 {
   font-size: 11px;
@@ -426,12 +449,241 @@ form input {
 .task-list small {
   white-space: pre-wrap;
 }
-.catalog-open {
-  grid-template-columns: 76px clamp(285px, 25vw, 405px) minmax(0, 1fr) clamp(
-      280px,
-      21vw,
-      370px
-    );
+.project-name span,
+.shot-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.project-name {
+  max-width: 18vw;
+}
+.command-button {
+  background: #24252c;
+  border: var(--line);
+}
+kbd {
+  font: 11px system-ui;
+  background: #17181e;
+  color: #bdc0ce;
+  border: var(--line);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.top [aria-pressed="true"],
+article [aria-pressed="true"] {
+  color: var(--lime);
+}
+.top select {
+  min-width: 85px;
+}
+.top {
+  gap: 5px;
+  padding-inline: 14px;
+}
+@media (max-width: 1230px) {
+  .top strong,
+  .command-button kbd {
+    display: none;
+  }
+  .top button {
+    padding-inline: 6px;
+  }
+  .project-name {
+    max-width: 15vw;
+  }
+}
+article header {
+  gap: 4px;
+  padding-inline: 8px;
+}
+article header select,
+article header button,
+.dot {
+  flex-shrink: 0;
+}
+article header button {
+  padding: 6px;
+}
+article {
+  container-type: inline-size;
+}
+@container (width < 425px) {
+  article header code small,
+  .shot-name,
+  .dot {
+    display: none;
+  }
+  article header {
+    justify-content: center;
+  }
+}
+.thirds,
+.safe-area {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+}
+.thirds:before,
+.thirds:after {
+  content: "";
+  position: absolute;
+  border: 1px solid #ffffff9c;
+  filter: drop-shadow(0 1px 1px #1119);
+}
+.thirds:before {
+  inset: 33.3333% 0;
+  border-inline: none;
+}
+.thirds:after {
+  inset: 0 33.3333%;
+  border-block: none;
+}
+.safe-area {
+  inset: 10%;
+  border: 1px dashed #dbffbb;
+  box-shadow: 0 0 0 1px #0004;
+}
+.safe-area:after {
+  content: "80%";
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  color: #dbffbb;
+  font-size: 10px;
+  text-shadow: 0 1px 3px #000;
+}
+.focus nav,
+aside[inert] {
+  visibility: hidden;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+}
+aside,
+footer {
+  position: relative;
+}
+.grip {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.grip-left,
+.grip-right {
+  width: 8px;
+  top: 0;
+  bottom: 0;
+  cursor: col-resize;
+}
+.grip-left {
+  right: -4px;
+}
+.grip-right {
+  left: -4px;
+}
+.grip-bottom {
+  height: 8px;
+  left: 0;
+  right: 0;
+  top: -4px;
+  cursor: row-resize;
+}
+.grip:is(:hover, :active, :focus-visible) {
+  background: #b3f97c77;
+}
+.grip:after {
+  content: "";
+  height: 34px;
+  width: 3px;
+  border-radius: 2px;
+  background: #666975;
+}
+.grip-bottom:after {
+  height: 3px;
+  width: 34px;
+}
+.timeline-scroll {
+  margin: 0 18px 6px;
+  min-height: 0;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ruler {
+  position: relative;
+  height: 20px;
+  flex: none;
+  overflow: hidden;
+}
+.ruler span {
+  position: absolute;
+  font: 11px monospace;
+  bottom: 0;
+  color: #acafbe;
+  border-left: 1px solid #75788b;
+  padding-left: 5px;
+}
+.tracks input {
+  flex: none;
+  margin: 1px 0 5px;
+}
+.compact .strip,
+.compact .ruler,
+.compact .tracks b {
+  display: none;
+}
+.compact .tracks {
+  justify-content: center;
+}
+.compact .timeline-scroll {
+  margin-bottom: 1px;
+}
+dialog:modal,
+dialog::backdrop {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+}
+dialog h1 {
+  font-size: 17px;
+  margin: 0;
+}
+.commands input {
+  width: 100%;
+  margin-bottom: 9px;
+}
+.commands > div {
+  overflow: auto;
+  max-height: 48vh;
+  margin-top: 10px;
+  scrollbar-width: thin;
+}
+.commands button {
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.commands kbd {
+  flex: none;
+}
+.position-field {
+  flex: 1;
+  display: block;
+  text-transform: none;
+}
+.position-field input {
+  width: 100%;
+  margin-top: 6px;
 }
 .assets search {
   display: block;
