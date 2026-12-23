@@ -1,3 +1,7 @@
+# v0.85.0 — Production Automation
+
+- Run budgeted script-to-timeline production with optional system speech, stage checkpoints, technical QA and queued MP4 delivery.
+
 # v0.84.0 — Recovery Engine
 
 - Check and back up SQLite revisions, relink missing media and restart interrupted queued MP4 snapshots.

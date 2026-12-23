@@ -69,6 +69,7 @@ import { useProxy } from "./useProxy";
 import { HardwarePanel } from "./HardwarePanel";
 import { LongForm } from "./LongForm";
 import { Recovery, enqueue } from "./Recovery";
+import { Production } from "./ProductionStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -873,7 +874,9 @@ function Studio({
               ...(t.cues?.length ? ["Voice Generation"] : []),
             ]
           : []),
-        ...(!busy ? ["Component Locks", "Batch Production"] : []),
+        ...(!busy
+          ? ["Component Locks", "Batch Production", "Production Automation"]
+          : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
@@ -1583,6 +1586,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy || p.locks?.includes("Sequence")}
+                    onClick={() => openModal("Production Automation")}
+                  >
+                    Production Automation
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy}
@@ -3187,6 +3198,31 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "Production Automation" ? (
+            <Production
+              t={t}
+              save={async (next, deliver) => {
+                if (current.current !== lib)
+                  throw Error("Project changed. Restart production.");
+                if (!edit((_, p) => p.timelines.push(next), 0))
+                  throw Error("Could not save production. Check locks.");
+                T(p.timelines.length);
+                D("");
+                if (deliver) {
+                  try {
+                    await enqueue(queue, {
+                      timeline: next,
+                      slot: pi,
+                      backend: prefs.renderer,
+                      stamp: new Date().toISOString(),
+                    });
+                    D("Export");
+                  } catch (e) {
+                    S(String(e));
+                  }
+                }
               }}
             />
           ) : modal === "Batch Production" ? (
