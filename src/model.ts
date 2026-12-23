@@ -182,6 +182,7 @@ export type Asset = Snapshot & {
   history?: Snapshot[];
 };
 export type Clip = {
+  takes?: import("./takes").Take[];
   origins?: Partial<Record<Group | "Clip", Origin>>;
   memory?: string;
   media?: Media;

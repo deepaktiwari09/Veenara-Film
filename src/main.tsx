@@ -96,6 +96,8 @@ import { StoryStudio } from "./StoryStudio";
 import { BoardStudio } from "./BoardStudio";
 import { AnimaticStudio } from "./AnimaticStudio";
 import { ClipGenerator } from "./ClipGenerator";
+import { Variations } from "./Variations";
+import { useTake as applyTake } from "./takes";
 import { PrecisionTiming } from "./PrecisionTiming";
 import { resize as resizeShot } from "./timing";
 import { SeriesStudio } from "./SeriesStudio";
@@ -772,6 +774,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
           ? ["Precision Timing"]
           : []),
@@ -1670,6 +1673,12 @@ function Studio({
                 {tab === "History" && (
                   <>
                     <h4>Restore a take</h4>
+                    <button
+                      disabled={!!busy || !!c.media}
+                      onClick={() => openModal("Clip Variations")}
+                    >
+                      Clip Variations
+                    </button>
                     {c.versions.map((v, i) => (
                       <button
                         key={i}
@@ -2368,7 +2377,24 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Precision Timing" ? (
+          {modal === "Clip Variations" ? (
+            <Variations
+              clip={c}
+              locks={p.locks ?? []}
+              render={(scene, at) => (
+                <Frame s={scene} f={at} width={420} ratio={t.ratio} />
+              )}
+              save={(takes, chosen) => {
+                if (
+                  edit((_, __, ___, c) => {
+                    c.takes = takes;
+                    if (chosen) applyTake(c, chosen);
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Precision Timing" ? (
             <PrecisionTiming
               timeline={t}
               index={index}

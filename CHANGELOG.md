@@ -1,3 +1,7 @@
+# v0.42.0 — Clip Variations
+
+- Generate alternative performances, weather and camera treatments. Compare synchronized frames, branch from saved takes and apply with revision history.
+
 # v0.41.0 — Precision Timing
 
 - Match clip length to frames, seconds, narration, cue boundaries and timeline gaps. Keep trim starts and previous versions.

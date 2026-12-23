@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Clip Variations
+
+Open History → Clip Variations for generated shots. Compare three local directing treatments at the same source frame, generate another set or keep a candidate and branch from it. Save takes stores the selected candidate and kept branches without changing the cut. Apply take records the previous version. New treatments respect project and clip locks.
+
 ## Precision Timing
 
 Under Timing, open Precision Timing. Set frames, seconds, an exclusive timeline end or a target total length. Fill to an audio cue, match a track or measure a local narration file without importing it. Seconds round to the nearest frame; narration rounds up to cover the last sample. The source in-point stays fixed. Longer generated clips extend the source when needed. Later clips shift while audio cues remain fixed.

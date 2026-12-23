@@ -104,6 +104,16 @@ const project = z.object({
             z
               .object({
                 ...range,
+                takes: z
+                  .array(
+                    z.object({
+                      id: z.uuid(),
+                      parent: z.uuid().optional(),
+                      name,
+                      scene: schema,
+                    }),
+                  )
+                  .optional(),
                 origins: z
                   .partialRecord(z.union([group, z.literal("Clip")]), origin)
                   .optional(),
