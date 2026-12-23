@@ -282,7 +282,7 @@ export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
   return (
     left.length !== right.length ||
     left.some((node, i) =>
-      Object.keys(node).some(
+      Object.keys({ ...node, ...right[i] }).some(
         (key) =>
           node[key as keyof typeof node] !== right[i][key as keyof typeof node],
       ),

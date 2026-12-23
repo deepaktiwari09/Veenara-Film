@@ -87,6 +87,7 @@ export const objectKinds = z.enum([
   "None",
 ]);
 export const worldNode = z.strictObject({
+  condition: z.enum(["Intact", "Cracked", "Scorched", "Broken"]).optional(),
   id: z.uuid(),
   parent: z.uuid().nullable(),
   name: z.string().max(80),

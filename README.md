@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## World Continuity
+
+Set a layer’s condition in World Builder: Intact, Cracked, Scorched or Broken. Under Environment → World Continuity, choose a source and a destination range on the current timeline. Compare the first destination with its original. Copy location and layers (including weather and lighting), replace only the hierarchy, or update matching objects by shared ID and parent. Matching preserves local names and colors. Review the list of affected shots before applying. Each gets an independent revision; subsequent changes do not propagate automatically. Shot effects, locked environments and imported movies are preserved.
+
 ## Material Studio
 
 Choose Material Studio under Prop. Adjust metal and glass highlights with roughness, glass transparency with translucency, and wood grain or fabric weave with texture density. Liquid fills round orbs and flasks; viscosity damps sloshing and bubbles. Enable Physical material to modify restitution and floor friction in Physics Studio. Save a named Prop preset to reuse the object and finish.

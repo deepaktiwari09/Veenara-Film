@@ -89,6 +89,8 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
+import { Continuity } from "./ContinuityStudio";
+import { carry } from "./continuity";
 import { MotionStudio } from "./MotionStudio";
 import { studios, customFields } from "./studios";
 import { DesignStudio } from "./DesignStudio";
@@ -755,7 +757,7 @@ function Studio({
         !c.media &&
         !c.locks.includes("Environment") &&
         !p.locks?.includes("Environment")
-          ? ["World Builder"]
+          ? ["World Builder", "World Continuity"]
           : []),
         ...studios
           .filter(
@@ -1961,6 +1963,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Environment" && !c.media && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("World Continuity")}
+                            >
+                              World Continuity
+                            </button>
+                          )}
                           {g === "Environment" && (
                             <button
                               disabled={!!busy}
@@ -2225,7 +2235,18 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "World Builder" ? (
+          {modal === "World Continuity" ? (
+            <Continuity
+              clips={cs}
+              index={index}
+              apply={(source, start, end, scope) => {
+                if (
+                  edit((_, __, t) => carry(t.clips, source, start, end, scope))
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "World Builder" ? (
             <WorldBuilder
               scene={s}
               frame={local}

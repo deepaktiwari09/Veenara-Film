@@ -1,3 +1,8 @@
+# v0.25.0 — World Continuity
+
+- Persist damage and object placement and inherit locations across a timeline range. Preview changes and choose full location, layers or matching objects.
+- Preserve shot-specific effects, skip locked and imported shots and record independent revisions.
+
 # v0.24.0 — Material Studio
 
 - Edit glass, metal, fabric, wood and liquid finishes. Animate sloshing, bubbles and moving highlights.

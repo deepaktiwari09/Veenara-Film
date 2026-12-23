@@ -51,41 +51,67 @@ export function paintWorld(
     c.rotate((n.angle * Math.PI) / 180);
     c.scale(n.scale, n.scale);
     const color = n.color;
-    switch (n.kind) {
-      case "Tree":
-        c.translate(0, 92);
-        c.rotate(gust(s, f) * 0.15);
-        c.translate(0, -92);
-        c.rect(-10, -40, 20, 132, "#312137");
-        for (let i = 0; i < 3; i++)
-          c.poly([-64, 42 - i * 42, 0, -76 - i * 42, 64, 42 - i * 42], color);
-        break;
-      case "Pillar":
-        c.rect(-28, -200, 56, 400, color);
-        c.rect(-26, -200, 12, 400, "#ffffff33");
-        for (const y of [-199, 163]) c.rect(-43, y, 86, 36, color, 6);
-        break;
-      case "Rock":
-        c.poly([-60, 23, -42, -23, 9, -41, 53, -20, 71, 28], color);
-        c.poly([-42, -23, 9, -41, 53, -20, 14, 0], "#ffffff44");
-        break;
-      case "Screen":
-        c.rect(-87, -63, 174, 126, "#151729", 8);
-        c.rect(-78, -53, 156, 106, color, 5);
-        break;
-      default:
-        drawProp(
-          c,
-          {
-            ...s,
-            prop: n.kind,
-            glow: color,
-            finish: "Glow",
-            actuation: "Manual",
-            opening: 0,
-          },
-          f,
+    if (n.condition === "Broken") {
+      for (let i = 0; i < 7; i++) {
+        const x = i * 15 - 45,
+          y = 18 + Math.sin(i * 13) * 12;
+        c.poly(
+          [x - 12, y + 8, x - 5, y - 18, x + 15, y + 6],
+          i % 2 ? color : "#3a3042",
         );
+      }
+    } else
+      switch (n.kind) {
+        case "Tree":
+          c.translate(0, 92);
+          c.rotate(gust(s, f) * 0.15);
+          c.translate(0, -92);
+          c.rect(-10, -40, 20, 132, "#312137");
+          for (let i = 0; i < 3; i++)
+            c.poly([-64, 42 - i * 42, 0, -76 - i * 42, 64, 42 - i * 42], color);
+          break;
+        case "Pillar":
+          c.rect(-28, -200, 56, 400, color);
+          c.rect(-26, -200, 12, 400, "#ffffff33");
+          for (const y of [-199, 163]) c.rect(-43, y, 86, 36, color, 6);
+          break;
+        case "Rock":
+          c.poly([-60, 23, -42, -23, 9, -41, 53, -20, 71, 28], color);
+          c.poly([-42, -23, 9, -41, 53, -20, 14, 0], "#ffffff44");
+          break;
+        case "Screen":
+          c.rect(-87, -63, 174, 126, "#151729", 8);
+          c.rect(-78, -53, 156, 106, color, 5);
+          break;
+        default:
+          drawProp(
+            c,
+            {
+              ...s,
+              prop: n.kind,
+              glow: color,
+              finish: "Glow",
+              actuation: "Manual",
+              opening: 0,
+            },
+            f,
+          );
+      }
+    if (n.condition === "Cracked") {
+      for (const [x, y, a, b] of [
+        [-9, -21, 6, -4],
+        [6, -4, -4, 5],
+        [-4, 5, 10, 24],
+        [6, -4, 20, -6],
+      ]) {
+        c.line(x + 1, y, a + 1, b, 5, "#fff3c388");
+        c.line(x, y, a, b, 3, "#161425");
+      }
+    }
+    if (n.condition === "Scorched") {
+      for (let i = 0; i < 7; i++)
+        c.dot(14 * Math.cos(i * 5), 12 * Math.sin(i), 11 + i, "#28161c77");
+      c.line(-8, 8, 4, 3, 3, "#f8713d");
     }
     c.restore();
   }

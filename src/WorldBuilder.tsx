@@ -141,6 +141,26 @@ export function WorldBuilder({
                   ))}
               </select>
             </label>
+            {node.kind !== "Group" && (
+              <label>
+                Condition
+                <select
+                  aria-label="Condition"
+                  value={node.condition ?? "Intact"}
+                  onChange={(e) =>
+                    update({
+                      condition: worldNode.shape.condition.parse(
+                        e.target.value,
+                      ),
+                    })
+                  }
+                >
+                  {worldNode.shape.condition.unwrap().options.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {(["x", "y", "depth", "angle", "scale"] as const).map((k) => {
               const spec = worldNode.shape[k];
               return (
