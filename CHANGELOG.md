@@ -1,3 +1,8 @@
+# v0.13.0 — Expression Engine
+
+- Preview and edit emotion intensity, gaze, glances and blink timing on a generated shot.
+- Drive mouth motion with script timing or a local audio track’s frame-by-frame amplitude. Save the result in editable projects and runtime scenes.
+
 # v0.12.0 — Character Rigging
 
 - Pose both arms with two-bone inverse kinematics. Customize the shoulder span, arm lengths, bend direction and head tilt.

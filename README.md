@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Expression Engine
+
+Choose **Expression Studio** in Commands or Inspector → Performance. Adjust emotion, gaze, glances and blink interval in frames (zero disables blinking). Scrub the source to preview. Script mode approximates mouth movement from the shot's caption text. For audio, import a voice track in Catalog, choose it and select **Sync from audio**. Studio analyzes loudness per frame, including source trims and track placement, and saves mouth opening with the shot. This is amplitude-based, not phoneme recognition. Reanalyze after moving or replacing the track.
+
 ## Character Rigging
 
 Choose **Rig Studio** from Commands or Inspector → Performance. Scrub the source, adjust upper arm and forearm lengths and move wrist targets. The right wrist follows the animated action plus your offsets; the left is posed relative to the body. Orange joints show where the two-bone solver has clamped an unreachable target. The skeleton overlay is for preview only.

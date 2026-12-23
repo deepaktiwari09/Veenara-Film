@@ -9,6 +9,19 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const expression = {
+  gazeX: z.number().min(-1).max(1).optional(),
+  gazeY: z.number().min(-1).max(1).optional(),
+  glance: z.boolean().optional(),
+  blinkPeriod: z.int().min(0).max(300).optional(),
+  emotion: z.number().min(0).max(1).optional(),
+  lipMode: z.enum(["Off", "Script", "Audio"]).optional(),
+  lipFrames: z
+    .string()
+    .max(18000)
+    .regex(/^[0-9a-f]*$/)
+    .optional(),
+};
 export const rig = {
   ik: z.boolean().optional(),
   shoulderWidth: z.number().min(30).max(80).optional(),
@@ -42,6 +55,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...expression,
   ...rig,
   title: z.string().max(80),
   script: z.string(),

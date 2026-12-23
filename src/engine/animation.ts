@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { faceAt } from "./expression";
 import { sleeves } from "./rig";
 import { backHair, clothes, accessory, hat } from "./wardrobe";
 
@@ -244,6 +245,7 @@ export function paint(
   hat(c, s);
   c.line(-65, 10, -30, 14, 7, ink);
   c.line(21, 14, 39, 14, 6, ink);
+  const face = faceAt(s, f);
   for (const x of [-6, 56]) {
     if (s.glasses === "round") {
       c.dot(x, 15, 31, ink);
@@ -252,24 +254,47 @@ export function paint(
       c.rect(x - 29, -11, 58, 53, ink, 12);
       c.rect(x - 24, -6, 48, 43, paper, 9);
     }
-    const blink = f % 103 > 98;
+    const { blink } = face;
     c.dot(
-      x + 7,
-      17 - 4 * lift,
+      x + face.x,
+      17 - 4 * lift + face.y,
       s.eyes === "Wide" ? 13 : 9,
       ink,
       blink ? 1 : s.eyes === "Narrow" ? 6 : 14,
     );
-    if (!blink) c.dot(x + 10, 11 - 4 * lift, 3, "#fff");
-    const slope = (s.mood === "Angry" ? 9 : -5) * (x < 0 ? 1 : -1);
+    if (!blink) c.dot(x + face.x + 3, 11 - 4 * lift + face.y, 3, "#fff");
+    const slope =
+      (s.mood === "Angry" ? 9 : -5) * (x < 0 ? 1 : -1) * face.emotion;
     c.line(x - 14, -24 - slope, x + 10, -24 + slope, 6, ink);
   }
   if (s.nose === "Button") c.dot(27, 36, 6, "#82382999", 4);
   if (s.nose === "Angular") c.poly([25, 24, 36, 39, 23, 41], "#82382999");
-  if (s.mood === "Happy") {
-    c.dot(26, 57, 18, ink, 10);
-    c.line(13, 51, 39, 51, 5, paper);
-  } else if (s.mood === "Shocked") c.dot(26, 56, 10, ink, 14);
+  if (face.mouth !== null) {
+    const open = face.mouth,
+      r = 1.7 + open * 12;
+    c.dot(
+      26,
+      57,
+      13 + (s.mood === "Happy" ? 5 * face.emotion : 0) - 3 * open,
+      ink,
+      r,
+    );
+    if (open > 0.3)
+      c.dot(26, 57 + r * 0.45, 7, r > 10 ? "#ef8491" : "#c55769", r * 0.27);
+    if (open > 0.55) c.line(20, 57 - r * 0.55, 32, 57 - r * 0.55, 3, paper);
+  } else if (s.mood === "Happy") {
+    c.dot(26, 57, 18, ink, 2 + 8 * face.emotion);
+    if (face.emotion > 0.3)
+      c.line(
+        13,
+        57 - 6 * face.emotion,
+        39,
+        57 - 6 * face.emotion,
+        5 * face.emotion,
+        paper,
+      );
+  } else if (s.mood === "Shocked")
+    c.dot(26, 56, 10, ink, 2 + 12 * face.emotion);
   else c.line(18, 58, 35, 56, 4, ink);
   c.restore();
   c.dot(px, hand, 21, ink);

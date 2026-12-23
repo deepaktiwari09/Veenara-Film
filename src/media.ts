@@ -1,7 +1,7 @@
 import { get, set } from "idb-keyval";
 import { id, Media, length } from "./model";
 import type { Runtime } from "./engine/runtime";
-async function decode(file: Blob) {
+export async function decode(file: Blob) {
   const context = new OfflineAudioContext(2, 1, 48000);
   return context.decodeAudioData(await file.arrayBuffer());
 }

@@ -86,7 +86,8 @@ import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
 import { Wardrobe } from "./Wardrobe";
-import { anatomy, rig } from "./engine/scene";
+import { anatomy, rig, expression } from "./engine/scene";
+import { ExpressionStudio } from "./ExpressionStudio";
 import { RigStudio } from "./RigStudio";
 import { Memory } from "./Memory";
 import {
@@ -748,7 +749,7 @@ function Studio({
         !c.media &&
         !c.locks.includes("Performance") &&
         !p.locks?.includes("Performance")
-          ? ["Rig Studio"]
+          ? ["Rig Studio", "Expression Studio"]
           : []),
         ...(!busy &&
         !c.media &&
@@ -1936,6 +1937,14 @@ function Studio({
                           {g === "Performance" && (
                             <button
                               disabled={!!busy}
+                              onClick={() => openModal("Expression Studio")}
+                            >
+                              Expression Studio
+                            </button>
+                          )}
+                          {g === "Performance" && (
+                            <button
+                              disabled={!!busy}
                               onClick={() => openModal("Rig Studio")}
                             >
                               Rig Studio
@@ -1961,7 +1970,8 @@ function Studio({
                             .filter(
                               (k) =>
                                 !Object.hasOwn(anatomy, k) &&
-                                !Object.hasOwn(rig, k),
+                                !Object.hasOwn(rig, k) &&
+                                !Object.hasOwn(expression, k),
                             )
                             .filter(
                               (k) =>
@@ -2150,7 +2160,22 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Rig Studio" ? (
+          {modal === "Expression Studio" ? (
+            <ExpressionStudio
+              clip={c}
+              tracks={t.tracks ?? []}
+              frame={local}
+              offset={offset}
+              apply={(patch) => {
+                if (
+                  edit((_, __, ___, clip) =>
+                    revise(clip, patch, "Expression Studio"),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Rig Studio" ? (
             <RigStudio
               scene={s}
               frame={local}

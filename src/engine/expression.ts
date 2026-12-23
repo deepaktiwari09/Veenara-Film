@@ -1,0 +1,57 @@
+import { samplesPerFrame, type Scene } from "./scene";
+
+// Store one four-bit aperture per source frame. Negative offsets allow
+// a trimmed clip to start before the voice on the timeline.
+export function envelope(
+  channels: Float32Array[],
+  offset: number,
+  frames: number,
+) {
+  let peak = 0.04;
+  const levels: number[] = [];
+  for (let f = 0; f < frames; f++) {
+    const start = (offset + f) * samplesPerFrame;
+    let level = 0;
+    if (start >= 0)
+      for (const ch of channels) {
+        let energy = 0;
+        for (
+          let j = start;
+          j < Math.min(ch.length, start + samplesPerFrame);
+          j++
+        )
+          energy += ch[j] ** 2;
+        level = Math.max(level, Math.sqrt(energy / samplesPerFrame));
+      }
+    peak = Math.max(peak, level);
+    levels.push(level);
+  }
+  return levels
+    .map((v) =>
+      v < 0.006 ? "0" : Math.round(15 * Math.sqrt(v / peak)).toString(16),
+    )
+    .join("");
+}
+export function faceAt(s: Scene, f: number) {
+  const period = s.blinkPeriod ?? 103,
+    emotion = s.emotion ?? 1;
+  const blink =
+    period > 0 && f % period >= period - Math.min(4, Math.ceil(period / 6));
+  const scan = s.glance ? Math.tanh(Math.sin(f * 0.082) * 6) * 4 : 0;
+  const x = 7 + (s.gazeX ?? 0) * 9 + scan,
+    y = (s.gazeY ?? 0) * 7;
+  let mouth: number | null = null;
+  if (s.lipMode === "Audio") mouth = parseInt(s.lipFrames?.[f] ?? "0", 16) / 15;
+  if (s.lipMode === "Script") {
+    const text = s.script.trim();
+    const ch = text[Math.floor((f * text.length) / s.frames)] ?? " ";
+    mouth = /[\s,.!?।]/u.test(ch)
+      ? 0
+      : /[bpm]/i.test(ch)
+        ? 0.05
+        : /[aeiouािीुूेैोौ]/i.test(ch)
+          ? 1
+          : 0.45;
+  }
+  return { blink, x, y, emotion, mouth };
+}
