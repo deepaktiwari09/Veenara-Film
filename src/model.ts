@@ -159,6 +159,7 @@ export type Media = {
 };
 export type Origin = { asset: string; version: number; global: boolean };
 export type Track = {
+  foley?: boolean;
   alignment?: import("./align").Alignment;
   cueId?: string;
   key: string;

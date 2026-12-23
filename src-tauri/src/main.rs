@@ -2,6 +2,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod storage;
 mod speech;
+mod foley;
 use std::{
     fs,
     io::Write,
@@ -256,6 +257,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             speech::speech,
+            foley::direct_sound,
             open_window,
             storage::history,
             storage::read_revision,

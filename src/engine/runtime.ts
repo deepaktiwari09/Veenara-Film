@@ -29,7 +29,11 @@ export const runtimeSchema = z
     ratio: ratios,
     clips: z.array(shot).min(1).max(18000),
     tracks: z.array(
-      source.extend({ at: frame, volume: z.number().min(0).max(1) }),
+      source.extend({
+        at: frame,
+        volume: z.number().min(0).max(1),
+        foley: z.boolean().optional(),
+      }),
     ),
   })
   .refine((t) => total(t.clips) <= 18000, "Runtime exceeds ten minutes");

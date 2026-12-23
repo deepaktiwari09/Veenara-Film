@@ -101,6 +101,7 @@ const projectData = z.object({
               key: z.uuid(),
               at: frame,
               cueId: z.uuid().optional(),
+              foley: z.boolean().optional(),
               alignment: alignment.optional(),
               volume,
               origin: origin.optional(),

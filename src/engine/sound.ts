@@ -1,6 +1,8 @@
 import { total, fps, samplesPerFrame, sampleRate } from "./scene";
 import type { Runtime } from "./runtime";
-export function sound(t: Pick<Runtime, "clips">) {
+export function sound(
+  t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
+) {
   const n = total(t.clips) * samplesPerFrame;
   const bytes = new Uint8Array(44 + n * 4),
     d = new DataView(bytes.buffer);
@@ -21,6 +23,7 @@ export function sound(t: Pick<Runtime, "clips">) {
     [34, 16],
   ])
     d.setUint16(i, v, true);
+  if (t.tracks?.some((a) => a.foley)) return bytes;
   let offset = 44;
   for (const { scene: s, start, end, media } of t.clips) {
     if (media) {

@@ -15,7 +15,8 @@ export function compile(t: Timeline) {
       end,
       ...(media ? { media } : {}),
     })),
-    tracks: (t.tracks ?? []).map(({ key, name, at, volume }) => ({
+    tracks: (t.tracks ?? []).map(({ key, name, at, volume, foley }) => ({
+      ...(foley ? { foley: true } : {}),
       key,
       name,
       at,

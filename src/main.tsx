@@ -102,6 +102,7 @@ import { ComponentLocks } from "./ComponentLocks";
 import { BatchStudio } from "./BatchStudio";
 import { VoiceStudio } from "./VoiceStudio";
 import { SpeechStudio } from "./SpeechStudio";
+import { SoundDirector } from "./SoundDirector";
 import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
@@ -784,7 +785,11 @@ function Studio({
       ...[
         "Projects",
         ...(!busy && !p.locks?.includes("Audio")
-          ? ["Voice Studio", ...(t.cues?.length ? ["Voice Generation"] : [])]
+          ? [
+              "Sound Director",
+              "Voice Studio",
+              ...(t.cues?.length ? ["Voice Generation"] : []),
+            ]
           : []),
         ...(!busy ? ["Component Locks", "Batch Production"] : []),
         ...(!busy ? ["Creative Feedback"] : []),
@@ -1514,6 +1519,12 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <button
+                        disabled={!!busy || p.locks?.includes("Audio")}
+                        onClick={() => openModal("Sound Director")}
+                      >
+                        Sound Director
+                      </button>
                       {t.tracks?.map((a, i) => (
                         <details key={`${a.key}:${i}`} open>
                           <summary>{a.name}</summary>
@@ -2463,6 +2474,23 @@ function Studio({
                   edit(
                     (_, __, t) => extend(t, index, extra),
                     offset + length(c),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Sound Director" ? (
+            <SoundDirector
+              timeline={t}
+              python={prefs.python}
+              save={(track) => {
+                if (
+                  edit(
+                    (_, __, t) =>
+                      (t.tracks = [
+                        ...(t.tracks ?? []).filter((a) => !a.foley),
+                        track,
+                      ]),
                   )
                 )
                   D("");

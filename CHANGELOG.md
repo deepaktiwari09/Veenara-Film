@@ -1,3 +1,7 @@
+# v0.51.0 — Sound Director
+
+- Drive the installed procedural Foley director from actual timeline motion, inspect events and stems, audition and apply a mastered pass to playback and export.
+
 # v0.50.0 — Speech Intelligence
 
 - Capture Windows word and phoneme events, estimate timings for other recordings, and drive lip sync and emotional emphasis from aligned audio.

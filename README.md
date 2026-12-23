@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Sound Director
+
+Open Catalog → Sound Director. Choose active buses and a seed, render, inspect events and audition the pass before applying. The adapter samples evaluated actor, prop, camera and transition motion at 30 fps and runs the installed `~/.agents/skills/animate-true-shorts/scripts/foley` engine. Requires Python with NumPy and FFmpeg; configure Python in Settings. Each 0.5–120 second pass writes a fresh trace, cast, cue CSV, settings, 48 kHz stems, loudness report and mix under Documents/Video Agent Studio. The mix replaces the basic synth bed during playback and export. Existing tracks remain separate. Render a new pass after timing or motion changes.
+
 ## Speech Intelligence
 
 In Performance, select Speech Intelligence and a recording. Align speech uses Windows synthesis word and phoneme events when available. Other recordings use estimated timings from audible frames and the linked cue or shot script, not speech recognition. Jump to word markers, choose the speaking emotion and scrub before applying. Mouth aperture and brow emphasis follow audio energy and phoneme cues. Silence returns to the existing performance.
@@ -325,4 +329,4 @@ Windows: `npm run tauri -- build --bundles nsis`. On a Mac: `npm run tauri -- bu
 
 ## Scope
 
-The current runtime supports one stylized actor per generated shot, a limited set of actions, locations, props and camera moves, one ripple video sequence and overlapping audio imports. The engine mix uses simple synthesized sound. Full procedural Foley and the eight-stage checker belong to the separate director workflow. General C++ scene editing, continuity transfer, freeform rigging, voice synthesis, advanced multitrack compositing, keyframe curves, nested sequences, proxy caching, job scheduling, MCP and additional render adapters remain development work.
+The editor uses a ripple video sequence and overlapping audio tracks. The built-in synth bed is available without Python. Sound Director uses the installed Foley engine for a rendered pass. The separate Windows Lab adapter also runs the director’s eight-stage checker.
