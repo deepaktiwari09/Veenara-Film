@@ -1,3 +1,8 @@
+# v0.20.0 — Physics Engine
+
+- Release a prop from an animated attachment, throw it, bounce off the floor and walls or transfer momentum to a second body.
+- Adjust gravity, launch velocity, bounce, friction and mass ratio. Fixed time steps keep scrubbing and export consistent.
+
 # v0.19.0 — Interaction Engine
 
 - Cue a high five, pass, catch or two-prop strike. Customize partner colors, spacing, target and timing.

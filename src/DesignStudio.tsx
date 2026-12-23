@@ -130,7 +130,7 @@ export function DesignStudio({
                   type="range"
                   min={rule.minValue!}
                   max={
-                    k === "cue" || k === "hingeFrame"
+                    k === "cue" || k === "hingeFrame" || k === "releaseFrame"
                       ? s.frames - 1
                       : rule.maxValue!
                   }

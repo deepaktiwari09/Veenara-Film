@@ -10,6 +10,22 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Physics Studio",
+    group: "Prop",
+    defaults: {
+      simulation: "Off",
+      releaseFrame: 0,
+      gravity: 960,
+      throwX: -160,
+      throwY: -220,
+      restitution: 0.65,
+      friction: 0.18,
+      massRatio: 1,
+      obstacleX: -105,
+    },
+    hint: "Turn interactions off and choose a prop. Release from its attachment with a launch velocity in units/s. Negative Y throws upward. Collision adds a second orb on the floor.",
+  },
+  {
     name: "Interaction Studio",
     group: "Performance",
     defaults: {

@@ -9,6 +9,17 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const physics = {
+  simulation: z.enum(["Off", "Release", "Collision"]).optional(),
+  releaseFrame: z.int().min(0).max(17999).optional(),
+  gravity: z.number().min(0).max(2400).optional(),
+  throwX: z.number().min(-900).max(900).optional(),
+  throwY: z.number().min(-900).max(900).optional(),
+  restitution: z.number().min(0).max(1).optional(),
+  friction: z.number().min(0).max(1).optional(),
+  massRatio: z.number().min(0.1).max(8).optional(),
+  obstacleX: z.number().min(-300).max(300).optional(),
+};
 export const interactions = {
   interaction: z
     .enum(["Off", "High five", "Pass", "Catch", "Strike"])
@@ -158,6 +169,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...physics,
   ...interactions,
   world: worldSchema.optional(),
   ...environments,

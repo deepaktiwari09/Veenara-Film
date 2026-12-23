@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Physics Engine
+
+Set Interaction Studio to **Off**, choose a prop, then open **Physics Studio** under Prop. Choose Release to detach the prop at a source frame, or Collision to add a movable orb. Throw X and Y are world units per second; use zero for a drop. Gravity is units per second squared. Restitution controls bounce, friction slows floor motion and mass ratio sets the orb’s mass relative to the prop. The solver uses circular bounds, a floor at Y 191 and walls at X ±390. The World Builder scenery is decorative. Select Off to restore the original attachment.
+
 ## Interaction Engine
 
 Open **Interaction Studio** under Performance. High five stages a mirrored partner and hides the primary prop. Pass and Catch send the primary prop between wrists. Strike sends it into a second prop and animates the target’s recoil. Choose a primary prop first for these three modes. Set cue and duration so their sum falls inside the shot. The interaction takes over arm poses and prop placement; choose Off to resume manual controls. Partner appearance uses the shot character with independent hair and coat colors.

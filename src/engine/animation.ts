@@ -232,6 +232,14 @@ export function paint(
     c.restore();
   }
   actor(c, s, f, position);
+  if (position.obstacle) {
+    const b = position.obstacle;
+    c.save();
+    c.translate((b.x + pan - actorX) / scale, (b.y - actorY) / scale);
+    c.scale(1 / scale, 1 / scale);
+    drawProp(c, { ...s, prop: "Orb", glow: "#ffb758", finish: "Metal" }, f);
+    c.restore();
+  }
   if (pair?.flash) {
     c.save();
     c.translate(

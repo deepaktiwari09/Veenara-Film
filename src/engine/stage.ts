@@ -1,9 +1,34 @@
 import { fps, type Scene } from "./scene";
 import { skeleton } from "./rig";
 import { contact } from "./interaction";
+import { simulate } from "./physics";
 import { motionAt } from "./motion";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
+  const current = attached(s, f, w, h);
+  if (
+    !s.simulation ||
+    s.simulation === "Off" ||
+    s.prop === "None" ||
+    current.interaction
+  )
+    return { ...current, obstacle: null };
+  const release = s.releaseFrame ?? 0;
+  const start = attached(s, Math.min(release, s.frames - 1), w, h);
+  const [body, obstacle] = simulate(
+    s,
+    f - release,
+    start.x - start.pan + start.scale * start.propX,
+    start.y + start.scale * start.propY,
+    36 * start.scale * (s.propScale ?? 1),
+  );
+  if (f >= release) {
+    current.propX = (body.x + current.pan - current.x) / current.scale;
+    current.propY = (body.y - current.y) / current.scale;
+  }
+  return { ...current, obstacle: obstacle ?? null };
+}
+function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = f / Math.max(1, s.frames - 1),
     t = f / fps;
   const z =
