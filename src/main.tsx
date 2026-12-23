@@ -86,7 +86,8 @@ import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
 import { Wardrobe } from "./Wardrobe";
-import { anatomy, rig, expression, motion } from "./engine/scene";
+import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
+import { ActingStudio, direct } from "./ActingStudio";
 import { MotionStudio } from "./MotionStudio";
 import { ExpressionStudio } from "./ExpressionStudio";
 import { RigStudio } from "./RigStudio";
@@ -750,7 +751,12 @@ function Studio({
         !c.media &&
         !c.locks.includes("Performance") &&
         !p.locks?.includes("Performance")
-          ? ["Rig Studio", "Expression Studio", "Motion Studio"]
+          ? [
+              "Rig Studio",
+              "Expression Studio",
+              "Motion Studio",
+              "Acting Studio",
+            ]
           : []),
         ...(!busy &&
         !c.media &&
@@ -1938,6 +1944,14 @@ function Studio({
                           {g === "Performance" && (
                             <button
                               disabled={!!busy}
+                              onClick={() => openModal("Acting Studio")}
+                            >
+                              Acting Studio
+                            </button>
+                          )}
+                          {g === "Performance" && (
+                            <button
+                              disabled={!!busy}
                               onClick={() => openModal("Motion Studio")}
                             >
                               Motion Studio
@@ -1981,7 +1995,8 @@ function Studio({
                                 !Object.hasOwn(anatomy, k) &&
                                 !Object.hasOwn(rig, k) &&
                                 !Object.hasOwn(expression, k) &&
-                                !Object.hasOwn(motion, k),
+                                !Object.hasOwn(motion, k) &&
+                                !Object.hasOwn(behavior, k),
                             )
                             .filter(
                               (k) =>
@@ -2170,7 +2185,17 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Motion Studio" ? (
+          {modal === "Acting Studio" ? (
+            <ActingStudio
+              clip={c}
+              project={p}
+              frame={local}
+              apply={(patch, all) => {
+                if (edit((_, p, __, clip) => direct(p, clip, patch, all)))
+                  D("");
+              }}
+            />
+          ) : modal === "Motion Studio" ? (
             <MotionStudio
               scene={s}
               frame={local}

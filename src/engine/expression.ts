@@ -1,4 +1,5 @@
 import { samplesPerFrame, type Scene } from "./scene";
+import { acting } from "./behavior";
 
 // Store one four-bit aperture per source frame. Negative offsets allow
 // a trimmed clip to start before the voice on the timeline.
@@ -33,13 +34,14 @@ export function envelope(
     .join("");
 }
 export function faceAt(s: Scene, f: number) {
-  const period = s.blinkPeriod ?? 103,
+  const behavior = acting(s, f);
+  const period = s.blinkPeriod ?? behavior.period,
     emotion = s.emotion ?? 1;
   const blink =
     period > 0 && f % period >= period - Math.min(4, Math.ceil(period / 6));
   const scan = s.glance ? Math.tanh(Math.sin(f * 0.082) * 6) * 4 : 0;
-  const x = 7 + (s.gazeX ?? 0) * 9 + scan,
-    y = (s.gazeY ?? 0) * 7;
+  const x = 7 + behavior.x * 9 + scan,
+    y = behavior.y * 7;
   let mouth: number | null = null;
   if (s.lipMode === "Audio") mouth = parseInt(s.lipFrames?.[f] ?? "0", 16) / 15;
   if (s.lipMode === "Script") {
@@ -53,5 +55,5 @@ export function faceAt(s: Scene, f: number) {
           ? 1
           : 0.45;
   }
-  return { blink, x, y, emotion, mouth };
+  return { blink, x, y, emotion, mouth, behavior };
 }

@@ -1,3 +1,8 @@
+# v0.15.0 — Character Intelligence
+
+- Direct personality, reaction timing, attention and expressive body language. Track the animated prop or look toward the camera.
+- Match personality across unlocked shots of the same named actor without changing individual cues. Review the results in Acting Studio.
+
 # v0.14.0 — Motion Studio
 
 - Blend gestures with the original shot action. Add a walk or run, adjust tempo and set travel distance.

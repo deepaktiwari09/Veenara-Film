@@ -9,6 +9,15 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const behavior = {
+  personality: z
+    .enum(["Directed", "Curious", "Cautious", "Bold", "Playful"])
+    .optional(),
+  attention: z.enum(["Manual", "Camera", "Prop", "Left", "Right"]).optional(),
+  stimulus: z.enum(["None", "Surprise", "Praise", "Threat"]).optional(),
+  reactionFrame: z.int().min(0).max(17999).optional(),
+  responsiveness: z.number().min(0).max(1).optional(),
+};
 export const motion = {
   gait: z.enum(["Still", "Walk", "Run"]).optional(),
   gesture: z.enum(["Original", "Wave", "Point", "Reach", "Bow"]).optional(),
@@ -68,6 +77,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...behavior,
   ...motion,
   ...expression,
   ...rig,
