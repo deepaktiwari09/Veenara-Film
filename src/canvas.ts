@@ -1,6 +1,6 @@
 import { paint, type Painter } from "./engine/animation";
 import type { Scene } from "./engine/scene";
-export function draw(canvas: HTMLCanvasElement, s: Scene, f: number) {
+export function canvasPainter(canvas: HTMLCanvasElement) {
   const c = canvas.getContext("2d")!,
     w = canvas.width,
     h = canvas.height;
@@ -96,5 +96,8 @@ export function draw(canvas: HTMLCanvasElement, s: Scene, f: number) {
       c.fillText(text, x, y, maxWidth);
     },
   };
-  paint(painter, w, h, s, f);
+  return painter;
+}
+export function draw(canvas: HTMLCanvasElement, s: Scene, f: number) {
+  paint(canvasPainter(canvas), canvas.width, canvas.height, s, f);
 }

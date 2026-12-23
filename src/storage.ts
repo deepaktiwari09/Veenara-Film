@@ -10,6 +10,7 @@ export type Revision = {
   created: number | null;
 };
 const settings = z.object({
+  renderer: z.enum(["Skia Auto", "Skia CPU", "Canvas"]).catch("Skia Auto"),
   adapter: z
     .enum(["opencode", "codex", "claude", "gemini", "stdin"])
     .catch("opencode"),

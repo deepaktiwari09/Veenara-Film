@@ -1,6 +1,6 @@
 {
   "productName": "Video Agent Studio",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "identifier": "com.deepaktiwari09.videoagentstudio",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -19,11 +19,12 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:"
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:"
     }
   },
   "bundle": {
     "active": true,
+    "resources": {"../CanvasKit-LICENSE.txt":"CanvasKit-LICENSE.txt"},
     "targets": ["nsis", "dmg"],
     "icon": ["icons/icon.ico", "icons/icon.icns", "icons/128x128.png"]
   }

@@ -78,6 +78,7 @@ import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
 import { compile, importScene } from "./runtimeBridge";
 import { source } from "./media";
+import { renderer, type Backend, type Renderer } from "./skia";
 import { Dashboard } from "./Dashboard";
 import { fromIdea, setupRequest, resumeKey } from "./setup";
 import type { Project } from "./model";
@@ -169,6 +170,7 @@ function Movie({
   );
 }
 function Frame({
+  backend = "Canvas",
   media,
   s,
   f,
@@ -176,6 +178,7 @@ function Frame({
   ratio = "16:9",
 }: {
   s: Scene;
+  backend?: Backend;
   media?: Media;
   f: number;
   width?: number;
@@ -183,9 +186,49 @@ function Frame({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [w, h] = sizes[ratio];
+  const active = useRef<Renderer | null>(null);
+  const latest = useRef({ s, f });
+  latest.current = { s, f };
   useLayoutEffect(() => {
-    if (ref.current) draw(ref.current, s, f);
-  }, [s, f, width, ratio, media]);
+    const target = ref.current;
+    if (!target || backend === "Canvas") return;
+    let disposed = false;
+    renderer(target, backend).then((device) => {
+      if (disposed) {
+        device.close();
+        return;
+      }
+      active.current = device;
+      target.title = device.name;
+      repaint();
+    });
+    return () => {
+      disposed = true;
+      active.current?.close();
+      active.current = null;
+    };
+  }, [backend, width, ratio, !!media]);
+  function repaint() {
+    const target = ref.current;
+    if (!target) return;
+    const { s, f } = latest.current;
+    if (active.current) {
+      try {
+        active.current.draw(s, f);
+        return;
+      } catch (error) {
+        console.warn(error);
+        active.current.close();
+        active.current = null;
+        target.title = "Canvas fallback";
+      }
+    }
+    draw(target, s, f);
+  }
+  useLayoutEffect(() => {
+    if (backend === "Canvas" && ref.current) ref.current.title = "Canvas";
+    repaint();
+  }, [s, f, width, ratio, media, backend]);
   if (media) return <img src={media.thumb} alt={media.name} />;
   return (
     <canvas
@@ -1590,6 +1633,7 @@ function Studio({
                   />
                 ) : (
                   <Frame
+                    backend={prefs.renderer}
                     s={s}
                     f={local}
                     ratio={t.ratio}
@@ -2157,15 +2201,17 @@ function Studio({
               </p>
               {Object.entries(prefs).map(([k, v]) => {
                 const options =
-                  k === "adapter"
-                    ? ["opencode", "codex", "claude", "gemini", "stdin"]
-                    : k === "mode"
-                      ? ["Manual", "Assisted", "Autonomous"]
-                      : k === "retention"
-                        ? ["25", "100", "250", "500"]
-                        : k === "muted" || k === "resume"
-                          ? ["On", "Off"]
-                          : null;
+                  k === "renderer"
+                    ? ["Skia Auto", "Skia CPU", "Canvas"]
+                    : k === "adapter"
+                      ? ["opencode", "codex", "claude", "gemini", "stdin"]
+                      : k === "mode"
+                        ? ["Manual", "Assisted", "Autonomous"]
+                        : k === "retention"
+                          ? ["25", "100", "250", "500"]
+                          : k === "muted" || k === "resume"
+                            ? ["On", "Off"]
+                            : null;
                 const update = (val: string) => {
                   const next = {
                     ...prefs,
@@ -2236,7 +2282,9 @@ function Studio({
                   jump(frame);
                   D("");
                   cancel.current = new AbortController();
-                  task("Rendering…", () => render(t, B, cancel.current.signal));
+                  task("Rendering…", () =>
+                    render(t, B, cancel.current.signal, prefs.renderer),
+                  );
                 }}
               >
                 Export timeline MP4

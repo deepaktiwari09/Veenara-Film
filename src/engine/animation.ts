@@ -264,7 +264,18 @@ export function paint(
       );
   }
   c.restore();
+  overlay(c, w, h, s, f);
+}
+
+export function overlay(
+  c: Pick<Painter, "caption" | "opacity" | "rect">,
+  w: number,
+  h: number,
+  s: Readonly<Scene>,
+  f: number,
+) {
   if (s.caption && s.script.trim()) {
+    const u = f / Math.max(1, s.frames - 1);
     const words = s.script.trim().split(/\s+/),
       start = Math.floor(u * 0.999 * Math.ceil(words.length / 4)) * 4;
     const text = words.slice(start, start + 4).join(" ");
@@ -276,7 +287,7 @@ export function paint(
       Math.min(w * 0.055, h * 0.062),
       w * 0.9,
       h * 0.012,
-      ink,
+      "#17182d",
     );
   }
   if (s.fade) {

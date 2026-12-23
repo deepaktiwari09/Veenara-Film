@@ -5,11 +5,13 @@ import { Reader, mix } from "./media";
 import { draw } from "./canvas";
 import { sound } from "./engine/sound";
 import { compile } from "./runtimeBridge";
+import { renderer, type Backend } from "./skia";
 export { draw, sound };
 export async function render(
   timeline: Timeline,
   progress: (value: string) => void,
   signal: AbortSignal,
+  backend: Backend = "Skia Auto",
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -18,18 +20,19 @@ export async function render(
   if (n > 18000) throw Error("Export up to ten minutes at a time");
   [canvas.width, canvas.height] = sizes[t.ratio];
   const reader = new Reader();
+  const device = await renderer(canvas, backend);
   try {
     for (let frame = 0; frame < n; frame++) {
       signal.throwIfAborted();
       const { c, local } = locate(t.clips, frame);
       if (c.media) await reader.frame(canvas, c.media.key, local);
-      else draw(canvas, c.scene, local);
+      else device.draw(c.scene, local);
       await invoke("put", {
         frame,
         job,
         data: canvas.toDataURL("image/jpeg", 0.97).split(",")[1],
       });
-      progress(`Rendering ${frame + 1} / ${n}`);
+      progress(`Rendering ${frame + 1} / ${n} · ${device.name}`);
     }
     const bytes = await mix(t, sound(t)),
       chunks = [];
@@ -40,6 +43,7 @@ export async function render(
     progress("Encoding and verifying…");
     return await invoke<string>("finish", { job, frames: n });
   } finally {
+    device.close();
     reader.close();
     await invoke("clean", { job }).catch(() => {});
   }

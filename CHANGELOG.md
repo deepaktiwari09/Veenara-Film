@@ -1,3 +1,9 @@
+# v0.8.0 — Universal Renderer
+
+- Render generated shots with bundled Skia in the stage and MP4 export at every project resolution.
+- Choose Skia Auto (WebGL when available), Skia CPU or Canvas in Settings. Hover the stage for the active backend.
+- Composite captions with system fonts for multilingual text. Imported video and lightweight thumbnails retain their existing paths.
+
 # v0.7.0 — Engine Core
 
 - Move animation, camera, captions, frame lookup and generated audio into a platform-independent engine.

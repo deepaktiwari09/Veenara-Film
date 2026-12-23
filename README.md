@@ -118,13 +118,19 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Universal Renderer
+
+Settings → Renderer selects **Skia Auto**, **Skia CPU** or **Canvas**. Auto tries WebGL, then software Skia. If initialization fails the studio uses Canvas. Hover the stage to see its active renderer. The export progress also reports the renderer. GPU availability depends on the system WebView and driver. If a graphics context is lost during export, retry with Skia CPU.
+
+CanvasKit ships locally with the app (see `CanvasKit-LICENSE.txt`). Preview and export evaluate the same vector artwork at their own pixel dimensions. System fonts provide caption shaping; font appearance can vary by machine. Thumbnails use Canvas to avoid creating a GPU context per card.
+
 ## Engine Core · runtime scenes
 
 **Export → Export runtime scene** saves the active timeline as UTF-8 `.vascene` JSON. Open it from Home to create a new editable project. Generated shots travel with the file. Imported video and sound use local references; use `.vagent` to transfer those files and the entire production to another machine. A scene excludes locks, versions, chat, plans and editorial notes.
 
 The v1 contract (`src/engine/runtime.ts`) uses `format: "video-agent.scene"`, `version: 1`, `fps: 30`, name, ratio, ordered clips and tracks. Each clip has a full scene, zero-based source start and exclusive end, and optional media. Track offsets are timeline frames. Maximum duration: 18,000 frames. Unsupported versions, invalid ranges and unresolved media are rejected before import.
 
-`src/engine` runs without a DOM, Tauri or Windows. `locate` maps timeline frames to source frames, `paint` resolves animation to ordered drawing primitives, and `sound` synthesizes stereo PCM at 48 kHz. The Canvas adapter draws previews and MP4 frames. The separate Windows Lab adapter reads the selected shot from the same format and maps its appearance onto its fixed template.
+`src/engine` runs without a DOM, Tauri or Windows. `locate` maps timeline frames to source frames, `paint` resolves animation to ordered drawing primitives, and `sound` synthesizes stereo PCM at 48 kHz. The separate Windows Lab adapter reads the selected shot from the same format and maps its appearance onto its fixed template.
 
 ## Windows director
 
@@ -145,4 +151,4 @@ Windows: `npm run tauri -- build --bundles nsis`. On a Mac: `npm run tauri -- bu
 
 ## Scope
 
-The current runtime supports one stylized actor per generated shot, a limited set of actions, locations, props and camera moves, one ripple video sequence and overlapping audio imports. The canvas mix uses simple synthesized sound. Full procedural Foley and the eight-stage checker belong to the separate director workflow. General C++ scene editing, cross-platform Skia rendering, continuity transfer, freeform rigging, voice synthesis, advanced multitrack compositing, keyframe curves, nested sequences, proxy caching, job scheduling, MCP and additional render adapters remain development work.
+The current runtime supports one stylized actor per generated shot, a limited set of actions, locations, props and camera moves, one ripple video sequence and overlapping audio imports. The engine mix uses simple synthesized sound. Full procedural Foley and the eight-stage checker belong to the separate director workflow. General C++ scene editing, continuity transfer, freeform rigging, voice synthesis, advanced multitrack compositing, keyframe curves, nested sequences, proxy caching, job scheduling, MCP and additional render adapters remain development work.
