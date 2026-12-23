@@ -1,0 +1,67 @@
+import { total, fps, samplesPerFrame, sampleRate } from "./scene";
+import type { Runtime } from "./runtime";
+export function sound(t: Pick<Runtime, "clips">) {
+  const n = total(t.clips) * samplesPerFrame;
+  const bytes = new Uint8Array(44 + n * 4),
+    d = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF    WAVEfmt "));
+  bytes.set(new TextEncoder().encode("data"), 36);
+  for (const [i, v] of [
+    [4, 36 + n * 4],
+    [16, 16],
+    [24, sampleRate],
+    [28, 192000],
+    [40, n * 4],
+  ])
+    d.setUint32(i, v, true);
+  for (const [i, v] of [
+    [20, 1],
+    [22, 2],
+    [32, 4],
+    [34, 16],
+  ])
+    d.setUint16(i, v, true);
+  let offset = 44;
+  for (const { scene: s, start, end, media } of t.clips) {
+    if (media) {
+      offset += (end - start) * (samplesPerFrame * 4);
+      continue;
+    }
+    const hz = { City: 65, Forest: 110, Laboratory: 82, Observatory: 98 }[
+      s.setting
+    ];
+    for (let i = start * samplesPerFrame; i < end * samplesPerFrame; i++) {
+      const sec = i / sampleRate,
+        phase = sec * 2 * Math.PI,
+        u = i / (s.frames * samplesPerFrame),
+        age = sec - (s.frames / fps) * (s.action === "Raise" ? 0.54 : 0.12);
+      const bed =
+        0.16 * Math.sin(hz * phase) + 0.1 * Math.sin((hz * 1.5 + 0.25) * phase);
+      const ping =
+        s.prop === "None" || age < 0
+          ? 0
+          : 0.45 *
+            Math.sin(
+              age * 6.283 * { Orb: 660, Crystal: 880, Flask: 522 }[s.prop],
+            ) *
+            Math.exp(-age * 4);
+      const air =
+        s.camera === "Still"
+          ? 0
+          : 0.05 * Math.sin(u * Math.PI) * Math.sin(i * i * 0.008);
+      const gain =
+        32000 *
+        s.volume *
+        Math.min(
+          1,
+          (i - start * samplesPerFrame) / 500,
+          (end * samplesPerFrame - i) / 500,
+        );
+      for (const pan of [0.65, 1]) {
+        d.setInt16(offset, gain * (bed + air + pan * ping), true);
+        offset += 2;
+      }
+    }
+  }
+  return bytes;
+}

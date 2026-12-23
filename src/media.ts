@@ -1,5 +1,6 @@
 import { get, set } from "idb-keyval";
-import { id, Timeline, Media, length } from "./model";
+import { id, Media, length } from "./model";
+import type { Runtime } from "./engine/runtime";
 async function decode(file: Blob) {
   const context = new OfflineAudioContext(2, 1, 48000);
   return context.decodeAudioData(await file.arrayBuffer());
@@ -10,7 +11,7 @@ export async function storeTrack(file: File, at: number) {
   await set(key, file);
   return { name: file.name, at, volume: 0.7, key };
 }
-async function source(key: string) {
+export async function source(key: string) {
   const file = await get<Blob>(key);
   if (!file) throw Error("Missing local media " + key);
   return file;
@@ -106,7 +107,10 @@ export class Reader {
     fit(canvas, v);
   }
 }
-export async function mix(t: Timeline, bytes: Uint8Array<ArrayBuffer>) {
+export async function mix(
+  t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
+  bytes: Uint8Array<ArrayBuffer>,
+) {
   const view = new DataView(bytes.buffer);
   const clips = [...(t.tracks ?? [])].map((a) => ({
     ...a,

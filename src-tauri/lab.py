@@ -6,7 +6,10 @@ from pathlib import Path
 import subprocess as sp
 import sys
 
-options = json.load(sys.stdin)
+runtime = json.load(sys.stdin)
+if (runtime.get("format"), runtime.get("version"), runtime.get("fps")) != ("video-agent.scene", 1, 30):
+    raise ValueError("Unsupported runtime scene")
+options = runtime["clips"][0]["scene"]
 root = Path.home()/".agents/skills/animate-true-shorts"
 project = Path.cwd()/"Director"
 python = sys.executable

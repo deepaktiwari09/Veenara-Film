@@ -1,0 +1,46 @@
+import { clip, project, type Timeline } from "./model";
+import { validate } from "./engine/runtime";
+import { fps } from "./engine/scene";
+
+export function compile(t: Timeline) {
+  return validate({
+    format: "video-agent.scene",
+    version: 1,
+    fps,
+    name: t.name,
+    ratio: t.ratio,
+    clips: t.clips.map(({ scene, start, end, media }) => ({
+      scene,
+      start,
+      end,
+      ...(media ? { media } : {}),
+    })),
+    tracks: (t.tracks ?? []).map(({ key, name, at, volume }) => ({
+      key,
+      name,
+      at,
+      volume,
+    })),
+  });
+}
+
+export async function importScene(
+  value: unknown,
+  resolve: (key: string) => Promise<unknown>,
+) {
+  const t = validate(value);
+  const keys = new Set(t.tracks.map((a) => a.key));
+  for (const c of t.clips) if (c.media) keys.add(c.media.key);
+  for (const key of keys) await resolve(key);
+  const p = project(t.name || "Imported scene");
+  p.timelines = [
+    {
+      name: t.name,
+      ratio: t.ratio,
+      tracks: t.tracks,
+      script: t.clips.map((c) => c.scene.script).join("\n"),
+      clips: t.clips.map((c) => ({ ...clip(c.scene), ...c })),
+    },
+  ];
+  return p;
+}

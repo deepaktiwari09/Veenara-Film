@@ -1,3 +1,9 @@
+# v0.7.0 — Engine Core
+
+- Move animation, camera, captions, frame lookup and generated audio into a platform-independent engine.
+- Export an editable timeline as a versioned `.vascene` file and open it as a new project. Imported media references require the same local library.
+- Share the runtime format between MP4 export and the Windows Lab appearance adapter.
+
 # v0.6.1 — Project dashboard and independent windows
 
 - Start on a searchable project dashboard. Open a preview, create a project manually or import a `.vagent` copy.

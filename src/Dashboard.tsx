@@ -217,7 +217,7 @@ export function Dashboard({
         <div className="grow" />
         <button disabled={!!busy} onClick={() => modal("Open copy")}>
           <FolderOpen />
-          Open .vagent
+          Open .vagent / .vascene
         </button>
         <button
           disabled={!!busy}

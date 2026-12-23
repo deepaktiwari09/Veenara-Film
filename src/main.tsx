@@ -76,6 +76,8 @@ import {
 } from "./Workspace";
 import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
+import { compile, importScene } from "./runtimeBridge";
+import { source } from "./media";
 import { Dashboard } from "./Dashboard";
 import { fromIdea, setupRequest, resumeKey } from "./setup";
 import type { Project } from "./model";
@@ -2239,6 +2241,31 @@ function Studio({
               >
                 Export timeline MP4
               </button>
+              <button
+                onClick={() => {
+                  D("");
+                  try {
+                    const link = document.createElement("a");
+                    const url = URL.createObjectURL(
+                      new Blob([JSON.stringify(compile(t), null, 2)], {
+                        type: "application/json",
+                      }),
+                    );
+                    link.href = url;
+                    link.download = `${t.name}.vascene`;
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
+                  } catch (e) {
+                    S(String(e));
+                  }
+                }}
+              >
+                Export runtime scene (.vascene)
+              </button>
+              <small>
+                Editable timeline only. Video and audio files stay local. Pack a
+                .vagent to include media and project history.
+              </small>
               <h4>Windows director · separate template</h4>
               <p>
                 Render the 8s portrait Lab scene using this actor’s colors,
@@ -2250,7 +2277,9 @@ function Studio({
                   D("");
                   task("Building Lab + Foley + QA…", () =>
                     invoke("lab", {
-                      options: JSON.stringify(s),
+                      options: JSON.stringify(
+                        compile({ ...t, clips: [c], tracks: [] }),
+                      ),
                       python: prefs.python,
                       job: id(),
                     }),
@@ -2288,7 +2317,7 @@ function Studio({
                     Open copy
                     <input
                       type="file"
-                      accept=".vagent"
+                      accept=".vagent,.vascene"
                       disabled={!!busy}
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
@@ -2296,7 +2325,18 @@ function Studio({
                         D("");
                         B("Restoring…");
                         try {
-                          const restored = await unpack(file);
+                          const restored = file.name
+                            .toLowerCase()
+                            .endsWith(".vascene")
+                            ? await importScene(
+                                JSON.parse(
+                                  new TextDecoder("utf-8", {
+                                    fatal: true,
+                                  }).decode(await file.arrayBuffer()),
+                                ),
+                                source,
+                              )
+                            : await unpack(file);
                           if (current.current !== lib)
                             throw Error("Library changed, try again");
                           await createProject(restored);

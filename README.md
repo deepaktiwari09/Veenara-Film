@@ -118,6 +118,14 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Engine Core · runtime scenes
+
+**Export → Export runtime scene** saves the active timeline as UTF-8 `.vascene` JSON. Open it from Home to create a new editable project. Generated shots travel with the file. Imported video and sound use local references; use `.vagent` to transfer those files and the entire production to another machine. A scene excludes locks, versions, chat, plans and editorial notes.
+
+The v1 contract (`src/engine/runtime.ts`) uses `format: "video-agent.scene"`, `version: 1`, `fps: 30`, name, ratio, ordered clips and tracks. Each clip has a full scene, zero-based source start and exclusive end, and optional media. Track offsets are timeline frames. Maximum duration: 18,000 frames. Unsupported versions, invalid ranges and unresolved media are rejected before import.
+
+`src/engine` runs without a DOM, Tauri or Windows. `locate` maps timeline frames to source frames, `paint` resolves animation to ordered drawing primitives, and `sound` synthesizes stereo PCM at 48 kHz. The Canvas adapter draws previews and MP4 frames. The separate Windows Lab adapter reads the selected shot from the same format and maps its appearance onto its fixed template.
+
 ## Windows director
 
 **Export → Render Lab with QA** requires the existing trusted skill under `~/.agents/skills/animate-true-shorts`, Visual Studio with x64 C++ tools, FFmpeg, FFprobe and Python with NumPy and OpenCV. Set Python explicitly in Settings. This creates a new eight-second portrait lab project under Documents, maps the selected actor's name, skin, coat, hair color, glasses and prop glow, compiles C++, renders, runs dynamic Foley and checks the result. Inspect `Director/QC/Report.md`, `Director/Audio-v1/stems` and `Director/Audio-v1/With-Sound.mp4`. Import the resulting MP4 via Catalog to cut it into a timeline.
