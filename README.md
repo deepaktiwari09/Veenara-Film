@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Sequence Manager
+
+Sequences duplicates the current timeline, groups consecutive unlocked V1 shots into a compound clip, or nests another timeline after the selected shot. Source timelines remain editable. Nesting renders a verified MP4 snapshot (up to 128 MiB) using FFmpeg. Select the nested clip to open its source or explicitly refresh it. Refresh inner sequences first. Circular links are rejected. Project packs retain the links and snapshots; standalone runtime scenes play the baked snapshot.
+
 ## Precision Editing
 
 Open Trim in the timeline toolbar. Ripple changes a selected source boundary; roll moves its outgoing cut; slip shifts its source window; slide adjusts both neighbors. Extra source frames must be available. Blade, insert and overwrite use absolute frames with optional snapping. Insert pushes following V1 shots; overwrite replaces the requested interval and extends the tail if needed. Review the resulting source ranges before applying. Other lanes remain at their original times.

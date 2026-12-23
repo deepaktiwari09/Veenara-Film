@@ -107,6 +107,8 @@ import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
 import { PrecisionEditor } from "./PrecisionEditor";
+import { SequenceManager, type SequenceAction } from "./SequenceManager";
+import { duplicate as duplicateSequence, compound, checkNest, nest } from "./sequences";
 import { layers } from "./engine/runtime";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
@@ -790,7 +792,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy ? ["Timeline Pro", "Precision Editing"] : []),
+        ...(!busy
+          ? ["Timeline Pro", "Precision Editing", "Sequence Manager"]
+          : []),
         ...(!busy && !p.locks?.includes("Audio")
           ? [
               "Sound Director",
@@ -954,6 +958,66 @@ function Studio({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  function sequence(
+    action: SequenceAction,
+    name: string,
+    source: number,
+    last: number,
+  ) {
+    D("");
+    if (action === "Open") {
+      if (p.timelines[source]) {
+        T(source);
+        jump(0);
+      }
+      return;
+    }
+    if (action === "Duplicate") {
+      if (edit((_, p, t) => p.timelines.push(duplicateSequence(t, name)), 0))
+        T(p.timelines.length);
+      return;
+    }
+    const target = selection.current;
+    cancel.current = new AbortController();
+    const signal = cancel.current.signal;
+    void task("Building sequence…", async () => {
+      const group = action === "Compound",
+        refresh = action === "Refresh";
+      const child = group
+        ? compound(t, index, last, name)
+        : p.timelines[source];
+      const link = group ? p.timelines.length : source;
+      checkNest(group ? [...p.timelines, child] : p.timelines, ti, link);
+      const encoded = await render(child, B, signal, prefs.renderer, true);
+      signal.throwIfAborted();
+      const file = new File(
+        [Uint8Array.from(atob(encoded), (s) => s.charCodeAt(0))],
+        child.name + ".mp4",
+        { type: "video/mp4" },
+      );
+      const movie = await importMovie(file);
+      if (movie.frames !== total(child.clips))
+        throw Error("Unexpected proxy duration");
+      signal.throwIfAborted();
+      if (current.current !== lib || selection.current !== target)
+        throw Error("Timeline changed during render");
+      const position = action === "Nest" ? index + 1 : index;
+      const at = total(cs.slice(0, position));
+      const ok = edit((_, p, t) => {
+        if (group) p.timelines.push(child);
+        nest(
+          t,
+          child,
+          link,
+          movie.media,
+          position,
+          group ? last - index + 1 : refresh ? 1 : 0,
+          refresh,
+        );
+      }, at);
+      return ok ? `Linked ${child.name} · ${movie.frames} frames` : "";
+    });
+  }
   async function ingest(file: File) {
     const target = selection.current;
     B("Importing…");
@@ -2399,6 +2463,13 @@ function Studio({
                 <Plus />
               </button>
               <button
+                title="Sequence Manager"
+                disabled={!!busy}
+                onClick={() => openModal("Sequence Manager")}
+              >
+                Sequences
+              </button>
+              <button
                 title="Timeline Pro"
                 disabled={!!busy}
                 onClick={() => openModal("Timeline Pro")}
@@ -2558,6 +2629,8 @@ function Studio({
                 if (edit((_, __, t) => (t.comedy = events))) D("");
               }}
             />
+          ) : modal === "Sequence Manager" ? (
+            <SequenceManager p={p} ti={ti} index={index} run={sequence} />
           ) : modal === "Precision Editing" ? (
             <PrecisionEditor
               t={t}

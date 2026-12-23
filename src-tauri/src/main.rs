@@ -82,7 +82,7 @@ fn clean(app: tauri::AppHandle, job: String) -> ResultS<()> {
     fs::remove_dir_all(folder(&app, &job)?).map_err(err)
 }
 #[tauri::command]
-async fn finish(app: tauri::AppHandle, job: String, frames: u32) -> ResultS<String> {
+async fn finish(app: tauri::AppHandle, job: String, frames: u32, proxy:Option<bool>, mastered:Option<bool>) -> ResultS<String> {
     let dir = folder(&app, &job)?;
     let dest = app
         .path()
@@ -91,13 +91,13 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32) -> ResultS<Stri
         .join("Video Agent Studio");
     fs::create_dir_all(&dest).map_err(err)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let path = dest.join(format!(
+        let path = if proxy==Some(true){dir.join("Sequence.mp4")}else{dest.join(format!(
             "Studio-{}.mp4",
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(err)?
                 .as_millis()
-        ));
+        ))};
         output(
             command("ffmpeg")
                 .current_dir(dir)
@@ -125,7 +125,7 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32) -> ResultS<Stri
                     "-color_primaries",
                     "bt709",
                     "-af",
-                    "loudnorm=I=-15:TP=-1.7:LRA=7",
+                    if mastered==Some(true)||proxy==Some(true){"anull"}else{"loudnorm=I=-15:TP=-1.7:LRA=7"},
                     "-ar",
                     "48000",
                     "-c:a",
@@ -167,6 +167,10 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32) -> ResultS<Stri
                 .output()
                 .map_err(err)?,
         )?;
+        if proxy==Some(true){
+            if fs::metadata(&path).map_err(err)?.len()>128*1024*1024{return Err("Sequence proxy exceeds 128 MiB".into())}
+            return Ok(STANDARD.encode(fs::read(path).map_err(err)?))
+        }
         Ok(path.display().to_string())
     })
     .await

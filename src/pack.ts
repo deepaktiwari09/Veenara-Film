@@ -124,6 +124,7 @@ const projectData = z.object({
             z
               .object({
                 ...range,
+                nested: z.int().nonnegative().optional(),
                 takes: z
                   .array(
                     z.object({

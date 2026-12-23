@@ -186,6 +186,7 @@ export type Asset = Snapshot & {
   history?: Snapshot[];
 };
 export type Clip = {
+  nested?: number;
   feedback?: import("./feedback").Feedback[];
   takes?: import("./takes").Take[];
   origins?: Partial<Record<Group | "Clip", Origin>>;

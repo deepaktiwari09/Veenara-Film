@@ -1,3 +1,7 @@
+# v0.60.0 — Sequence Manager
+
+- Duplicate timelines, group shots and nest sequences with refreshable playback proxies and cycle detection. Keep approved master levels during MP4 encoding.
+
 # v0.59.0 — Precision Editing
 
 - Preview and apply ripple, roll, slip, slide, blade, insert and overwrite edits with frame snapping and protected source boundaries.

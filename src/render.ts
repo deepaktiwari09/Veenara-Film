@@ -16,6 +16,7 @@ export async function render(
   progress: (value: string) => void,
   signal: AbortSignal,
   backend: Backend = "Skia Auto",
+  proxy = false,
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -83,7 +84,13 @@ export async function render(
     await invoke("put", { job, frame: -1, data: chunks.join("") });
     signal.throwIfAborted();
     progress("Encoding and verifying…");
-    const path = await invoke<string>("finish", { job, frames: n });
+    const path = await invoke<string>("finish", {
+      job,
+      frames: n,
+      proxy,
+      mastered: !!t.master,
+    });
+    if (proxy) return path;
     return `${reused} frames reused · ${path}`;
   } finally {
     device.close();
