@@ -271,6 +271,15 @@ async fn open_window(
         .map_err(err)?;
     Ok(())
 }
+#[tauri::command]
+fn mcp_config(app: tauri::AppHandle) -> ResultS<String> {
+    let root = home(&app)?.join("MCP");
+    let shared = root.join("Scenes");
+    fs::create_dir_all(&shared).map_err(err)?;
+    let script = root.join("studio.mjs");
+    fs::write(&script, include_bytes!("../../gen/studio.mjs")).map_err(err)?;
+    Ok(serde_json::json!({"mcpServers":{"video-agent":{"command":"node","args":[script,shared]}}}).to_string())
+}
 fn main() {
     tauri::Builder::default()
         .manage(agents::Jobs::default())
@@ -298,6 +307,7 @@ fn main() {
             comfy::comfy,
             comfy::still_clip,
             hyper::hyper_project,
+            mcp_config,
             lab
         ])
         .run(tauri::generate_context!())

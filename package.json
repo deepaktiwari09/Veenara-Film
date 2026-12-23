@@ -1,9 +1,10 @@
 {
   "name": "video-agent-studio",
-  "version": "0.89.0",
+  "version": "0.90.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "mcp": "esbuild src/mcpServer.ts --bundle --platform=node --format=esm --target=node22 --outfile=gen/studio.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "tauri": "tauri",
@@ -24,6 +25,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "prettier": "^3",
     "tsx": "^4",
     "typescript": "^5.9",

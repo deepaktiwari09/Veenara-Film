@@ -3758,6 +3758,28 @@ function Studio({
                 activate={(renderer) => settings({ ...prefs, renderer })}
               />
               <details>
+                <summary>MCP Platform</summary>
+                <p>
+                  Node 22+ · share only the Scenes folder with your external
+                  agent. Import returned .vascene files as new projects.
+                </p>
+                <button
+                  onClick={async (e) => {
+                    const target = e.currentTarget
+                      .nextElementSibling as HTMLTextAreaElement;
+                    try {
+                      target.value = await invoke<string>("mcp_config");
+                      target.select();
+                    } catch (e) {
+                      target.value = String(e);
+                    }
+                  }}
+                >
+                  Prepare MCP server
+                </button>
+                <textarea aria-label="MCP configuration" readOnly rows={5} />
+              </details>
+              <details>
                 <summary>Engine SDK · API 1</summary>
                 {engines.list().map((a) => (
                   <p key={a.id}>

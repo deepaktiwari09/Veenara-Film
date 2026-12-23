@@ -122,6 +122,12 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## MCP Platform
+
+Settings → MCP Platform → Prepare MCP server writes a self-contained stdio server and selects the client configuration. Install Node 22+ and merge the displayed `mcpServers` entry into your client. Restart the client after upgrading the server. For source builds run `npm run mcp` then `node gen/studio.mjs <shared-directory>`. No network listener or database access is needed.
+
+Place exported runtime scenes in the indicated Scenes directory (simple alphanumeric, underscore or hyphen names plus `.vascene`). Call `list_scenes`, `inspect_scene`, `create_scene` or `edit_scene` using the advertised schemas. Example create arguments: `{"name":"Forest","ratio":"9:16","prompts":["Run through a rainy forest for 3 seconds"],"output":"forest.vascene"}`. Edits support trim, camera direction and graphics and require new output names. Import the result as a new project. Runtime scene files reference local media by key and do not carry project locks or revision history.
+
 ## HyperFrames Integration
 
 Storyboard → HyperFrames Integration turns shot titles and scripts or timeline graphics into an editable motion-graphics project. Scrub the Studio approximation, adjust text and export `index.html`, local GSAP, timed HTML sub-compositions and `graphics.json`. Open the folder with HyperFrames for final layout and rendering. Load the JSON on another timeline to reuse the designs. Original footage and sound are separate from this graphics pass.

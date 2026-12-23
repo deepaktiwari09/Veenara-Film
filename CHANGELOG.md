@@ -1,3 +1,7 @@
+# v0.90.0 — MCP Platform
+
+- Prepare a Node stdio MCP server for external agents to discover, inspect, generate and edit validated runtime scenes in a shared directory.
+
 # v0.89.0 — HyperFrames Integration
 
 - Export motion graphics and shot explainers as editable HyperFrames HTML compositions and reuse graphics manifests across timelines.
