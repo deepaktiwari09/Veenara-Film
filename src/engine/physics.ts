@@ -1,4 +1,5 @@
 import { fps, type Scene } from "./scene";
+import { response } from "./materials";
 export type Body = {
   x: number;
   y: number;
@@ -66,8 +67,7 @@ export function simulate(
   radius: number,
 ) {
   const g = s.gravity ?? 960,
-    e = s.restitution ?? 0.65,
-    friction = s.friction ?? 0.18;
+    { bounce: e, drag: friction } = response(s);
   const initial: Body[] = [
     { x, y, radius, vx: s.throwX ?? -160, vy: s.throwY ?? -220, mass: 1 },
   ];

@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Material Studio
+
+Choose Material Studio under Prop. Adjust metal and glass highlights with roughness, glass transparency with translucency, and wood grain or fabric weave with texture density. Liquid fills round orbs and flasks; viscosity damps sloshing and bubbles. Enable Physical material to modify restitution and floor friction in Physics Studio. Save a named Prop preset to reuse the object and finish.
+
 ## Lighting Studio
 
 Choose Lighting Studio under Environment. Day phase controls the sky, stars and sun position. Studio uses a fixed key, Sweep moves it across the shot, Sun follows the chosen phase and Prop tracks the visible prop. Tune power, bloom, cast shadows and stylized floor reflections. Choose Classic and Original to restore legacy shading and sky.

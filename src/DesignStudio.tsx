@@ -109,7 +109,17 @@ export function DesignStudio({
           const raw = schema.shape[k],
             rule = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
           const value = s[k] ?? spec.defaults[k]!;
-          const update = (v: unknown) => set({ ...draft, [k]: rule.parse(v) });
+          const update = (v: unknown) =>
+            set({
+              ...(spec.name === "Material Studio"
+                ? {
+                    roughness: s.roughness ?? 0.3,
+                    translucency: s.translucency ?? 0.45,
+                  }
+                : {}),
+              ...draft,
+              [k]: rule.parse(v),
+            });
           return (
             <label key={k}>
               {k.replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}

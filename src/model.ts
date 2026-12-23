@@ -16,6 +16,7 @@ import {
   propDesign,
   interactions,
   physics,
+  materials,
   sizes,
   ratios,
   length,
@@ -68,6 +69,7 @@ export const groups = {
     ...(Object.keys(environments) as (keyof typeof environments)[]),
   ],
   Prop: [
+    ...(Object.keys(materials) as (keyof typeof materials)[]),
     ...(Object.keys(physics) as (keyof typeof physics)[]),
     "prop",
     "glow",

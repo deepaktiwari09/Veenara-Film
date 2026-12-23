@@ -126,7 +126,9 @@ export const worldSchema = z
   }, "Invalid world hierarchy: check parents, cycles and depth (maximum 8)");
 export const propDesign = {
   attachment: z.enum(["Right hand", "Left hand", "Chest", "World"]).optional(),
-  finish: z.enum(["Glow", "Wood", "Metal", "Glass"]).optional(),
+  finish: z
+    .enum(["Glow", "Wood", "Metal", "Glass", "Fabric", "Liquid"])
+    .optional(),
   opening: z.number().min(0).max(1).optional(),
   actuation: z.enum(["Manual", "Open", "Close", "Loop"]).optional(),
   hingeFrame: z.int().min(0).max(17999).optional(),
@@ -211,7 +213,16 @@ export const anatomy = {
   torso: z.number().min(0.75).max(1.3).optional(),
   reach: z.number().min(0.8).max(1.3).optional(),
 };
+export const materials = {
+  roughness: z.number().min(0).max(1).optional(),
+  translucency: z.number().min(0).max(1).optional(),
+  textureDensity: z.int().min(1).max(10).optional(),
+  fillLevel: z.number().min(0).max(1).optional(),
+  viscosity: z.number().min(0).max(1).optional(),
+  physicalMaterial: z.boolean().optional(),
+};
 export const schema = z.strictObject({
+  ...materials,
   ...lighting,
   ...effects,
   ...living,

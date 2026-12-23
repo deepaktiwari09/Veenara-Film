@@ -10,6 +10,21 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Material Studio",
+    group: "Prop",
+    defaults: {
+      finish: "Glow",
+      glow: "#6cfbe1",
+      roughness: 0.3,
+      translucency: 0.45,
+      textureDensity: 5,
+      fillLevel: 0.65,
+      viscosity: 0.3,
+      physicalMaterial: false,
+    },
+    hint: "Use an orb or flask for liquid fill. Glass uses translucency. Roughness softens highlights. Physical material adjusts bounce and floor friction in simulations.",
+  },
+  {
     name: "Lighting Studio",
     group: "Environment",
     defaults: {

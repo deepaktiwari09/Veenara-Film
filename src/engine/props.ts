@@ -1,5 +1,6 @@
 import type { Painter } from "./animation";
 import type { Scene } from "./scene";
+import { glassTint, fluid, surfaceDetail } from "./materials";
 
 export function opening(s: Scene, f: number) {
   const age = Math.max(0, f - (s.hingeFrame ?? 0)),
@@ -26,8 +27,10 @@ export function drawProp(c: Painter, s: Scene, f: number) {
       ? "#b67646"
       : s.finish === "Metal"
         ? "#8498b8"
-        : s.finish === "Glass"
-          ? accent + "88"
+        : s.finish === "Glass" || s.finish === "Liquid"
+          ? s.translucency === undefined && s.finish === "Glass"
+            ? accent + "88"
+            : glassTint(s)
           : accent;
   const open = opening(s, f);
   if (glow || s.prop === "Lantern") {
@@ -67,8 +70,14 @@ export function drawProp(c: Painter, s: Scene, f: number) {
       c.dot(0, 35, 7, ink);
       break;
     case "Orb":
-      c.dot(0, 0, 36, ink);
+      if (
+        (s.finish === "Glass" && s.translucency !== undefined) ||
+        s.finish === "Liquid"
+      )
+        c.ring(0, 0, 34, 4, ink);
+      else c.dot(0, 0, 36, ink);
       c.dot(0, 0, 32, color);
+      if (s.finish === "Liquid") fluid(c, s, f, 0, 32);
       c.dot(-10, -11, 10, paper);
       break;
     case "Crystal":
@@ -77,18 +86,33 @@ export function drawProp(c: Painter, s: Scene, f: number) {
       break;
     case "Flask":
       c.rect(-10, -45, 20, 47, paper);
-      c.dot(0, 8, 31, paper);
+      if (
+        (s.finish === "Glass" && s.translucency !== undefined) ||
+        s.finish === "Liquid"
+      )
+        c.ring(0, 11, 28, 4, paper);
+      else c.dot(0, 8, 31, paper);
       c.dot(0, 11, 26, color);
+      if (s.finish === "Liquid") fluid(c, s, f, 11, 26);
       c.rect(-15, -48 - open * 24, 30, 10, ink, 3);
       break;
     default:
       return;
   }
-  if (s.finish === "Metal") c.line(-13, -8, 13, 7, 6, "#ffffff99");
-  if (s.finish === "Glass") c.line(-12, -19, -18, -5, 4, "#ffffffee");
-  if (s.finish === "Wood")
-    for (let j = 0; j < 3; j++)
-      c.line(-14, j * 6, 13, j * 6 + 2, 2, "#38181d66");
+  if (
+    s.roughness !== undefined ||
+    s.textureDensity !== undefined ||
+    s.finish === "Liquid" ||
+    s.finish === "Fabric"
+  )
+    surfaceDetail(c, s, f);
+  else {
+    if (s.finish === "Metal") c.line(-13, -8, 13, 7, 6, "#ffffff99");
+    if (s.finish === "Glass") c.line(-12, -19, -18, -5, 4, "#ffffffee");
+    if (s.finish === "Wood")
+      for (let j = 0; j < 3; j++)
+        c.line(-14, j * 6, 13, j * 6 + 2, 2, "#38181d66");
+  }
   if (glow)
     for (let i = 0; i < 16; i++)
       c.dot(

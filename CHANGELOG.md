@@ -1,3 +1,8 @@
+# v0.24.0 — Material Studio
+
+- Edit glass, metal, fabric, wood and liquid finishes. Animate sloshing, bubbles and moving highlights.
+- Optionally apply material response to simulated impacts and floor friction.
+
 # v0.23.0 — Lighting Studio
 
 - Light the actor with a fixed, moving, solar or prop-driven key and directional toon shading.
