@@ -187,7 +187,13 @@ export function ScriptStudio({
           <button
             onClick={() => {
               const copy = lines.slice();
-              copy.splice(i + 1, 0, { ...l, text: "", note: "" });
+              copy.splice(i + 1, 0, {
+                kind: l.kind,
+                speaker: l.speaker,
+                language: l.language,
+                text: "",
+                note: "",
+              });
               set(copy);
               select(i + 1);
             }}

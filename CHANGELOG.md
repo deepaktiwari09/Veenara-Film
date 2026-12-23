@@ -1,3 +1,8 @@
+# v0.37.0 — Story Intelligence
+
+- Map Story Circle phases, causal links and reveals to script lines. Check hook timing, pacing, long visual gaps and payoff placement.
+- Jump to flagged beats and preserve annotations with script history.
+
 # v0.36.0 — Script Studio
 
 - Write and reorder multilingual dialogue, narration and action with attributed review notes.

@@ -92,6 +92,7 @@ import { WorldBuilder } from "./WorldBuilder";
 import { IdeaStudio } from "./IdeaStudio";
 import { ScriptStudio } from "./ScriptStudio";
 import { commitDraft } from "./writing";
+import { StoryStudio } from "./StoryStudio";
 import { SeriesStudio } from "./SeriesStudio";
 import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
@@ -766,7 +767,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy && !p.locks?.includes("Script") ? ["Script Studio"] : []),
+        ...(!busy && !p.locks?.includes("Script")
+          ? ["Script Studio", "Story Intelligence"]
+          : []),
         ...(!busy && !p.locks?.includes("Bible")
           ? ["Idea Studio", "Research Studio", "Series Studio"]
           : []),
@@ -1580,6 +1583,12 @@ function Studio({
                     <h4>Timeline script</h4>
                     <button
                       disabled={!!busy || p.locks?.includes("Script")}
+                      onClick={() => openModal("Story Intelligence")}
+                    >
+                      Story Intelligence
+                    </button>
+                    <button
+                      disabled={!!busy || p.locks?.includes("Script")}
                       onClick={() => openModal("Script Studio")}
                     >
                       Script Studio
@@ -2308,7 +2317,14 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Script Studio" ? (
+          {modal === "Story Intelligence" ? (
+            <StoryStudio
+              timeline={t}
+              save={(draft) => {
+                if (edit((_, __, t) => commitDraft(t, draft))) D("");
+              }}
+            />
+          ) : modal === "Script Studio" ? (
             <ScriptStudio
               timeline={t}
               language={p.profile?.language ?? lib.creator?.language ?? ""}

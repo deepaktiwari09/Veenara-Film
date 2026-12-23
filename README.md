@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Story Intelligence
+
+Open Story Intelligence in Script. Map each line to a Story Circle phase, mark the hook and payoff, and explain the cause and visible change. Select a review flag to jump to that line. Timing uses words per minute and an estimated 1.5 seconds per action. These are editorial checks, not audience analytics. Save the story map as a script version.
+
 ## Script Studio
 
 Open Script → Script Studio. Each contributor enters their name and version label. Write narration, dialogue with a named speaker, or bracketed action. Set the language per line, reorder lines and add attributed review notes. Save a version to update the timeline text. History lets another contributor review or load a version as a new draft. Collaboration is asynchronous through the local project or a shared project pack. Plain-text changes are captured before the next structured save.

@@ -1,6 +1,23 @@
 import { z } from "zod";
 import type { Timeline } from "./model";
 export const lineSchema = z.strictObject({
+  beat: z
+    .enum([
+      "Unassigned",
+      "You",
+      "Need",
+      "Go",
+      "Search",
+      "Find",
+      "Take",
+      "Return",
+      "Change",
+    ])
+    .optional(),
+  cause: z.string().max(1500).optional(),
+  reveal: z.string().max(1500).optional(),
+  hook: z.boolean().optional(),
+  payoff: z.boolean().optional(),
   kind: z.enum(["Narration", "Dialogue", "Action"]),
   speaker: z.string(),
   text: z.string(),
