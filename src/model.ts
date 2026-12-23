@@ -5,6 +5,7 @@ export const id = () => crypto.randomUUID();
 import {
   schema,
   anatomy,
+  rig,
   sizes,
   ratios,
   length,
@@ -48,7 +49,14 @@ export const groups = {
   ],
   Environment: ["setting", "sky", "light"],
   Prop: ["prop", "glow", "propX", "propY", "propScale", "propAngle"],
-  Performance: ["action", "mood", "x", "y", "actorScale"],
+  Performance: [
+    "action",
+    "mood",
+    "x",
+    "y",
+    "actorScale",
+    ...(Object.keys(rig) as (keyof typeof rig)[]),
+  ],
   Camera: ["camera", "zoom", "fade"],
   Story: ["title", "prompt", "script", "caption"],
   Timing: ["frames"],

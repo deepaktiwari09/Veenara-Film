@@ -1,4 +1,5 @@
 import { fps, type Scene } from "./scene";
+import { skeleton } from "./rig";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = f / Math.max(1, s.frames - 1),
@@ -14,15 +15,20 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
       : s.action === "Idle"
         ? 0
         : 0.85;
-  const hand =
+  let hand =
     107 - 100 * lift + (s.action === "Wave" ? Math.sin(t * 9) * 20 : 0);
-  const px =
+  let px =
     (136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0)) * (s.reach ?? 1);
+  const bones = s.ik ? skeleton(s, px, hand) : null;
+  if (bones) {
+    px = bones.right.wrist.x;
+    hand = bones.right.wrist.y;
+  }
   const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
   const x = s.x + pan - 32,
     y = (s.y ?? 0) + Math.sin(t * 3) * 2;
   const scale = s.actorScale ?? 1;
-  return { z, pan, lift, hand, px, py, x, y, scale };
+  return { z, pan, lift, hand, px, py, x, y, scale, bones };
 }
 export type Target = "Actor" | "Prop";
 export function bounds(

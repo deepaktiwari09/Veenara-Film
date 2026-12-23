@@ -118,6 +118,12 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Character Rigging
+
+Choose **Rig Studio** from Commands or Inspector → Performance. Scrub the source, adjust upper arm and forearm lengths and move wrist targets. The right wrist follows the animated action plus your offsets; the left is posed relative to the body. Orange joints show where the two-bone solver has clamped an unreachable target. The skeleton overlay is for preview only.
+
+Apply to commit the pose. Giving it a name also saves a Performance preset, including placement and action. Disable **Use custom rig** to restore the original arm motion. This release rigs the upper body of the studio actor.
+
 ## Wardrobe Studio
 
 In Inspector → Character, open **Wardrobe Studio**. Combine garments, hairstyles, hats and accessories. Preview motion plays an eight-second sample. Fabric motion controls the damped swing of the scarf, pendant and ponytail; set it to zero for a fixed pose. **Apply and save variant** stores a named Character snapshot with the Wardrobe tag. **Project looks** copies only wardrobe and hair settings, preserving the current face and body.

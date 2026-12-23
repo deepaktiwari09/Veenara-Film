@@ -86,7 +86,8 @@ import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
 import { Wardrobe } from "./Wardrobe";
-import { anatomy } from "./engine/scene";
+import { anatomy, rig } from "./engine/scene";
+import { RigStudio } from "./RigStudio";
 import { Memory } from "./Memory";
 import {
   context as creativeContext,
@@ -743,6 +744,12 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy &&
+        !c.media &&
+        !c.locks.includes("Performance") &&
+        !p.locks?.includes("Performance")
+          ? ["Rig Studio"]
+          : []),
         ...(!busy &&
         !c.media &&
         !c.locks.includes("Character") &&
@@ -1926,6 +1933,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Performance" && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("Rig Studio")}
+                            >
+                              Rig Studio
+                            </button>
+                          )}
                           {g === "Character" && (
                             <button
                               disabled={!!busy}
@@ -1943,7 +1958,11 @@ function Studio({
                             </button>
                           )}
                           {groups[g]
-                            .filter((k) => !Object.hasOwn(anatomy, k))
+                            .filter(
+                              (k) =>
+                                !Object.hasOwn(anatomy, k) &&
+                                !Object.hasOwn(rig, k),
+                            )
                             .filter(
                               (k) =>
                                 !c.media || k === "volume" || k === "title",
@@ -2131,7 +2150,28 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Wardrobe Studio" ? (
+          {modal === "Rig Studio" ? (
+            <RigStudio
+              scene={s}
+              frame={local}
+              apply={(value, name) => {
+                if (
+                  edit((_, p, __, c) => {
+                    revise(c, value, "Rig Studio");
+                    if (name)
+                      p.assets.push({
+                        id: id(),
+                        name,
+                        kind: "Performance",
+                        tags: ["Rig"],
+                        scene: structuredClone(c.scene),
+                      });
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Wardrobe Studio" ? (
             <Wardrobe
               scene={s}
               assets={p.assets}

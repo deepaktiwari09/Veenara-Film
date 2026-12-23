@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { sleeves } from "./rig";
 import { backHair, clothes, accessory, hat } from "./wardrobe";
 
 // Backends receive resolved geometry in painter order, never editor state.
@@ -77,6 +78,7 @@ export function paint(
     py,
     x: actorX,
     y: actorY,
+    bones,
     scale,
   } = pose(s, f, w, h);
   c.save();
@@ -184,12 +186,15 @@ export function paint(
   const build = s.build ?? 1,
     reach = s.reach ?? 1,
     elbow = 90 * reach;
-  c.line(-50 * build, 74, -86 * reach, 174 * reach, 44, ink);
-  c.line(-50 * build, 74, -86 * reach, 174 * reach, 35, s.coat);
-  c.line(54 * build, 79, elbow, 122, 47, ink);
-  c.line(elbow, 122, px, hand, 45, ink);
-  c.line(54 * build, 79, elbow, 122, 36, s.coat);
-  c.line(elbow, 122, px, hand, 34, s.coat);
+  if (bones) sleeves(c, s, bones);
+  else {
+    c.line(-50 * build, 74, -86 * reach, 174 * reach, 44, ink);
+    c.line(-50 * build, 74, -86 * reach, 174 * reach, 35, s.coat);
+    c.line(54 * build, 79, elbow, 122, 47, ink);
+    c.line(elbow, 122, px, hand, 45, ink);
+    c.line(54 * build, 79, elbow, 122, 36, s.coat);
+    c.line(elbow, 122, px, hand, 34, s.coat);
+  }
   c.save();
   c.translate(0, 42);
   c.scale(build, s.torso ?? 1);
@@ -202,7 +207,9 @@ export function paint(
   accessory(c, s, f);
   c.save();
   c.translate(0, -42 + bob);
-  c.rotate(-0.08 + lift * 0.09);
+  c.rotate(
+    -0.08 + lift * 0.09 + (s.ik ? ((s.headTilt ?? 0) * Math.PI) / 180 : 0),
+  );
   const head = s.headSize ?? 1;
   c.translate(0, 64);
   c.scale(head, head);

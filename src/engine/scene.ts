@@ -9,6 +9,18 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const rig = {
+  ik: z.boolean().optional(),
+  shoulderWidth: z.number().min(30).max(80).optional(),
+  upperArm: z.number().min(35).max(125).optional(),
+  forearm: z.number().min(35).max(125).optional(),
+  leftWristX: z.number().min(-250).max(120).optional(),
+  leftWristY: z.number().min(-150).max(280).optional(),
+  rightOffsetX: z.number().min(-220).max(120).optional(),
+  rightOffsetY: z.number().min(-150).max(160).optional(),
+  reverseElbows: z.boolean().optional(),
+  headTilt: z.number().min(-45).max(45).optional(),
+};
 export const wardrobe = {
   outfit: z.enum(["Coat", "Hoodie", "Uniform", "Overalls"]).optional(),
   hairstyle: z.enum(["Bun", "Crop", "Curls", "Ponytail"]).optional(),
@@ -30,6 +42,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...rig,
   title: z.string().max(80),
   script: z.string(),
   prompt: z.string(),

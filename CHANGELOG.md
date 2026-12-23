@@ -1,3 +1,8 @@
+# v0.12.0 — Character Rigging
+
+- Pose both arms with two-bone inverse kinematics. Customize the shoulder span, arm lengths, bend direction and head tilt.
+- Scrub the skeleton preview, see reach limits and save named Performance presets. Props track the solved wrist.
+
 # v0.11.0 — Wardrobe Studio
 
 - Combine four outfits and hair styles with hats, headphones, scarves, pendants and bow ties. Edit fabric and trim colors.
