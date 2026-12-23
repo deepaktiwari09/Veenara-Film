@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Universal Framing
+
+Choose **Adapt** beside the aspect ratio to create an independent timeline. Preview individual shots in the new format. Auto selects framing for each performance, tunes headroom and lead space and reserves caption space. Follow actor or Follow prop sets a consistent subject; Keep cameras retains original paths. Camera locks and imported clips keep their original settings. Timing, assets and audio placements carry over. The original timeline remains editable.
+
 ## Motion Refinement
 
 Open Motion Refinement under Performance. Apply easing to travel and custom pose keys, add a pullback before a move and let it overshoot before settling. Secondary movement adds delayed head and wrist motion. Motion blur blends up to three previous source samples without crossing the shot’s in-point during playback and export. Captions and fades are applied after sampling.

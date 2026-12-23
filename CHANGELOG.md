@@ -1,3 +1,8 @@
+# v0.32.0 — Universal Framing
+
+- Preview and create independent vertical, horizontal, square, portrait, ultrawide and 4K timeline adaptations.
+- Automatically recompose generated shots with format-specific margins and tracking, preserving camera locks and audio placement.
+
 # v0.31.0 — Motion Refinement
 
 - Shape travel and pose keys with easing, anticipation and follow-through. Add secondary head and wrist motion.

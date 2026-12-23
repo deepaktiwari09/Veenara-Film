@@ -89,6 +89,7 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
+import { ReframeStudio } from "./ReframeStudio";
 import { composite, exposureBase, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
 import { FlightStudio, applyFlight } from "./FlightStudio";
@@ -759,6 +760,11 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy &&
+        !p.locks?.includes("Sequence") &&
+        !p.locks?.includes("Format")
+          ? ["Universal Framing"]
+          : []),
         ...(!busy &&
         !c.media &&
         !c.locks.includes("Camera") &&
@@ -1670,6 +1676,17 @@ function Studio({
                   ))}
                 </select>
                 <button
+                  title="Universal Framing"
+                  disabled={
+                    !!busy ||
+                    p.locks?.includes("Sequence") ||
+                    p.locks?.includes("Format")
+                  }
+                  onClick={() => openModal("Universal Framing")}
+                >
+                  Adapt
+                </button>
+                <button
                   title="Focus mode (F)"
                   aria-pressed={focus}
                   onClick={fullscreen}
@@ -2257,7 +2274,19 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Continuous Cinema" ? (
+          {modal === "Universal Framing" ? (
+            <ReframeStudio
+              timeline={t}
+              index={index}
+              locked={!!p.locks?.includes("Camera")}
+              apply={(copy) => {
+                if (edit((_, p) => p.timelines.push(copy), 0)) {
+                  T(p.timelines.length);
+                  D("");
+                }
+              }}
+            />
+          ) : modal === "Continuous Cinema" ? (
             <FlightStudio
               clips={cs}
               index={index}
