@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "resources": {
+      "../gen/windows-media/": "media/"
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "embedBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "startMenuFolder": "Video Agent Studio",
+        "compression": "zlib"
+      }
+    }
+  }
+}

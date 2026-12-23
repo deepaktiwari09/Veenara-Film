@@ -1,9 +1,11 @@
 {
   "name": "video-agent-studio",
-  "version": "0.94.0",
+  "version": "0.95.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "node scripts/windows-media.mjs",
+    "predev": "node scripts/windows-media.mjs",
     "mcp": "esbuild src/mcpServer.ts --bundle --platform=node --format=esm --target=node22 --outfile=gen/studio.mjs",
     "dev": "vite",
     "build": "tsc && vite build",

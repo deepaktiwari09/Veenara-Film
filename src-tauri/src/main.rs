@@ -21,6 +21,20 @@ fn home(app: &tauri::AppHandle) -> ResultS<PathBuf> {
     Ok(dir)
 }
 fn command(program: &str) -> Command {
+    #[cfg(windows)]
+    let bundled = if matches!(program, "ffmpeg" | "ffprobe") {
+        std::env::current_exe().ok().and_then(|exe| {
+            Some(exe.parent()?.join("media").join(format!("{program}.exe")))
+        })
+    } else {
+        None
+    };
+    #[cfg(windows)]
+    let mut c = match bundled {
+        Some(path) if path.is_file() || !cfg!(debug_assertions) => Command::new(path),
+        _ => Command::new(program),
+    };
+    #[cfg(not(windows))]
     let mut c = Command::new(program);
     #[cfg(windows)]
     {

@@ -1,3 +1,7 @@
+# v0.95.0 — Windows Production
+
+- Bundle pinned Windows media tools, include the WebView2 bootstrapper and add timestamped signing and verification tooling.
+
 # v0.94.0 — Project Portability
 
 - Collect global dependencies into portable projects, check nested sequences, verify media checksums and inspect legacy archives before opening.

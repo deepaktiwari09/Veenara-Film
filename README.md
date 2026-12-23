@@ -4,7 +4,7 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 
 ## Try the studio
 
-1. Install FFmpeg and FFprobe (including libx264 and AAC) on PATH and restart Studio. The Windows installer uses WebView2. The installer does not bundle model runtimes, FFmpeg, the C++ skill or a compiler.
+1. Windows builds from v0.95 bundle FFmpeg and FFprobe and include the WebView2 bootstrapper. Earlier releases and other platforms need FFmpeg and FFprobe (including libx264 and AAC) on PATH. Model runtimes, the C++ skill and compilers are separate.
 2. On the dashboard, click the included **Midnight Science** preview. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
 3. Click the project name to start another project. Use the plus next to the timeline name to start a new episode or duplicate the current edit. Choose an aspect ratio in the viewer. Save characters, environments, props and whole clips to a project or global catalog. These are snapshots; edits won't silently change other clips.
 4. Use **Script** for the project bible and episode text. Append lines as shots to build a rough cut. Edit caption text per shot; caption timing is evenly distributed, not word-aligned. In **Catalog**, import MP4 or WebM for a new shot, or add audio at the playhead. Imported tracks have start-frame and volume controls. Codec support depends on the webview; check notices for unsupported audio.
@@ -121,6 +121,12 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 ## Cinematic Director
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
+
+## Windows production builds
+
+Use the x64 MSVC toolchain and Windows SDK. Install Gyan FFmpeg 9.1 full, or set `STUDIO_FFMPEG_BIN` to its extracted `bin` directory. Run `npm ci` and `node scripts/windows-media.mjs` before direct Cargo builds. The npm build stages pinned executables with their GPLv3 license and build/source information in `media/`. The NSIS installer is per-user and blocks downgrades. A missing WebView2 runtime needs internet access during bootstrap.
+
+Run `scripts/signed-windows.ps1 -Thumbprint <certificate-thumbprint>` with a trusted Current User code signing identity. It builds with SHA-256 and RFC 3161 timestamping and verifies both Studio and the installer. Test the exact signed installer on a fresh Windows profile without FFmpeg on PATH before publishing.
 
 ## Project Portability
 
