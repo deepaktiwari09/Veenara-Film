@@ -1,3 +1,7 @@
+# v0.44.0 — Component Locks
+
+- Manage shot and timeline-wide component protection from the inspector. Separate lighting from environment locks and presets while preserving older lock coverage.
+
 # v0.43.0 — Creative Feedback
 
 - Attach review comments to objects and frame regions, track resolution and prepare targeted Video Agent revisions.

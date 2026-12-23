@@ -98,6 +98,7 @@ import { AnimaticStudio } from "./AnimaticStudio";
 import { ClipGenerator } from "./ClipGenerator";
 import { Variations } from "./Variations";
 import { FeedbackStudio } from "./FeedbackStudio";
+import { ComponentLocks } from "./ComponentLocks";
 import { request as revisionRequest } from "./feedback";
 import { useTake as applyTake } from "./takes";
 import { PrecisionTiming } from "./PrecisionTiming";
@@ -776,6 +777,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy ? ["Component Locks"] : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
@@ -2064,6 +2066,12 @@ function Studio({
                 </section>
               ) : (
                 <section key={c.id}>
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("Component Locks")}
+                  >
+                    Component Locks
+                  </button>
                   {(Object.keys(groups) as Group[]).map((g) => {
                     if (
                       c.media &&
@@ -2392,7 +2400,21 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Creative Feedback" ? (
+          {modal === "Component Locks" ? (
+            <ComponentLocks
+              project={p}
+              timeline={t}
+              index={index}
+              save={(locks) => {
+                if (
+                  edit((_, __, t) =>
+                    t.clips.forEach((c, i) => (c.locks = locks[i])),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Creative Feedback" ? (
             <FeedbackStudio
               clip={c}
               at={local}

@@ -86,7 +86,7 @@ export const studios: StudioSpec[] = [
   },
   {
     name: "Lighting Studio",
-    group: "Environment",
+    group: "Lighting",
     defaults: {
       lightRig: "Classic",
       dayPhase: "Original",

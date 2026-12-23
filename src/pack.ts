@@ -68,7 +68,8 @@ const asset = snapshot
         (a.kind === "Sound") === !!v.sound && (!v.media || a.kind === "Clip"),
     ),
   );
-const project = z.object({
+const projectData = z.object({
+  independentLighting: z.boolean().optional(),
   planning: planningSchema.optional(),
   profile: profileSchema.optional(),
   locks: z.array(protections).optional(),
@@ -135,10 +136,23 @@ const project = z.object({
     )
     .min(1),
 });
+const project = projectData.transform((p) => {
+  if (!p.independentLighting) {
+    if (p.locks?.includes("Environment") && !p.locks.includes("Lighting"))
+      p.locks.push("Lighting");
+    for (const t of p.timelines)
+      for (const c of t.clips) {
+        if (c.locks.includes("Environment") && !c.locks.includes("Lighting"))
+          c.locks.push("Lighting");
+      }
+    p.independentLighting = true;
+  }
+  return p;
+});
 export const librarySchema = z.object({
   creator: profileSchema.optional(),
   projects: z.array(project).min(1),
-  global: project.shape.assets,
+  global: projectData.shape.assets,
 });
 const header = z.object({
   version: z.literal(1),

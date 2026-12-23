@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Component Locks
+
+Open Component Locks in the inspector. Protect the current shot or apply individual changes across the timeline. Mixed groups show the protected count. Project-wide locks are inherited from Memory. Lighting controls, including exposure and the light rig, are independent of the environment. Older environment locks migrate to protect both. Timing protects trims as well as duration. Project Audio also protects track placement.
+
 ## Creative Feedback
 
 In History, open Creative Feedback. Scrub to a source frame, choose an object and drag a region or use percentage sliders. Add comments and save, resolve or reopen them. Draft agent revision saves the feedback and opens an editable Video Agent request at that frame. The region guides the request; it is not a pixel mask. Notes outside a later trim remain in history.

@@ -28,7 +28,9 @@ export function panels(t: Timeline) {
       shots[i % shots.length]?.scene ??
       defaults;
     const appearance = Object.fromEntries(
-      [...groups.Character, ...groups.Environment].map((k) => [k, actor[k]]),
+      [...groups.Character, ...groups.Environment, ...groups.Lighting].map(
+        (k) => [k, actor[k]],
+      ),
     );
     const prompt = l.reveal || l.text;
     const scene = schema.parse({

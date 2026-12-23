@@ -59,14 +59,13 @@ export const groups = {
     "glasses",
     ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
   ],
+  Lighting: [...(Object.keys(lighting) as (keyof typeof lighting)[]), "light"],
   Environment: [
-    ...(Object.keys(lighting) as (keyof typeof lighting)[]),
     ...(Object.keys(effects) as (keyof typeof effects)[]),
     ...(Object.keys(living) as (keyof typeof living)[]),
     "world",
     "setting",
     "sky",
-    "light",
     ...(Object.keys(environments) as (keyof typeof environments)[]),
   ],
   Prop: [
@@ -114,6 +113,7 @@ export const profileSchema = z
   .partial();
 export type Profile = z.infer<typeof profileSchema>;
 export const protections = z.enum([
+  "Lighting",
   "Character",
   "Environment",
   "Prop",
@@ -207,6 +207,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  independentLighting?: boolean;
   planning?: import("./planning").Planning;
   profile?: Profile;
   series?: string;
@@ -262,6 +263,7 @@ export function project(name: string, demo = false): Project {
     : [defaults];
   return {
     name,
+    independentLighting: true,
     bible: "",
     timelines: [
       {
