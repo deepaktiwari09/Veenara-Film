@@ -4,13 +4,22 @@ import { total, type Timeline } from "./model";
 import { source } from "./media";
 import { visualQA } from "./visualQA";
 import { audioQA } from "./audioQA";
+import { repair, remedies } from "./repair";
+import { ShotPreview } from "./ShotPreview";
+import { sizes } from "./model";
 export function QualityInspector({
   t,
   go,
+  apply,
 }: {
   t: Timeline;
   go: (f: number) => void;
+  apply: (candidate: ReturnType<typeof repair>) => boolean;
 }) {
+  const [candidate, show] = useState<ReturnType<typeof repair>>(),
+    [message, notice] = useState(""),
+    [at, seek] = useState(0);
+  const [w, h] = sizes[t.ratio];
   const [reports, set] = useState<Report[]>([]),
     [stage, pick] = useState("All"),
     [level, filter] = useState("All"),
@@ -22,6 +31,8 @@ export function QualityInspector({
     let active = true;
     const controller = new AbortController();
     lock(true);
+    show(undefined);
+    notice("");
     update("Checking sound…");
     report("");
     async function scan() {
@@ -107,14 +118,70 @@ export function QualityInspector({
           separate checks.
         </p>
       )}
+      <p role="alert">{message}</p>
+      {candidate && (
+        <fieldset>
+          <legend>Agent Repair · Shot {candidate.index + 1}</legend>
+          <p>{candidate.cause}</p>
+          <p>
+            {JSON.stringify(candidate.patch)} · structural and motion findings{" "}
+            {candidate.before} → {candidate.after}
+          </p>
+          <div className="cast-studio">
+            {[t.clips[candidate.index], candidate.clip].map((c, i) => (
+              <div key={i}>
+                <strong>
+                  {i ? "Regenerated" : "Original"} · source frame {at}
+                </strong>
+                <ShotPreview
+                  scene={c.scene}
+                  at={at}
+                  seek={seek}
+                  aspect={w / h}
+                />
+              </div>
+            ))}
+          </div>
+          <p>
+            Source preview. Applying triggers a fresh mix and picture review.
+          </p>
+          <button
+            onClick={() => {
+              if (!apply(candidate))
+                notice("Edit rejected. Check creative locks.");
+            }}
+          >
+            Apply verified repair
+          </button>
+          <button onClick={() => show(undefined)}>Discard proposal</button>
+        </fieldset>
+      )}
       {visible.map((a, i) => (
-        <button
-          key={i}
-          className="finding"
-          onClick={() => go(Math.min(total(t.clips) - 1, a.frame))}
-        >
-          {a.severity} · {a.stage} · F{a.frame} · {a.message}
-        </button>
+        <div key={i}>
+          <button
+            className="finding"
+            onClick={() => go(Math.min(total(t.clips) - 1, a.frame))}
+          >
+            {a.severity} · {a.stage} · F{a.frame} · {a.message}
+          </button>
+          {remedies[a.code] && !/^V(?!1 ·)\d+ ·/.test(a.message) && (
+            <button
+              onClick={() => {
+                show(undefined);
+                notice("");
+                try {
+                  const result = repair(t, a);
+                  show(result);
+                  seek(result.source);
+                } catch (e) {
+                  notice(String(e));
+                }
+              }}
+            >
+              Propose repair · F{a.frame}
+            </button>
+          )}
+        </div>
       ))}
       <details>
         <summary>Copyable stage report</summary>

@@ -1,3 +1,7 @@
+# v0.76.0 — Agent Repair
+
+- Diagnose selected V1 defects, regenerate targeted candidates and compare verified revisions before applying and rechecking.
+
 # v0.75.0 — Story QA
 
 - Compare script beats with cues, boards and shot timing to review pacing, visual changes, hooks and payoff coverage.

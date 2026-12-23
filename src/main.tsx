@@ -2856,6 +2856,13 @@ function Studio({
           ) : modal === "Quality Inspector" ? (
             <QualityInspector
               t={t}
+              apply={(candidate) =>
+                edit((_, __, timeline) => {
+                  if (timeline.clips[candidate.index].id !== candidate.clip.id)
+                    throw Error("Shot changed");
+                  timeline.clips[candidate.index] = candidate.clip;
+                }, candidate.frame)
+              }
               go={(f) => {
                 D("");
                 jump(f);

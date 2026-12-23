@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Agent Repair
+
+In Quality Inspector choose **Propose repair** beside supported generated V1 findings. Local rules test wrist targets, grip, gravity, head scale, blocking or incompatible transitions on disposable copies. Only candidates that clear the targeted finding without adding structural, character, motion or story flags reach side-by-side source preview. Applying saves a shot revision, respects locks and reruns the inspector including audio and composited frames. Use Undo to revert.
+
 ## Story QA
 
 Quality Inspector checks the current script against the edit. Matching voice cues take priority over shot text; unmatched lines use a 150 wpm estimate. Review late hooks, repeated lines, causal gaps, long stretches with the same setup, rushed speech, stale boards and payoff coverage. These prompts guide creative review; they do not predict audience retention.
