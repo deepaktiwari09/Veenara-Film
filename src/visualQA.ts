@@ -5,10 +5,12 @@ import { bounds } from "./engine/stage";
 import { sourceAt } from "./engine/remap";
 import { evaluate } from "./engine/curves";
 import { measure, flash } from "./pixelQA";
+import { signature } from "./regression";
 export async function visualQA(
   t: Timeline,
   progress: (s: string) => void,
   signal: AbortSignal,
+  pixels?: string[],
 ): Promise<Report> {
   const findings: Finding[] = [],
     seen = new Set<string>();
@@ -33,7 +35,9 @@ export async function visualQA(
       }
       const w = canvas.width,
         h = canvas.height,
-        p = measure(canvas.getContext("2d")!.getImageData(0, 0, w, h).data);
+        data = canvas.getContext("2d")!.getImageData(0, 0, w, h).data,
+        p = measure(data);
+      pixels?.push(signature(data, w, h));
       function flag(code: string, msg: string, frame = f) {
         if (!seen.has(code)) findings.push(finding(frame, msg, code));
         seen.add(code);

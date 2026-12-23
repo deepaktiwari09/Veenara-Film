@@ -2856,6 +2856,12 @@ function Studio({
           ) : modal === "Quality Inspector" ? (
             <QualityInspector
               t={t}
+              saveHistory={(history) => {
+                if (
+                  edit((_, __, timeline) => (timeline.qualityHistory = history))
+                )
+                  D("");
+              }}
               apply={(candidate) =>
                 edit((_, __, timeline) => {
                   if (timeline.clips[candidate.index].id !== candidate.clip.id)

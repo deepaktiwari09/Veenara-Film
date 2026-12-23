@@ -205,6 +205,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  qualityHistory?: import("./regression").History;
   captions?: import("./engine/captions").Captions;
   graphics?: import("./engine/graphics").Graphic[];
   video?: import("./engine/runtime").VideoLane[];

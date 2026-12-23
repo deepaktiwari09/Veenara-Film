@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { history } from "./regression";
 import { automation } from "./engine/automation";
 import { grade } from "./engine/grade";
 import { captions } from "./engine/captions";
@@ -112,6 +113,7 @@ const projectData = z.object({
         video: z.array(videoLane).optional(),
         graphics: z.array(graphic).optional(),
         captions: captions.optional(),
+        qualityHistory: history.optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(

@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Regression Protection
+
+After a complete error-free Quality Inspector scan, approve a picture reference. Rechecking compares each composited frame’s 8×8 RGB tile averages to that timeline’s baseline. Mean channel shifts of 3 or a local shift of 28 (out of 255) flag a changed run. Small details can escape detection. Log review keeps the existing baseline; replacement requires an explicit action. The last 50 review summaries and current reference travel with the editable project pack.
+
 ## Agent Repair
 
 In Quality Inspector choose **Propose repair** beside supported generated V1 findings. Local rules test wrist targets, grip, gravity, head scale, blocking or incompatible transitions on disposable copies. Only candidates that clear the targeted finding without adding structural, character, motion or story flags reach side-by-side source preview. Applying saves a shot revision, respects locks and reruns the inspector including audio and composited frames. Use Undo to revert.

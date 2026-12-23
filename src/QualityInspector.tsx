@@ -7,15 +7,19 @@ import { audioQA } from "./audioQA";
 import { repair, remedies } from "./repair";
 import { ShotPreview } from "./ShotPreview";
 import { sizes } from "./model";
+import { compare, record, type History } from "./regression";
 export function QualityInspector({
   t,
   go,
   apply,
+  saveHistory,
 }: {
   t: Timeline;
   go: (f: number) => void;
   apply: (candidate: ReturnType<typeof repair>) => boolean;
+  saveHistory: (h: History) => void;
 }) {
+  const [pixels, capture] = useState<string[]>([]);
   const [candidate, show] = useState<ReturnType<typeof repair>>(),
     [message, notice] = useState(""),
     [at, seek] = useState(0);
@@ -31,6 +35,7 @@ export function QualityInspector({
     let active = true;
     const controller = new AbortController();
     lock(true);
+    capture([]);
     show(undefined);
     notice("");
     update("Checking sound…");
@@ -42,8 +47,18 @@ export function QualityInspector({
       result.push(await audioQA(t, controller.signal));
       if (!active) return;
       set([...result]);
-      result.push(await visualQA(t, update, controller.signal));
-      if (active) set(result);
+      const frames: string[] = [];
+      result.push(await visualQA(t, update, controller.signal, frames));
+      if (active) {
+        if (
+          frames.length === total(t.clips) &&
+          !result.at(-1)!.findings.some((a) => a.severity === "Error")
+        ) {
+          result.push(compare(t.qualityHistory?.baseline, frames, t.ratio));
+          capture(frames);
+        }
+        set(result);
+      }
     }
     void scan()
       .catch((e) => {
@@ -76,6 +91,38 @@ export function QualityInspector({
       <button disabled={busy} onClick={() => again(run + 1)}>
         Recheck
       </button>
+      <button
+        disabled={busy || !pixels.length || !!error}
+        onClick={() =>
+          saveHistory(record(t.qualityHistory, pixels, t.ratio, reports, false))
+        }
+      >
+        Log review
+      </button>
+      <button
+        disabled={
+          busy ||
+          !pixels.length ||
+          !!error ||
+          rows.some((f) => f.severity === "Error")
+        }
+        onClick={() =>
+          saveHistory(record(t.qualityHistory, pixels, t.ratio, reports, true))
+        }
+      >
+        {t.qualityHistory?.baseline
+          ? "Replace approved reference"
+          : "Approve picture reference"}
+      </button>
+      <details>
+        <summary>Quality history · {t.qualityHistory?.log.length ?? 0}</summary>
+        {t.qualityHistory?.log.map((r, i) => (
+          <p key={i}>
+            {r.date} · {r.label} · {r.frames}f · {r.errors} errors · {r.reviews}{" "}
+            flags · {r.changed} changed runs
+          </p>
+        ))}
+      </details>
       <button
         disabled={busy || !!error}
         onClick={() => {

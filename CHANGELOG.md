@@ -1,3 +1,7 @@
+# v0.77.0 — Regression Protection
+
+- Approve picture references, navigate changed frame ranges and retain a timeline-specific quality history in project packs.
+
 # v0.76.0 — Agent Repair
 
 - Diagnose selected V1 defects, regenerate targeted candidates and compare verified revisions before applying and rechecking.
