@@ -227,6 +227,13 @@ export const behavior = {
   responsiveness: z.number().min(0).max(1).optional(),
 };
 export const motion = {
+  curve: z
+    .enum(["Original", "Linear", "Ease in", "Ease out", "Smooth", "Smoother"])
+    .optional(),
+  anticipation: z.number().min(0).max(1).optional(),
+  followThrough: z.number().min(0).max(1).optional(),
+  secondary: z.number().min(0).max(1).optional(),
+  motionBlur: z.number().min(0).max(1).optional(),
   gait: z.enum(["Still", "Walk", "Run"]).optional(),
   gesture: z.enum(["Original", "Wave", "Point", "Reach", "Bow"]).optional(),
   blend: z.number().min(0).max(1).optional(),

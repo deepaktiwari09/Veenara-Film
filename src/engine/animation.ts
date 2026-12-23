@@ -378,7 +378,7 @@ function actor(
   c.translate(face.behavior.dx, face.behavior.dy);
   c.rotate(face.behavior.tilt);
   c.translate(motion.nod * 32, motion.nod * 28);
-  c.rotate(motion.nod * 0.48 + motion.swing * 0.045);
+  c.rotate(motion.nod * 0.48 + motion.swing * 0.045 + motion.inertia);
   c.rotate(
     -0.08 + lift * 0.09 + (s.ik ? ((s.headTilt ?? 0) * Math.PI) / 180 : 0),
   );

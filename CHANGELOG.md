@@ -1,3 +1,8 @@
+# v0.31.0 — Motion Refinement
+
+- Shape travel and pose keys with easing, anticipation and follow-through. Add secondary head and wrist motion.
+- Blend temporal samples in playback and export, keeping captions sharp and respecting trims.
+
 # v0.30.0 — Transition Studio
 
 - Preview hidden cuts, subject matches, wipes, object-centered iris transitions and dissolves across generated shots.

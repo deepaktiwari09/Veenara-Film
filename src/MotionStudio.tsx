@@ -18,7 +18,7 @@ export function MotionStudio({
     [name, rename] = useState("");
   const current = { ...scene, ...draft },
     list = keys(current.motionKeys);
-  const pose = interpolate(list, at);
+  const pose = interpolate(list, at, current);
   const existing = list.some((k) => k.frame === at);
   function change(k: "x" | "y" | "wrist", value: number) {
     const key = {

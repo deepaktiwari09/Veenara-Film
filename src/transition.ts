@@ -1,6 +1,10 @@
 import type { Scene } from "./engine/scene";
 import { bounds } from "./engine/stage";
-import { draw } from "./canvas";
+import { draw, canvasPainter } from "./canvas";
+import { overlay } from "./engine/animation";
+export function exposureBase(s: Scene): Scene {
+  return s.motionBlur ? { ...s, caption: false, fade: false } : s;
+}
 type Shot = { scene: Scene; start: number; end: number; media?: unknown };
 export type CutContext = { clips: readonly Shot[]; index: number };
 export function bridge({ clips, index }: CutContext, frame: number) {
@@ -41,12 +45,53 @@ export function bridge({ clips, index }: CutContext, frame: number) {
   };
 }
 const buffers = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+export function shutter(f: number, start: number, amount: number) {
+  const count = Math.min(f - start, 3);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => ({
+    frame: f - i - 1,
+    alpha: amount * (0.36 - i * 0.1),
+  }));
+}
+const exposure = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+function motionBlur(
+  canvas: HTMLCanvasElement,
+  s: Scene,
+  f: number,
+  start: number,
+) {
+  if (!s.motionBlur || f <= start) return;
+  let sample = exposure.get(canvas);
+  if (!sample) {
+    sample = document.createElement("canvas");
+    exposure.set(canvas, sample);
+  }
+  if (sample.width !== canvas.width || sample.height !== canvas.height) {
+    sample.width = canvas.width;
+    sample.height = canvas.height;
+  }
+  const c = canvas.getContext("2d")!;
+  c.save();
+  try {
+    c.resetTransform();
+    c.filter = "none";
+    for (const { frame, alpha } of shutter(f, start, s.motionBlur)) {
+      draw(sample, { ...s, caption: false, fade: false }, frame);
+      c.globalAlpha = alpha;
+      c.drawImage(sample, 0, 0);
+    }
+  } finally {
+    c.restore();
+  }
+}
 export function composite(
   canvas: HTMLCanvasElement,
   scene: Scene,
   f: number,
   context?: CutContext,
 ) {
+  motionBlur(canvas, scene, f, context?.clips[context.index]?.start ?? 0);
+  if (scene.motionBlur)
+    overlay(canvasPainter(canvas), canvas.width, canvas.height, scene, f);
   if (!context) return;
   const cut = bridge(context, f);
   if (!cut) return;

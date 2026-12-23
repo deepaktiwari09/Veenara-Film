@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Reader, mix } from "./media";
 
 import { draw } from "./canvas";
-import { composite } from "./transition";
+import { composite, exposureBase } from "./transition";
 import { sound } from "./engine/sound";
 import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
@@ -28,7 +28,7 @@ export async function render(
       const { c, local, index } = locate(t.clips, frame);
       if (c.media) await reader.frame(canvas, c.media.key, local);
       else {
-        device.draw(c.scene, local);
+        device.draw(exposureBase(c.scene), local);
         composite(canvas, c.scene, local, { clips: t.clips, index });
       }
       await invoke("put", {

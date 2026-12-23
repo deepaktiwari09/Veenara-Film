@@ -14,7 +14,32 @@ export function keys(raw = ""): Key[] {
 export function encode(list: Key[]) {
   return list.map((k) => `${k.frame},${k.x},${k.y},${k.wrist};`).join("");
 }
-export function interpolate(list: Key[], frame: number) {
+export function progress(t: number, s: Partial<Scene>, keyed = false) {
+  if (t <= 0 || t >= 1) return t;
+  const base =
+    s.curve === "Ease in"
+      ? t * t
+      : s.curve === "Ease out"
+        ? t * (2 - t)
+        : s.curve === "Smoother"
+          ? t * t * t * (10 - 15 * t + 6 * t * t)
+          : s.curve === "Smooth" ||
+              ((!s.curve || s.curve === "Original") && keyed)
+            ? t * t * (3 - 2 * t)
+            : t;
+  const pull = t < 0.32 ? Math.sin((t / 0.32) * Math.PI) ** 2 : 0;
+  const settle = t > 0.65 ? Math.sin(((t - 0.65) / 0.35) * Math.PI) ** 2 : 0;
+  return (
+    base -
+    0.23 * (s.anticipation ?? 0) * pull +
+    0.22 * (s.followThrough ?? 0) * settle
+  );
+}
+export function interpolate(
+  list: Key[],
+  frame: number,
+  s: Partial<Scene> = {},
+) {
   if (!list.length) return { x: 0, y: 0, wrist: 0 };
   const next = list.findIndex((k) => k.frame >= frame);
   if (next < 0) return list[list.length - 1];
@@ -22,7 +47,7 @@ export function interpolate(list: Key[], frame: number) {
   const a = list[next - 1],
     b = list[next];
   const t = (frame - a.frame) / (b.frame - a.frame),
-    weight = t * t * (3 - 2 * t);
+    weight = progress(t, s, true);
   const mix = (a: number, b: number) => a + (b - a) * weight;
   return { x: mix(a.x, b.x), y: mix(a.y, b.y), wrist: mix(a.wrist, b.wrist) };
 }
@@ -34,7 +59,15 @@ export function motionAt(s: Scene, f: number, px: number, hand: number) {
     blend = s.blend ?? 1;
   const phase = t * (run ? 12 : 7),
     swing = moving ? Math.sin(phase) * blend : 0;
-  const key = interpolate(keys(s.motionKeys), f);
+  const list = keys(s.motionKeys);
+  const key = interpolate(list, f, s);
+  const lag = s.secondary ?? 0;
+  const past = lag ? interpolate(list, Math.max(0, f - 4), s) : key;
+  const travel = progress(u, s);
+  const previous = progress(Math.max(0, f - 4) / Math.max(1, s.frames - 1), s);
+  const drift = (past.x - key.x + (previous - travel) * (s.travel ?? 0)) * lag;
+  const inertia =
+    lag * Math.sin((t - 0.15) * 5) * 0.055 + Math.tanh(drift / 50) * 0.18;
   let x = px,
     y = hand,
     nod = 0;
@@ -61,9 +94,16 @@ export function motionAt(s: Scene, f: number, px: number, hand: number) {
     swing,
     phase,
     nod,
-    hand: hand + (y - hand) * blend + key.wrist - swing * 17,
+    inertia,
+    hand:
+      hand +
+      (y - hand) * blend +
+      key.wrist -
+      swing * 17 +
+      (past.wrist - key.wrist) * lag * 0.6 +
+      inertia * 46,
     px: px + (x - px) * blend + swing * 15,
-    dx: key.x + (s.travel ?? 0) * (u - 0.5) + swing * 6,
+    dx: key.x + (s.travel ?? 0) * (travel - 0.5) + swing * 6,
     dy: key.y - Math.abs(swing) * (run ? 21 : 11) + nod * 17,
   };
 }

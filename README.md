@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Motion Refinement
+
+Open Motion Refinement under Performance. Apply easing to travel and custom pose keys, add a pullback before a move and let it overshoot before settling. Secondary movement adds delayed head and wrist motion. Motion blur blends up to three previous source samples without crossing the shot’s in-point during playback and export. Captions and fades are applied after sampling.
+
 ## Transition Studio
 
 On a generated shot followed by another generated shot, choose Camera → Transition Studio. Scrub across the cut. Hidden covers both sides with a colored wipe. Match actor and Match prop align outgoing subject position and size with the next shot, using the actor if a prop is missing. Wipe, Object iris and Dissolve reveal the next shot’s first frame. Set Cut to remove the bridge. Transitions preserve timeline length and audio timing.

@@ -10,6 +10,18 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Motion Refinement",
+    group: "Performance",
+    defaults: {
+      curve: "Original",
+      anticipation: 0,
+      followThrough: 0,
+      secondary: 0,
+      motionBlur: 0,
+    },
+    hint: "Shape body travel and custom keys. Anticipation pulls back before the move. Follow-through overshoots, then settles. Secondary motion delays the head and wrist. Blur blends recent source samples.",
+  },
+  {
     name: "Transition Studio",
     group: "Camera",
     defaults: { transition: "Cut", bridgeFrames: 12, bridgeColor: "#17182d" },

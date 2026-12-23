@@ -89,7 +89,7 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
-import { composite, type CutContext } from "./transition";
+import { composite, exposureBase, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
 import { FlightStudio, applyFlight } from "./FlightStudio";
 import { carry } from "./continuity";
@@ -231,7 +231,7 @@ function Frame({
     const { s, f, cut } = latest.current;
     if (active.current) {
       try {
-        active.current.draw(s, f);
+        active.current.draw(exposureBase(s), f);
         composite(target, s, f, cut);
         return;
       } catch (error) {
@@ -241,7 +241,7 @@ function Frame({
         target.title = "Canvas fallback";
       }
     }
-    draw(target, s, f);
+    draw(target, exposureBase(s), f);
     composite(target, s, f, cut);
   }
   useLayoutEffect(() => {
