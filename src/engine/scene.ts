@@ -9,6 +9,18 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const environments = {
+  landscape: z
+    .enum(["Classic", "Mountains", "Dunes", "Lake", "Pines"])
+    .optional(),
+  buildings: z.enum(["None", "Village", "Towers"]).optional(),
+  room: z.enum(["Outside", "Study", "Workshop", "Gallery"]).optional(),
+  architecture: color.optional(),
+  terrain: color.optional(),
+  horizon: z.number().min(-90).max(110).optional(),
+  density: z.int().min(1).max(12).optional(),
+  windowWidth: z.number().min(220).max(880).optional(),
+};
 export const behavior = {
   personality: z
     .enum(["Directed", "Curious", "Cautious", "Bold", "Playful"])
@@ -77,6 +89,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...environments,
   ...behavior,
   ...motion,
   ...expression,

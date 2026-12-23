@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { exterior, interior } from "./environment";
 import { legs } from "./motion";
 import { faceAt } from "./expression";
 import { sleeves } from "./rig";
@@ -97,91 +98,95 @@ export function paint(
     );
   c.halo(157, -121, 175, "#ffe3b885");
   c.dot(157, -121, 52, paper);
-  for (let i = -12; i < 12; i++) {
-    let x = i * 90,
-      y = 60 + Math.cos(i * 27) * 45;
-    if (s.setting === "City") {
-      c.rect(x, y - 82, 86, 600, "#362947");
-      for (let j = 0; j < 30; j++)
-        c.rect(
-          x + 8 + (j % 5) * 15,
-          y - 70 + Math.floor(j / 5) * 21,
-          7,
-          11,
-          (i + j) % 3 ? gold : "#6f4661",
-        );
-    } else {
-      c.poly([x - 150, 240, x, y - 100, x + 200, 240], "#534768");
-      c.poly(
-        [x - 60, y + 36, x, y - 100, x + 80, y + 36, x + 5, y - 6],
-        "#a38598",
-      );
-    }
-  }
-  for (let i = -35; i < 35; i++) {
-    const x = i * 30,
-      y = 125 + Math.cos(7 * i) * 16;
-    const a = s.setting === "Forest" ? 5 + 3 * Math.sin(i) : 1;
-    for (let j = 0; j < 3; j++)
-      c.poly(
-        [
-          x - 25 * a,
-          y + j * 27,
-          x,
-          y + (j * 27 - 80) * a,
-          x + 25 * a,
-          y + j * 27,
-        ],
-        s.setting === "Forest" ? "#163f46" : "#302841",
-      );
-  }
-  if (s.setting === "Observatory" || s.setting === "Laboratory") {
-    c.ring(0, 70, 350, 50, ink);
-    for (let i = -5; i <= 5; i++)
-      c.rect(i * 225 - 112, -900, 13, 1200, "#17182d9c");
-    for (let k of [-1, 1]) {
-      c.save();
-      c.scale(k, 1);
-      c.rect(297, -500, 650, 1220, ink);
-      for (let j = 0; j < 6; j++) {
-        const y = 160 - j * 94;
-        c.rect(276, y, 500, 13, "#815064");
-        for (let i = 0; i < 10; i++) {
-          const x = 296 + i * 30,
-            b = 33 + ((i * 31 + j * 19) % 51);
+  if (s.landscape && s.landscape !== "Classic") exterior(c, s);
+  else {
+    for (let i = -12; i < 12; i++) {
+      let x = i * 90,
+        y = 60 + Math.cos(i * 27) * 45;
+      if (s.setting === "City") {
+        c.rect(x, y - 82, 86, 600, "#362947");
+        for (let j = 0; j < 30; j++)
           c.rect(
-            x,
-            y - b,
-            25,
-            b,
-            ["#c26651", "#376075", "#744563", "#d09a69"][(i + j) % 4],
-            3,
+            x + 8 + (j % 5) * 15,
+            y - 70 + Math.floor(j / 5) * 21,
+            7,
+            11,
+            (i + j) % 3 ? gold : "#6f4661",
           );
-          c.rect(x + 1, y - b + 8, 23, 3, gold);
-        }
+      } else {
+        c.poly([x - 150, 240, x, y - 100, x + 200, 240], "#534768");
+        c.poly(
+          [x - 60, y + 36, x, y - 100, x + 80, y + 36, x + 5, y - 6],
+          "#a38598",
+        );
       }
-      c.rect(186, 84, 110, 130, "#292039", 9);
-      c.rect(196, 94, 89, 43, "#477683", 5);
-      for (let i = 0; i < 10; i++)
-        c.rect(204 + i * 7, 116, 4, Math.sin(t * 4 + i) * 14, s.glow);
-      for (let i = 0; i < 3; i++)
-        c.dot(214 + i * 26, 158, 8, i === 0 ? gold : "#524663");
-      c.restore();
     }
-    if (s.setting === "Observatory") {
-      c.save();
-      c.translate(-213, 28);
-      c.line(0, 0, -55, 180, 12, ink);
-      c.line(0, 0, 54, 180, 12, ink);
-      c.rotate(0.45);
-      c.rect(-117, -24, 153, 48, ink, 8);
-      c.rect(-106, -21, 115, 30, "#456682", 6);
-      c.rect(-117, -32, 20, 64, gold, 5);
-      c.rect(22, -13, 58, 26, ink, 6);
-      c.dot(0, 10, 15, gold);
-      c.restore();
+    for (let i = -35; i < 35; i++) {
+      const x = i * 30,
+        y = 125 + Math.cos(7 * i) * 16;
+      const a = s.setting === "Forest" ? 5 + 3 * Math.sin(i) : 1;
+      for (let j = 0; j < 3; j++)
+        c.poly(
+          [
+            x - 25 * a,
+            y + j * 27,
+            x,
+            y + (j * 27 - 80) * a,
+            x + 25 * a,
+            y + j * 27,
+          ],
+          s.setting === "Forest" ? "#163f46" : "#302841",
+        );
+    }
+    if (s.setting === "Observatory" || s.setting === "Laboratory") {
+      c.ring(0, 70, 350, 50, ink);
+      for (let i = -5; i <= 5; i++)
+        c.rect(i * 225 - 112, -900, 13, 1200, "#17182d9c");
+      for (let k of [-1, 1]) {
+        c.save();
+        c.scale(k, 1);
+        c.rect(297, -500, 650, 1220, ink);
+        for (let j = 0; j < 6; j++) {
+          const y = 160 - j * 94;
+          c.rect(276, y, 500, 13, "#815064");
+          for (let i = 0; i < 10; i++) {
+            const x = 296 + i * 30,
+              b = 33 + ((i * 31 + j * 19) % 51);
+            c.rect(
+              x,
+              y - b,
+              25,
+              b,
+              ["#c26651", "#376075", "#744563", "#d09a69"][(i + j) % 4],
+              3,
+            );
+            c.rect(x + 1, y - b + 8, 23, 3, gold);
+          }
+        }
+        c.rect(186, 84, 110, 130, "#292039", 9);
+        c.rect(196, 94, 89, 43, "#477683", 5);
+        for (let i = 0; i < 10; i++)
+          c.rect(204 + i * 7, 116, 4, Math.sin(t * 4 + i) * 14, s.glow);
+        for (let i = 0; i < 3; i++)
+          c.dot(214 + i * 26, 158, 8, i === 0 ? gold : "#524663");
+        c.restore();
+      }
+      if (s.setting === "Observatory") {
+        c.save();
+        c.translate(-213, 28);
+        c.line(0, 0, -55, 180, 12, ink);
+        c.line(0, 0, 54, 180, 12, ink);
+        c.rotate(0.45);
+        c.rect(-117, -24, 153, 48, ink, 8);
+        c.rect(-106, -21, 115, 30, "#456682", 6);
+        c.rect(-117, -32, 20, 64, gold, 5);
+        c.rect(22, -13, 58, 26, ink, 6);
+        c.dot(0, 10, 15, gold);
+        c.restore();
+      }
     }
   }
+  interior(c, s);
   c.rect(-1200, 191, 2400, 950, ink);
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);

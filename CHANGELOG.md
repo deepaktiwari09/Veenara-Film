@@ -1,3 +1,8 @@
+# v0.16.0 — Environment Studio
+
+- Create editable environments from local prompt keywords or a configured Video Agent.
+- Combine terrain, settlements and interiors, tune the palette and window framing, then save reusable Environment presets.
+
 # v0.15.0 — Character Intelligence
 
 - Direct personality, reaction timing, attention and expressive body language. Track the animated prop or look toward the camera.

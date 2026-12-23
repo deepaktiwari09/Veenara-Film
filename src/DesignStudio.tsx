@@ -1,0 +1,171 @@
+import { useState, useLayoutEffect, useRef } from "react";
+import { z } from "zod";
+import { invoke } from "@tauri-apps/api/core";
+import { id, schema, groups, type Scene } from "./model";
+import { runAgent, ResponseStream } from "./agent";
+import type { defaultsForSettings } from "./storage";
+import { ShotPreview } from "./ShotPreview";
+import type { StudioSpec } from "./studios";
+export function DesignStudio({
+  spec,
+  scene,
+  frame,
+  prefs,
+  agent,
+  apply,
+}: {
+  spec: StudioSpec;
+  scene: Scene;
+  frame: number;
+  prefs: typeof defaultsForSettings;
+  agent: boolean;
+  apply: (value: Partial<Scene>, name: string) => void;
+}) {
+  const [draft, set] = useState<Partial<Scene>>({}),
+    [at, seek] = useState(frame),
+    [name, rename] = useState(""),
+    [idea, type] = useState(""),
+    [error, report] = useState(""),
+    [busy, run] = useState(false);
+  const active = useRef("");
+  const s = { ...scene, ...draft };
+  const fields = Object.keys(spec.defaults) as (keyof Scene)[];
+  function cancel() {
+    const job = active.current;
+    active.current = "";
+    if (job) void invoke("cancel_agent", { job }).catch(() => {});
+  }
+  useLayoutEffect(() => cancel, []);
+  async function generate() {
+    const job = id();
+    active.current = job;
+    report("");
+    run(true);
+    try {
+      const allowed = groups[spec.group];
+      const shape = z
+        .strictObject(
+          Object.fromEntries(allowed.map((k) => [k, schema.shape[k]])),
+        )
+        .partial();
+      const request = `Video Agent: Design an editable ${spec.group} from the brief. Return one JSON object using only the supported fields. No commands, files or tools. ${spec.hint} Schema: ${JSON.stringify(z.toJSONSchema(shape))}. Creative data: ${JSON.stringify({ idea, current: Object.fromEntries(fields.map((k) => [k, s[k]])) })}`;
+      const raw = await runAgent(prefs, request, job, () => {});
+      if (job !== active.current) return;
+      const patch = shape.parse(new ResponseStream(prefs.adapter).json(raw));
+      if (!Object.keys(patch).length) throw Error("No design returned");
+      set({ ...draft, ...patch });
+    } catch (e) {
+      if (job === active.current) report(String(e).slice(0, 300));
+    } finally {
+      if (job === active.current) {
+        run(false);
+        active.current = "";
+      }
+    }
+  }
+  return (
+    <div className="cast-studio">
+      <div>
+        <ShotPreview scene={s} at={at} seek={seek} />
+        {spec.describe && (
+          <>
+            <textarea
+              aria-label="Design brief"
+              rows={3}
+              value={idea}
+              placeholder={spec.example}
+              onChange={(e) => type(e.target.value)}
+            />
+            <button
+              disabled={busy || !idea.trim()}
+              onClick={() => {
+                report("");
+                set({ ...draft, ...spec.describe!(idea) });
+              }}
+            >
+              Match keywords
+            </button>
+            {busy ? (
+              <button
+                onClick={() => {
+                  cancel();
+                  run(false);
+                }}
+              >
+                Cancel
+              </button>
+            ) : (
+              <button disabled={!agent || !idea.trim()} onClick={generate}>
+                Video Agent
+              </button>
+            )}
+            <small role="status">{busy ? "Designing…" : error}</small>
+          </>
+        )}
+      </div>
+      <fieldset disabled={busy}>
+        <p>{spec.hint}</p>
+        {fields.map((k) => {
+          const raw = schema.shape[k],
+            rule = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
+          const value = s[k] ?? spec.defaults[k]!;
+          const update = (v: unknown) => set({ ...draft, [k]: rule.parse(v) });
+          return (
+            <label key={k}>
+              {k.replace(/[A-Z]/g, (c) => " " + c.toLowerCase())}
+              {typeof value === "number" ? ` · ${value}` : ""}
+              {rule instanceof z.ZodEnum ? (
+                <select
+                  aria-label={k}
+                  value={String(value)}
+                  onChange={(e) => update(e.target.value)}
+                >
+                  {rule.options.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              ) : rule instanceof z.ZodNumber ? (
+                <input
+                  aria-label={k}
+                  type="range"
+                  min={rule.minValue!}
+                  max={rule.maxValue!}
+                  step={rule.isInt || rule.maxValue! > 10 ? 1 : 0.01}
+                  value={+value}
+                  onChange={(e) => update(+e.target.value)}
+                />
+              ) : typeof value === "boolean" ? (
+                <input
+                  aria-label={k}
+                  type="checkbox"
+                  checked={value}
+                  onChange={(e) => update(e.target.checked)}
+                />
+              ) : (
+                <input
+                  aria-label={k}
+                  type="color"
+                  value={String(value)}
+                  onChange={(e) => update(e.target.value)}
+                />
+              )}
+            </label>
+          );
+        })}
+        <label>
+          Preset name
+          <input
+            placeholder="Optional"
+            value={name}
+            maxLength={80}
+            onChange={(e) => rename(e.target.value)}
+          />
+        </label>
+        <button onClick={() => set({})}>Reset</button>
+        <button className="accent" onClick={() => apply(draft, name.trim())}>
+          Apply {spec.group.toLowerCase()}
+        </button>
+      </fieldset>
+    </div>
+  );
+}

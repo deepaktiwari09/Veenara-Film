@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Environment Studio
+
+Choose Environment Studio in Commands or Inspector → Environment. Try “A warm study with a wide window overlooking a lake and village at sunset” with **Match keywords**. Video Agent uses the configured CLI for free-form briefs. Choose a landscape, buildings and a room, then adjust colors, density, horizon and window width. Classic uses the original setting. Preview first; enter a preset name to save the environment in the project catalog when applying.
+
 ## Character Intelligence
 
 In Commands or Inspector → Performance, open **Acting Studio**. Pick a personality, choose an attention target, and cue a surprise, threat or praise at a source frame. The deterministic acting rules adjust response delay, head motion, eyebrows, mood and blink cadence. Explicit blink intervals override personality defaults. **Directed** keeps the original performance until you add cues. The match checkbox applies personality and response strength to other unlocked generated shots with the same exact actor name across this project. Gaze, individual reactions and timing remain local.

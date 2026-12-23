@@ -9,6 +9,7 @@ import {
   expression,
   motion,
   behavior,
+  environments,
   sizes,
   ratios,
   length,
@@ -50,7 +51,12 @@ export const groups = {
     "glasses",
     ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
   ],
-  Environment: ["setting", "sky", "light"],
+  Environment: [
+    "setting",
+    "sky",
+    "light",
+    ...(Object.keys(environments) as (keyof typeof environments)[]),
+  ],
   Prop: ["prop", "glow", "propX", "propY", "propScale", "propAngle"],
   Performance: [
     "action",

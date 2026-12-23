@@ -89,6 +89,8 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { MotionStudio } from "./MotionStudio";
+import { studios, customFields } from "./studios";
+import { DesignStudio } from "./DesignStudio";
 import { ExpressionStudio } from "./ExpressionStudio";
 import { RigStudio } from "./RigStudio";
 import { Memory } from "./Memory";
@@ -727,6 +729,7 @@ function Studio({
     jump(frame);
     D(name);
   }
+  const studio = studios.find((x) => x.name === modal);
   function commands(): Command[] {
     return [
       { label: "Home · Project dashboard", run: dashboard },
@@ -747,6 +750,15 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...studios
+          .filter(
+            (x) =>
+              !busy &&
+              !c.media &&
+              !c.locks.includes(x.group) &&
+              !p.locks?.includes(x.group),
+          )
+          .map((x) => x.name),
         ...(!busy &&
         !c.media &&
         !c.locks.includes("Performance") &&
@@ -1941,6 +1953,17 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {studios
+                            .filter((x) => x.group === g && !c.media)
+                            .map((x) => (
+                              <button
+                                key={x.name}
+                                disabled={!!busy}
+                                onClick={() => openModal(x.name)}
+                              >
+                                {x.name}
+                              </button>
+                            ))}
                           {g === "Performance" && (
                             <button
                               disabled={!!busy}
@@ -1996,7 +2019,8 @@ function Studio({
                                 !Object.hasOwn(rig, k) &&
                                 !Object.hasOwn(expression, k) &&
                                 !Object.hasOwn(motion, k) &&
-                                !Object.hasOwn(behavior, k),
+                                !Object.hasOwn(behavior, k) &&
+                                !customFields.has(k),
                             )
                             .filter(
                               (k) =>
@@ -2185,7 +2209,31 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Acting Studio" ? (
+          {studio ? (
+            <DesignStudio
+              spec={studio}
+              scene={s}
+              frame={local}
+              prefs={prefs}
+              agent={desktop && prefs.mode !== "Manual"}
+              apply={(value, name) => {
+                if (
+                  edit((_, p, __, c) => {
+                    revise(c, value, studio.name);
+                    if (name)
+                      p.assets.push({
+                        id: id(),
+                        name,
+                        kind: studio.group,
+                        tags: [studio.name],
+                        scene: structuredClone(c.scene),
+                      });
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Acting Studio" ? (
             <ActingStudio
               clip={c}
               project={p}
