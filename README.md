@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Audio Timeline
+
+Catalog → Audio Timeline shows peak waveforms and a gain envelope for each recording. Click the waveform, find the strongest transient, or scrub to a source frame and sync it to the playhead. Set fade lengths and move Gain key to automate levels between frames. Preview the complete mix before applying. Automation follows the recording when moved and is included in stems and video export.
+
 ## Color Studio
 
 Catalog → Color Studio samples the current shot, displays an RGB histogram and adjusts exposure, contrast, saturation, temperature and tint. Match reference resets corrections and aligns channel averages to the selected shot’s opening frame. Load normalized 1D `.cube` tables (2–4096 rows). Grades are stored per shot and protected by Lighting locks. Titles and captions stay above the grade.

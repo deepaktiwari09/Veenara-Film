@@ -1,3 +1,7 @@
+# v0.68.0 — Audio Timeline
+
+- Inspect waveforms, synchronize transients and edit fades and gain automation with full-mix audition.
+
 # v0.67.0 — Color Studio
 
 - Correct and grade shots with RGB histograms, normalized 1D LUT import and reference-frame color matching.

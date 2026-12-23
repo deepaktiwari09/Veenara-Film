@@ -25,14 +25,17 @@ export function compile(t: Timeline) {
         ...(media ? { media } : {}),
       }),
     ),
-    tracks: (t.tracks ?? []).map(({ key, name, at, volume, foley, strip }) => ({
-      ...(strip ? { strip } : {}),
-      ...(foley ? { foley: true } : {}),
-      key,
-      name,
-      at,
-      volume,
-    })),
+    tracks: (t.tracks ?? []).map(
+      ({ key, name, at, volume, foley, strip, automation }) => ({
+        ...(automation ? { automation } : {}),
+        ...(strip ? { strip } : {}),
+        ...(foley ? { foley: true } : {}),
+        key,
+        name,
+        at,
+        volume,
+      }),
+    ),
   });
 }
 

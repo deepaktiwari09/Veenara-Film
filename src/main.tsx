@@ -105,6 +105,7 @@ import { SpeechStudio } from "./SpeechStudio";
 import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
+import { AudioTimeline } from "./AudioTimeline";
 import { TimelinePro } from "./TimelinePro";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
@@ -832,6 +833,7 @@ function Studio({
               "Sound Director",
               "Music Studio",
               "Audio Mastering",
+              "Audio Timeline",
               "Comedy Sound Director",
               "Voice Studio",
               ...(t.cues?.length ? ["Voice Generation"] : []),
@@ -1625,6 +1627,12 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <button
+                        disabled={!!busy || p.locks?.includes("Audio")}
+                        onClick={() => openModal("Audio Timeline")}
+                      >
+                        Audio Timeline
+                      </button>
                       <button
                         disabled={
                           !!busy ||
@@ -2848,6 +2856,14 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "Audio Timeline" ? (
+            <AudioTimeline
+              t={t}
+              frame={frame}
+              save={(tracks) => {
+                if (edit((_, __, t) => (t.tracks = tracks))) D("");
               }}
             />
           ) : modal === "Audio Mastering" ? (

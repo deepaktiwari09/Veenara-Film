@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { automation } from "./engine/automation";
 import { grade } from "./engine/grade";
 import { captions } from "./engine/captions";
 import { graphic, template } from "./engine/graphics";
@@ -121,6 +122,7 @@ const projectData = z.object({
               cueId: z.uuid().optional(),
               foley: z.boolean().optional(),
               strip: strip.optional(),
+              automation: automation.optional(),
               alignment: alignment.optional(),
               volume,
               origin: origin.optional(),

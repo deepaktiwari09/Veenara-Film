@@ -159,6 +159,7 @@ export type Media = {
 };
 export type Origin = { asset: string; version: number; global: boolean };
 export type Track = {
+  automation?: import("./engine/automation").Automation;
   strip?: import("./engine/master").Strip;
   foley?: boolean;
   alignment?: import("./align").Alignment;

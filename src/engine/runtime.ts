@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { automation } from "./automation";
 import { grade } from "./grade";
 import { captions } from "./captions";
 import { graphic } from "./graphics";
@@ -94,6 +95,7 @@ export const runtimeSchema = z
         volume: z.number().min(0).max(1),
         foley: z.boolean().optional(),
         strip: strip.optional(),
+        automation: automation.optional(),
       }),
     ),
   })

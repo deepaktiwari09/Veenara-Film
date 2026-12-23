@@ -1,4 +1,5 @@
 import { get, set } from "idb-keyval";
+import { gainAt } from "./engine/automation";
 import { comedy } from "./engine/comedy";
 import { channel, finishMix, flat } from "./engine/master";
 import { wave } from "./engine/sound";
@@ -176,8 +177,11 @@ export async function mix(
       let j = 44 + 4 * a.at * 1600 + ch * 2;
       const process = channel(x.subarray(start, stop), a.strip ?? flat, ch);
       for (let i = start; i < stop && j + 1 < bytes.length; i++, j += 4) {
+        const gain =
+          a.volume *
+          (a.automation ? gainAt(a.automation, i - start, stop - start) : 1);
         if (bed && voices) {
-          const value = process(i - start) * a.volume,
+          const value = process(i - start) * gain,
             k = (j - 44) / 2;
           const bus = a.strip?.voice ? voices : bed;
           bus[k] += value;
@@ -185,7 +189,7 @@ export async function mix(
             samples[k] = Math.max(-32768, Math.min(32767, value * 32767));
           continue;
         }
-        const sum = view.getInt16(j, true) + x[i] * 32767 * a.volume;
+        const sum = view.getInt16(j, true) + x[i] * 32767 * gain;
         view.setInt16(j, Math.min(32767, Math.max(-32768, sum)), true);
       }
     }
