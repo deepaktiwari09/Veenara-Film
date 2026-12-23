@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Script Studio
+
+Open Script → Script Studio. Each contributor enters their name and version label. Write narration, dialogue with a named speaker, or bracketed action. Set the language per line, reorder lines and add attributed review notes. Save a version to update the timeline text. History lets another contributor review or load a version as a new draft. Collaboration is asynchronous through the local project or a shared project pack. Plain-text changes are captured before the next structured save.
+
 ## Series Studio
 
 Open Script → Series Studio. Define the shared universe, add seasons and arcs, then plan episode premises and consequences. The next episode sees the prior consequence, including across season boundaries. Select recurring cast or add names. Create episode timeline saves the plan and adds one editable shot per actor using the first matching project character preset or existing appearance. Unmatched names use the base character. Linked episode briefs accompany Video Agent requests.

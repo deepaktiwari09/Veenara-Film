@@ -194,6 +194,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  drafts?: import("./writing").Draft[];
   memory?: string;
   plan?: Plan;
   tracks?: Track[];

@@ -101,7 +101,11 @@ export function enforce(before: Project, after: Project) {
   before.timelines.forEach((t, i) => {
     const next = after.timelines[i];
     if (!next) deny("Timeline");
-    if (locks.includes("Script") && t.script !== next.script) deny("Script");
+    if (
+      locks.includes("Script") &&
+      (t.script !== next.script || different(t.drafts, next.drafts))
+    )
+      deny("Script");
     if (locks.includes("Format") && t.ratio !== next.ratio) deny("Format");
     if (locks.includes("Audio") && different(t.tracks, next.tracks))
       deny("Audio");

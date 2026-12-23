@@ -1,3 +1,8 @@
+# v0.36.0 — Script Studio
+
+- Write and reorder multilingual dialogue, narration and action with attributed review notes.
+- Save named contributor versions and reopen previous drafts without losing script history.
+
 # v0.35.0 — Series Studio
 
 - Plan shared worlds, season arcs, recurring cast and episode consequences.

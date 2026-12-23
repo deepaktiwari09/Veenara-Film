@@ -90,6 +90,8 @@ import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
 import { IdeaStudio } from "./IdeaStudio";
+import { ScriptStudio } from "./ScriptStudio";
+import { commitDraft } from "./writing";
 import { SeriesStudio } from "./SeriesStudio";
 import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
@@ -764,6 +766,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !p.locks?.includes("Script") ? ["Script Studio"] : []),
         ...(!busy && !p.locks?.includes("Bible")
           ? ["Idea Studio", "Research Studio", "Series Studio"]
           : []),
@@ -1575,6 +1578,12 @@ function Studio({
                       }
                     />
                     <h4>Timeline script</h4>
+                    <button
+                      disabled={!!busy || p.locks?.includes("Script")}
+                      onClick={() => openModal("Script Studio")}
+                    >
+                      Script Studio
+                    </button>
                     <textarea
                       rows={10}
                       value={t.script}
@@ -2299,7 +2308,15 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Series Studio" ? (
+          {modal === "Script Studio" ? (
+            <ScriptStudio
+              timeline={t}
+              language={p.profile?.language ?? lib.creator?.language ?? ""}
+              save={(draft) => {
+                if (edit((_, __, t) => commitDraft(t, draft))) D("");
+              }}
+            />
+          ) : modal === "Series Studio" ? (
             <SeriesStudio
               project={p}
               save={(seriesPlan, link) => {
