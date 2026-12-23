@@ -1,0 +1,48 @@
+# Video Agent Studio
+
+Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is an early Windows-tested build, with a separate Windows bridge to an installed `animate-true-shorts` director. The editor's real-time canvas renderer runs independently of that bridge.
+
+## Try the studio
+
+1. Install FFmpeg and FFprobe (including libx264 and AAC) on PATH and restart Studio. The Windows installer uses WebView2. The installer does not bundle model runtimes, FFmpeg, the C++ skill or a compiler.
+2. Open the included **Midnight Science** storyboard. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
+3. Click the project name to start another project. Use the plus next to the timeline name to start a new episode or duplicate the current edit. Choose an aspect ratio in the viewer. Save characters, environments, props and whole clips to a project or global catalog. These are snapshots; edits won't silently change other clips.
+4. Use **Script** for the project bible and episode text. Append lines as shots to build a rough cut. Edit caption text per shot; caption timing is evenly distributed, not word-aligned. In **Catalog**, import MP4 or WebM for a new shot, or add audio at the playhead. Imported tracks have start-frame and volume controls. Codec support depends on the webview; check notices for unsupported audio.
+5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
+6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
+
+The SQLite library stores the latest 100 saved library states under the app data directory (`com.deepaktiwari09.videoagentstudio`). Imported media resides in webview IndexedDB. Use **Projects → Pack current project with media** to download a `.vagent` backup. Open a copy to restore it. Only project assets, timelines and their referenced imports travel with the file; global presets, CLI settings and external director sources stay local. Do not clear webview data without a backup.
+
+## Video Agent
+
+Open Settings and specify a trusted executable (on Windows use a real `.exe`, not a shell alias), adapter, and optional model ID. Authenticate externally. Test CLI version checks process launch, not model access. Prompts include project context, shot data and brief history. The selected CLI can send this context to its configured provider and operates with its own permissions. Studio validates its JSON responses, not the CLI's internal tool use.
+
+OpenCode uses `run`, Claude uses `-p`, Codex uses `exec --skip-git-repo-check`, Gemini uses a noninteractive prompt. The custom `stdin` adapter reads a UTF-8 request and prints one JSON response. Leave model blank if the custom command doesn't support `--model`. Model compatibility varies. See the typed response schema in `src/model.ts`.
+
+Example requests:
+
+- “Create two episodes about a lost comet with three shots each, using the current cast.”
+- “Give Mira a green coat and square glasses. Save her to the project catalog.”
+- “Split the selected shot at frame 90 and move its second half before the first.”
+
+Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
+
+## Windows director
+
+**Export → Render Lab with QA** requires the existing trusted skill under `~/.agents/skills/animate-true-shorts`, Visual Studio with x64 C++ tools, FFmpeg, FFprobe and Python with NumPy and OpenCV. Set Python explicitly in Settings. This creates a new eight-second portrait lab project under Documents, maps the selected actor's name, skin, coat, hair color, glasses and prop glow, compiles C++, renders, runs dynamic Foley and checks the result. Inspect `Director/QC/Report.md`, `Director/Audio-v1/stems` and `Director/Audio-v1/With-Sound.mp4`. Import the resulting MP4 via Catalog to cut it into a timeline.
+
+## Development
+
+Install Node 22.12+ or 24+, Rust stable, Tauri 2 platform prerequisites and FFmpeg. On Windows use the MSVC Rust toolchain. On macOS install Xcode command line tools and put FFmpeg and FFprobe on PATH.
+
+```sh
+npm ci
+npm test
+npm run tauri -- dev
+```
+
+Windows: `npm run tauri -- build --bundles nsis`. On a Mac: `npm run tauri -- build --bundles dmg`. Bundles appear in `src-tauri/target/release/bundle`. macOS build, signing, notarization and runtime validation are outstanding. Browser-only `npm run dev` uses localStorage and cannot invoke native tools.
+
+## Scope
+
+The current runtime supports one stylized actor per generated shot, a limited set of actions, locations, props and camera moves, one ripple video sequence and overlapping audio imports. The canvas mix uses simple synthesized sound. Full procedural Foley and the eight-stage checker belong to the separate director workflow. General C++ scene editing, cross-platform Skia rendering, continuity transfer, freeform rigging, voice synthesis, advanced multitrack compositing, keyframe curves, nested sequences, proxy caching, job scheduling, MCP and additional render adapters remain development work.
