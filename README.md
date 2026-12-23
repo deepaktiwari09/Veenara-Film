@@ -11,7 +11,14 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
 6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
 
-The SQLite library stores the latest 100 saved library states under the app data directory (`com.deepaktiwari09.videoagentstudio`). Imported media resides in webview IndexedDB. Use **Projects → Pack current project with media** to download a `.vagent` backup. Open a copy to restore it. Only project assets, timelines and their referenced imports travel with the file; global presets, CLI settings and external director sources stay local. Do not clear webview data without a backup.
+## Studio Core · saving and recovery
+
+The desktop app stores library states in `studio.sqlite` in the app data directory (`com.deepaktiwari09.videoagentstudio`). On first upgrade, Studio makes a `studio.before-v2-*.sqlite` backup of a legacy database before migrating its revision table. Keep that backup if you might return to v0.1.0. Do not open a migrated database with v0.1.0; that build prunes named checkpoints as ordinary saves.
+
+- Committed edits autosave. Click the save status or press Ctrl/Cmd+S to save immediately. Check for **Saved locally** before closing. **Retry save** indicates a write failure. If another window saved first, pack your project before reopening to avoid losing your edits.
+- Open **Versions** to name a library checkpoint. Select a version, then a project to restore as a separate copy. The active library and global catalog are not rolled back. Named versions remain outside automatic pruning. Settings controls how many autosaves to retain (25–500, default 100), whether to start muted and whether to resume the previous timeline.
+- At startup, Studio skips invalid JSON or invalid project structures, reports the recovered revision and preserves the original records until normal pruning. A pending save that differs from the database offers recovery or discard. Pending drafts are best effort, limited by webview storage. Large projects can still commit directly to SQLite. An unreadable database file requires a backup; close Studio before replacing it.
+- Imported media resides in webview IndexedDB. Use **Projects → Pack current project with media** to download a `.vagent` backup. Open a copy to restore it. Only project assets, timelines and their referenced imports travel with the file; global presets, CLI settings and external director sources stay local. Do not clear webview data without a backup.
 
 ## Video Agent
 
@@ -38,6 +45,7 @@ Install Node 22.12+ or 24+, Rust stable, Tauri 2 platform prerequisites and FFmp
 ```sh
 npm ci
 npm test
+cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri -- dev
 ```
 

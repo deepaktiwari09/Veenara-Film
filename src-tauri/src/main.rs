@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
-use rusqlite::Connection;
+mod storage;
 use std::{
     fs,
     io::Write,
@@ -17,39 +17,6 @@ fn home(app: &tauri::AppHandle) -> ResultS<PathBuf> {
     let dir = app.path().app_data_dir().map_err(err)?;
     fs::create_dir_all(&dir).map_err(err)?;
     Ok(dir)
-}
-fn db(app: &tauri::AppHandle) -> ResultS<Connection> {
-    let con = Connection::open(home(app)?.join("studio.sqlite")).map_err(err)?;
-    con.execute_batch(
-        "CREATE TABLE IF NOT EXISTS revisions(id INTEGER PRIMARY KEY, data TEXT NOT NULL);",
-    )
-    .map_err(err)?;
-    Ok(con)
-}
-#[tauri::command]
-fn load(app: tauri::AppHandle) -> ResultS<Option<String>> {
-    use rusqlite::OptionalExtension;
-    db(&app)?
-        .query_row(
-            "SELECT data FROM revisions ORDER BY id DESC LIMIT 1",
-            [],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(err)
-}
-#[tauri::command]
-fn save(app: tauri::AppHandle, data: String) -> ResultS<()> {
-    let mut con = db(&app)?;
-    let tx = con.transaction().map_err(err)?;
-    tx.execute("INSERT INTO revisions(data) VALUES(?)", [data])
-        .map_err(err)?;
-    tx.execute(
-        "DELETE FROM revisions WHERE id <= (SELECT MAX(id)-100 FROM revisions)",
-        [],
-    )
-    .map_err(err)?;
-    tx.commit().map_err(err)
 }
 fn command(program: &str) -> Command {
     let mut c = Command::new(program);
@@ -307,7 +274,14 @@ async fn lab(
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            load, save, agent, put, clean, finish, lab
+            storage::history,
+            storage::read_revision,
+            storage::save,
+            agent,
+            put,
+            clean,
+            finish,
+            lab
         ])
         .run(tauri::generate_context!())
         .expect("Studio runtime failed");

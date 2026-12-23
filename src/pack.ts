@@ -68,6 +68,10 @@ const project = z.object({
     )
     .min(1),
 });
+export const librarySchema = z.object({
+  projects: z.array(project).min(1),
+  global: project.shape.assets,
+});
 const header = z.object({
   version: z.literal(1),
   project,

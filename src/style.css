@@ -361,6 +361,12 @@ dialog {
 dialog::backdrop {
   background: #05050bbb;
 }
+dialog input[aria-invalid="true"] {
+  border-color: #ff997e;
+}
+#name-error {
+  color: #ffb599;
+}
 dialog header {
   padding: 0;
   margin-bottom: 15px;

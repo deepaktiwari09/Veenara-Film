@@ -190,25 +190,43 @@ function Modal({
     </dialog>
   );
 }
-let saves = Promise.resolve();
-type SettingsData = {
-  adapter: string;
-  program: string;
-  model: string;
-  python: string;
-  mode: string;
-};
-function Studio({ initial }: { initial: Library }) {
+import {
+  startup,
+  preferences,
+  draftKey,
+  Writer,
+  defaultsForSettings,
+} from "./storage";
+import { Versions } from "./Versions";
+function Studio({
+  initial,
+  writer,
+  message,
+}: {
+  initial: Library;
+  writer: Writer;
+  message: string;
+}) {
+  const [prefs, config] = useState(() =>
+    preferences(localStorage.getItem("studioSettings")),
+  );
+  const [resume] = useState(() => {
+    const [a, b] =
+      prefs.resume === "On"
+        ? (localStorage.lastTimeline ?? "").split("/").map(Number)
+        : [0, 0];
+    return initial.projects[a]?.timelines[b] ? [a, b] : [0, 0];
+  });
   const [lib, setLib] = useState(initial),
-    [pi, P] = useState(0),
-    [ti, T] = useState(0),
+    [pi, P] = useState(resume[0]),
+    [ti, T] = useState(resume[1]),
     [pos, F] = useState(0),
     [play, playing] = useState(false),
-    [mute, M] = useState(false);
+    [mute, M] = useState(prefs.muted === "On");
   const [tab, select] = useState<keyof typeof tools>("Storyboard"),
     [agent, A] = useState(false),
     [modal, D] = useState(""),
-    [status, S] = useState(""),
+    [status, S] = useState(message),
     [saving, saveState] = useState("Local project");
   const [prompt, Q] = useState(""),
     [busy, B] = useState(""),
@@ -218,12 +236,21 @@ function Studio({ initial }: { initial: Library }) {
       clip: string;
       note: string;
     } | null>(null);
-  const [prefs, config] = useState<SettingsData>(() =>
-    JSON.parse(
-      localStorage.studioSettings ||
-        '{"adapter":"opencode","program":"opencode","model":"","python":"python","mode":"Assisted"}',
-    ),
-  );
+  useEffect(() => {
+    try {
+      localStorage.lastTimeline = `${pi}/${ti}`;
+    } catch {
+      S("Could not remember the selected timeline.");
+    }
+  }, [pi, ti]);
+  function settings(next: typeof prefs) {
+    try {
+      localStorage.studioSettings = JSON.stringify(next);
+      config(next);
+    } catch {
+      S("Settings could not be saved. Check local storage space.");
+    }
+  }
   const selection = useRef("");
   selection.current = `${pi}/${ti}`;
   const past = useRef<Library[]>([]),
@@ -249,20 +276,35 @@ function Studio({ initial }: { initial: Library }) {
     jump(0);
     R(null);
   }
-  function store(next: Library) {
-    setLib(next);
+  const serial = useRef(0);
+  async function persist(next: Library, label: string | null = null) {
+    const order = ++serial.current;
     saveState("Saving…");
-    saves = saves
-      .then(async () => {
-        const data = JSON.stringify(next);
-        if (desktop) await invoke("save", { data });
-        else localStorage.studio = data;
+    try {
+      const data = JSON.stringify(next);
+      try {
+        localStorage.setItem(draftKey, data);
+      } catch {
+        localStorage.removeItem(draftKey);
+        saveState("Saving without draft…");
+      }
+      if (await writer.write(data, label, +prefs.retention)) {
+        if (localStorage.getItem(draftKey) === data)
+          localStorage.removeItem(draftKey);
         saveState("Saved locally");
-      })
-      .catch((e) => {
-        saveState("Save failed");
+      }
+    } catch (e) {
+      if (order === serial.current) {
+        saveState("Retry save");
         S(String(e));
-      });
+      }
+      if (label) throw e;
+    }
+  }
+  function store(next: Library) {
+    current.current = next;
+    setLib(next);
+    void persist(next);
   }
   function edit(
     fn: (
@@ -407,6 +449,13 @@ function Studio({ initial }: { initial: Library }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (!modal && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (document.activeElement instanceof HTMLElement)
+          document.activeElement.blur();
+        void persist(current.current);
+        return;
+      }
       if (
         modal ||
         /INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target as HTMLElement).tagName)
@@ -582,7 +631,7 @@ function Studio({ initial }: { initial: Library }) {
             if (+e.target.value !== v) change({ [k]: +e.target.value });
           }}
         />
-      ) : /^#[a-f0-9]{6}$/i.test(v) ? (
+      ) : ["hair", "coat", "skin", "sky", "glow"].includes(k) ? (
         <input
           type="color"
           defaultValue={v}
@@ -593,14 +642,23 @@ function Studio({ initial }: { initial: Library }) {
       ) : (
         <textarea
           rows={k === "prompt" || k === "script" ? 3 : 1}
-          defaultValue={v}
-          onBlur={(e) => {
-            if (e.target.value !== v) change({ [k]: e.target.value });
+          maxLength={k === "actor" ? 48 : k === "title" ? 80 : undefined}
+          value={v}
+          onChange={(e) => {
+            if (k !== "actor" || e.target.value)
+              change({ [k]: e.target.value });
           }}
         />
       );
     return (
-      <label key={k + v}>
+      <label
+        key={
+          typeof v === "number" ||
+          ["hair", "coat", "skin", "sky", "glow"].includes(k)
+            ? k + v
+            : k
+        }
+      >
         {k === "script" ? "Caption text" : k}
         {input}
       </label>
@@ -616,7 +674,24 @@ function Studio({ initial }: { initial: Library }) {
           <FolderOpen />
           {p.name}
         </button>
-        <small>{saving}</small>
+        <button
+          title="Save now (Ctrl/Cmd+S)"
+          onClick={() => persist(current.current)}
+        >
+          <small>{saving}</small>
+        </button>
+        {desktop && (
+          <button
+            title="Project versions"
+            onClick={() => {
+              jump(frame);
+              D("Versions");
+            }}
+          >
+            <History />
+            Versions
+          </button>
+        )}
         <div className="grow" />
         <button
           title="Undo"
@@ -1195,7 +1270,27 @@ function Studio({ initial }: { initial: Library }) {
       )}
       {modal && (
         <Modal title={modal} close={() => D("")}>
-          {modal === "Settings" ? (
+          {modal === "Versions" ? (
+            <Versions
+              save={(name) => persist(lib, name)}
+              restore={(project) => {
+                if (
+                  edit(
+                    (l) =>
+                      l.projects.push({
+                        ...project,
+                        name: project.name + " (restored)",
+                      }),
+                    0,
+                  )
+                ) {
+                  reset();
+                  P(lib.projects.length);
+                  D("");
+                }
+              }}
+            />
+          ) : modal === "Settings" ? (
             <>
               <p>
                 Use a trusted CLI executable with existing authentication.
@@ -1207,19 +1302,28 @@ function Studio({ initial }: { initial: Library }) {
                     ? ["opencode", "codex", "claude", "gemini", "stdin"]
                     : k === "mode"
                       ? ["Manual", "Assisted", "Autonomous"]
-                      : null;
+                      : k === "retention"
+                        ? ["25", "100", "250", "500"]
+                        : k === "muted" || k === "resume"
+                          ? ["On", "Off"]
+                          : null;
                 const update = (val: string) => {
                   const next = {
                     ...prefs,
                     [k]: val,
                     ...(k === "adapter" ? { program: val } : {}),
                   };
-                  config(next);
-                  localStorage.studioSettings = JSON.stringify(next);
+                  settings(next);
                 };
                 return (
                   <label key={k}>
-                    {k}
+                    {k === "retention"
+                      ? "Autosaves kept"
+                      : k === "muted"
+                        ? "Start muted"
+                        : k === "resume"
+                          ? "Resume timeline"
+                          : k}
                     {options ? (
                       <select
                         value={v}
@@ -1248,6 +1352,13 @@ function Studio({ initial }: { initial: Library }) {
               >
                 Test CLI version
               </button>
+              <button onClick={() => settings(defaultsForSettings)}>
+                Reset settings
+              </button>
+              <small>
+                Named versions are kept separately. Autosave retention applies
+                on the next save. Startup options apply when reopening.
+              </small>
             </>
           ) : modal === "Export" ? (
             <>
@@ -1405,10 +1516,34 @@ function Studio({ initial }: { initial: Library }) {
 }
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
-  const raw = desktop
-    ? await invoke<string | null>("load")
-    : localStorage.studio;
-  root.render(<Studio initial={raw ? JSON.parse(raw) : fresh()} />);
+  const { library, writer, message, pending } = await startup();
+  const open = (initial: Library, notice = message) =>
+    root.render(<Studio initial={initial} writer={writer} message={notice} />);
+  if (!pending) return open(library ?? fresh());
+  const recover = () =>
+    open(
+      pending,
+      "Recovered pending edits. Save now or continue editing to commit a revision.",
+    );
+  root.render(
+    <Modal title="Recover interrupted save" close={recover}>
+      <p>
+        A pending library differs from the saved version. Recover it to review
+        the changes, or discard it to reopen the last saved version.
+      </p>
+      <button className="accent" onClick={recover}>
+        Recover edits
+      </button>
+      <button
+        onClick={() => {
+          localStorage.removeItem(draftKey);
+          open(library ?? fresh());
+        }}
+      >
+        Discard pending edits
+      </button>
+    </Modal>,
+  );
 }
 boot().catch((e) =>
   root.render(<p>Couldn't open the local library: {String(e)}</p>),
