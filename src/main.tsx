@@ -89,6 +89,7 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
+import { composite, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
 import { FlightStudio, applyFlight } from "./FlightStudio";
 import { carry } from "./continuity";
@@ -184,6 +185,7 @@ function Movie({
   );
 }
 function Frame({
+  cut,
   backend = "Canvas",
   media,
   s,
@@ -192,6 +194,7 @@ function Frame({
   ratio = "16:9",
 }: {
   s: Scene;
+  cut?: CutContext;
   backend?: Backend;
   media?: Media;
   f: number;
@@ -201,8 +204,8 @@ function Frame({
   const ref = useRef<HTMLCanvasElement>(null);
   const [w, h] = sizes[ratio];
   const active = useRef<Renderer | null>(null);
-  const latest = useRef({ s, f });
-  latest.current = { s, f };
+  const latest = useRef({ s, f, cut });
+  latest.current = { s, f, cut };
   useLayoutEffect(() => {
     const target = ref.current;
     if (!target || backend === "Canvas") return;
@@ -225,10 +228,11 @@ function Frame({
   function repaint() {
     const target = ref.current;
     if (!target) return;
-    const { s, f } = latest.current;
+    const { s, f, cut } = latest.current;
     if (active.current) {
       try {
         active.current.draw(s, f);
+        composite(target, s, f, cut);
         return;
       } catch (error) {
         console.warn(error);
@@ -238,11 +242,12 @@ function Frame({
       }
     }
     draw(target, s, f);
+    composite(target, s, f, cut);
   }
   useLayoutEffect(() => {
     if (backend === "Canvas" && ref.current) ref.current.title = "Canvas";
     repaint();
-  }, [s, f, width, ratio, media, backend]);
+  }, [s, f, width, ratio, media, backend, cut?.clips, cut?.index]);
   if (media) return <img src={media.thumb} alt={media.name} />;
   return (
     <canvas
@@ -1703,6 +1708,7 @@ function Studio({
                     {(scene) => (
                       <Frame
                         backend={prefs.renderer}
+                        cut={{ clips: cs, index }}
                         s={scene}
                         f={local}
                         ratio={t.ratio}
@@ -2287,6 +2293,7 @@ function Studio({
             />
           ) : studio ? (
             <DesignStudio
+              cut={{ clips: cs, index }}
               aspect={sizes[t.ratio][0] / sizes[t.ratio][1]}
               spec={studio}
               scene={s}

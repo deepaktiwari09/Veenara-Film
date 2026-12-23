@@ -1,3 +1,8 @@
+# v0.30.0 — Transition Studio
+
+- Preview hidden cuts, subject matches, wipes, object-centered iris transitions and dissolves across generated shots.
+- Share the transition compositor between the native stage and MP4 export without changing trim points.
+
 # v0.29.0 — Continuous Cinema
 
 - Plan and preview a continuous camera move across trimmed shots, including layered fly-throughs and optional foreground avoidance.

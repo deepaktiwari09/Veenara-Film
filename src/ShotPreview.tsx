@@ -1,7 +1,9 @@
 import { useState, useLayoutEffect, useRef } from "react";
 import { draw } from "./canvas";
+import { composite, type CutContext } from "./transition";
 import { fps, type Scene } from "./engine/scene";
 export function ShotPreview({
+  cut,
   scene,
   at,
   seek,
@@ -10,6 +12,7 @@ export function ShotPreview({
   frameCount = scene.frames,
 }: {
   scene: Scene;
+  cut?: CutContext;
   at: number;
   seek: (frame: number) => void;
   aspect?: number;
@@ -20,7 +23,8 @@ export function ShotPreview({
   const [playing, toggle] = useState(false);
   useLayoutEffect(() => {
     draw(ref.current!, scene, sourceFrame);
-  }, [scene, sourceFrame, aspect]);
+    composite(ref.current!, scene, sourceFrame, cut);
+  }, [scene, sourceFrame, aspect, cut]);
   useLayoutEffect(() => {
     if (!playing) return;
     const start = performance.now();

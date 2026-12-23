@@ -7,7 +7,9 @@ import type { defaultsForSettings } from "./storage";
 import { ShotPreview } from "./ShotPreview";
 import { chooseShot } from "./engine/director";
 import type { StudioSpec } from "./studios";
+import type { CutContext } from "./transition";
 export function DesignStudio({
+  cut,
   spec,
   aspect,
   scene,
@@ -17,6 +19,7 @@ export function DesignStudio({
   apply,
 }: {
   spec: StudioSpec;
+  cut: CutContext;
   aspect: number;
   scene: Scene;
   frame: number;
@@ -24,8 +27,13 @@ export function DesignStudio({
   agent: boolean;
   apply: (value: Partial<Scene>, name: string) => void;
 }) {
+  const transition = spec.name === "Transition Studio";
+  const current = cut.clips[cut.index],
+    next = cut.clips[cut.index + 1];
+  const available = !!next && !next.media;
+  const out = Math.min(90, current.end - current.start);
   const [draft, set] = useState<Partial<Scene>>({}),
-    [at, seek] = useState(frame),
+    [at, seek] = useState(transition ? Math.max(0, out - 6) : frame),
     [name, rename] = useState(""),
     [idea, type] = useState(""),
     [error, report] = useState(""),
@@ -69,7 +77,37 @@ export function DesignStudio({
   return (
     <div className="cast-studio">
       <div>
-        <ShotPreview scene={s} at={at} seek={seek} aspect={aspect} />
+        {transition ? (
+          <>
+            <ShotPreview
+              scene={at >= out && available ? next.scene : s}
+              at={at}
+              seek={seek}
+              aspect={aspect}
+              sourceFrame={
+                at >= out && available
+                  ? next.start + at - out
+                  : current.end - out + at
+              }
+              frameCount={
+                out + (available ? Math.min(next.end - next.start, 90) : 0)
+              }
+              cut={{
+                clips: cut.clips.map((c, i) =>
+                  i === cut.index ? { ...c, scene: s } : c,
+                ),
+                index: cut.index + (at >= out && available ? 1 : 0),
+              }}
+            />
+            <p role="status">
+              {available
+                ? `Cut at preview frame ${out} → ${next.scene.title}`
+                : "Select a shot followed by a generated shot."}
+            </p>
+          </>
+        ) : (
+          <ShotPreview scene={s} at={at} seek={seek} aspect={aspect} />
+        )}
         {spec.group === "Camera" && s.flight && s.flight !== "Off" && (
           <p>
             Continuous Cinema is controlling the camera. Set its path to Off to

@@ -10,6 +10,19 @@ export const sizes = {
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 export const lens = {
+  transition: z
+    .enum([
+      "Cut",
+      "Hidden",
+      "Match actor",
+      "Match prop",
+      "Wipe",
+      "Object iris",
+      "Dissolve",
+    ])
+    .optional(),
+  bridgeFrames: z.int().min(2).max(90).optional(),
+  bridgeColor: color.optional(),
   flight: z.enum(["Off", "Glide", "Fly through", "Rise"]).optional(),
   flightOffset: z.int().min(-18000).max(18000).optional(),
   flightFrames: z.int().min(1).max(18000).optional(),

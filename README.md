@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Transition Studio
+
+On a generated shot followed by another generated shot, choose Camera → Transition Studio. Scrub across the cut. Hidden covers both sides with a colored wipe. Match actor and Match prop align outgoing subject position and size with the next shot, using the actor if a prop is missing. Wipe, Object iris and Dissolve reveal the next shot’s first frame. Set Cut to remove the bridge. Transitions preserve timeline length and audio timing.
+
 ## Continuous Cinema
 
 Choose Camera → Continuous Cinema on the first shot of a run. Select the last shot, then preview the entire trimmed range as a single glide, rise or layered fly-through. Avoid foreground routes the camera center above conservative World Builder obstacle bounds. Apply stores the shared path and each shot’s source offset as camera revisions. Use World Continuity to match sets first. Actor performances, captions and other shot content still change at cuts. Replan after trimming, reordering or moving objects. Off restores individual camera settings.
