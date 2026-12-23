@@ -9,6 +9,17 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const anatomy = {
+  face: z.enum(["Soft", "Square", "Oval"]).optional(),
+  eyes: z.enum(["Round", "Wide", "Narrow"]).optional(),
+  nose: z.enum(["None", "Button", "Angular"]).optional(),
+  ears: z.enum(["Round", "Pointed", "Small"]).optional(),
+  freckles: z.boolean().optional(),
+  headSize: z.number().min(0.7).max(1.3).optional(),
+  build: z.number().min(0.7).max(1.4).optional(),
+  torso: z.number().min(0.75).max(1.3).optional(),
+  reach: z.number().min(0.8).max(1.3).optional(),
+};
 export const schema = z.strictObject({
   title: z.string().max(80),
   script: z.string(),
@@ -18,6 +29,7 @@ export const schema = z.strictObject({
   skin: color,
   coat: color,
   glasses: z.enum(["none", "round", "square"]),
+  ...anatomy,
   setting: z.enum(["Observatory", "Forest", "Laboratory", "City"]),
   sky: color,
   prop: z.enum(["Orb", "Flask", "Crystal", "None"]),

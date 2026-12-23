@@ -16,7 +16,8 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
         : 0.85;
   const hand =
     107 - 100 * lift + (s.action === "Wave" ? Math.sin(t * 9) * 20 : 0);
-  const px = 136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0);
+  const px =
+    (136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0)) * (s.reach ?? 1);
   const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
   const x = s.x + pan - 32,
     y = (s.y ?? 0) + Math.sin(t * 3) * 2;

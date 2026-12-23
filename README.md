@@ -118,6 +118,12 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Character Studio
+
+Open **Inspector → Character → Character Studio** or search Commands. Try “A tall inventor named Asha, silver hair, teal coat, freckles, pointed ears and square glasses” with **Match keywords** for an offline draft. **Video Agent** uses your configured CLI for free-form briefs, including the current character settings. Both routes preview before applying. The character must be unlocked.
+
+Adjust proportions and features in the preview. **Apply character** updates the selected shot and optionally saves a new reusable project character. Placement and performance remain shot-specific. Reset restores the current shot's look; closing discards the draft.
+
 ## Live Stage
 
 Pause a generated shot and drag the actor or prop. The outline follows the pose at the selected frame. Release to save one edit, or press Escape during the drag to cancel. Arrow keys nudge the focused object; Shift increases the step to ten. Use `[` and `]` to scale. Inspector → Performance edits actor X/Y and scale. Inspector → Prop edits offsets relative to the animated hand, scale and angle in degrees. The corresponding clip and project locks apply. Playback and export hide handles.

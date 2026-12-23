@@ -84,6 +84,8 @@ import { Dashboard } from "./Dashboard";
 import { fromIdea, setupRequest, resumeKey } from "./setup";
 import type { Project } from "./model";
 import { version } from "./assets";
+import { CharacterStudio } from "./CharacterStudio";
+import { anatomy } from "./engine/scene";
 import { Memory } from "./Memory";
 import {
   context as creativeContext,
@@ -740,6 +742,12 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy &&
+        !c.media &&
+        !c.locks.includes("Character") &&
+        !p.locks?.includes("Character")
+          ? ["Character Studio"]
+          : []),
         "Settings",
         ...(desktop ? ["Versions"] : []),
         ...(!busy ? ["Export"] : []),
@@ -1917,7 +1925,16 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Character" && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("Character Studio")}
+                            >
+                              Character Studio
+                            </button>
+                          )}
                           {groups[g]
+                            .filter((k) => !Object.hasOwn(anatomy, k))
                             .filter(
                               (k) =>
                                 !c.media || k === "volume" || k === "title",
@@ -2105,7 +2122,28 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "New project" ? (
+          {modal === "Character Studio" ? (
+            <CharacterStudio
+              scene={s}
+              prefs={prefs}
+              agent={desktop && prefs.mode !== "Manual"}
+              apply={(look, save) => {
+                if (
+                  edit((_, p, __, c) => {
+                    revise(c, look, "Character Studio");
+                    if (save)
+                      p.assets.push({
+                        id: id(),
+                        name: look.actor,
+                        kind: "Character",
+                        scene: structuredClone(c.scene),
+                      });
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "New project" ? (
             <form
               className="new-project"
               onSubmit={(e) => {

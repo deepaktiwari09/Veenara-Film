@@ -437,6 +437,37 @@ dialog {
 dialog::backdrop {
   background: #05050bbb;
 }
+dialog:has(.cast-studio) {
+  width: min(820px, 94vw);
+}
+.cast-studio {
+  display: grid;
+  grid-template-columns: 0.85fr 1fr;
+  gap: 24px;
+}
+.cast-studio canvas {
+  display: block;
+  width: 100%;
+  max-height: 43vh;
+  object-fit: contain;
+  background: #0d0f13;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.cast-studio fieldset {
+  min-width: 0;
+}
+.cast-studio label {
+  margin: 0 0 5px;
+  text-transform: capitalize;
+}
+.cast-studio input,
+.cast-studio select {
+  max-width: 55%;
+}
+.cast-studio button {
+  margin: 6px 5px 0 0;
+}
 dialog input[aria-invalid="true"] {
   border-color: #ff997e;
 }

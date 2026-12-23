@@ -180,33 +180,55 @@ export function paint(
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);
   const bob = Math.sin(3 * t) * 3;
-  c.line(-50, 74, -86, 174, 44, ink);
-  c.line(-50, 74, -86, 174, 35, s.coat);
-  c.line(54, 79, 90, 122, 47, ink);
-  c.line(90, 122, px, hand, 45, ink);
-  c.line(54, 79, 90, 122, 36, s.coat);
-  c.line(90, 122, px, hand, 34, s.coat);
+  const build = s.build ?? 1,
+    reach = s.reach ?? 1,
+    elbow = 90 * reach;
+  c.line(-50 * build, 74, -86 * reach, 174 * reach, 44, ink);
+  c.line(-50 * build, 74, -86 * reach, 174 * reach, 35, s.coat);
+  c.line(54 * build, 79, elbow, 122, 47, ink);
+  c.line(elbow, 122, px, hand, 45, ink);
+  c.line(54 * build, 79, elbow, 122, 36, s.coat);
+  c.line(elbow, 122, px, hand, 34, s.coat);
+  c.save();
+  c.translate(0, 42);
+  c.scale(build, s.torso ?? 1);
+  c.translate(0, -42);
   c.rect(-78, 42, 155, 225, ink, 52);
   c.rect(-72, 48, 143, 213, s.coat, 48);
   c.poly([-40, 45, 0, 115, 42, 45], ink);
   c.line(0, 112, 0, 219, 4, ink);
   c.rect(-57, 130, 42, 34, "#0003", 6);
   c.line(-56, 130, -16, 130, 4, paper);
+  c.restore();
   c.dot(0, 39, 24, s.skin, 34);
   c.save();
   c.translate(0, -42 + bob);
   c.rotate(-0.08 + lift * 0.09);
+  const head = s.headSize ?? 1;
+  c.translate(0, 64);
+  c.scale(head, head);
+  c.translate(0, -64);
   c.dot(-43, -66, 61, ink);
   c.dot(-43, -66, 56, s.hair);
   c.dot(-60, -82, 16, "#ffffff20");
   c.dot(0, -8, 92, ink, 96);
   c.dot(0, -8, 87, s.hair, 91);
-  c.dot(-70, 30, 20, ink);
-  c.dot(-70, 30, 15, s.skin);
-  c.rect(-62, -59, 144, 145, ink, 61);
-  c.rect(-57, -54, 134, 135, s.skin, 56);
+  if (s.ears === "Pointed") {
+    c.poly([-53, 20, -112, -1, -84, 49, -52, 55], ink);
+    c.poly([-54, 25, -100, 10, -80, 44, -54, 48], s.skin);
+  } else {
+    const ear = s.ears === "Small" ? 13 : 20;
+    c.dot(-70, 30, ear, ink);
+    c.dot(-70, 30, ear - 5, s.skin);
+  }
+  const radius = s.face === "Square" ? 27 : s.face === "Oval" ? 72 : 61;
+  c.rect(-62, -59, 144, 145, ink, radius);
+  c.rect(-57, -54, 134, 135, s.skin, radius - 5);
   c.dot(-29, 40, 19, "#c2494c66", 8);
   c.dot(65, 40, 11, "#c2494c66", 7);
+  if (s.freckles)
+    for (const x of [-39, -31, -23, 57, 64, 71])
+      c.dot(x, 40 + (x % 3) * 2, 1.9, "#602423ac");
   c.dot(-36, -45, 49, s.hair, 35);
   c.dot(14, -60, 38, s.hair, 23);
   c.line(-65, 10, -30, 14, 7, ink);
@@ -220,11 +242,19 @@ export function paint(
       c.rect(x - 24, -6, 48, 43, paper, 9);
     }
     const blink = f % 103 > 98;
-    c.dot(x + 7, 17 - 4 * lift, 9, ink, blink ? 1 : 14);
+    c.dot(
+      x + 7,
+      17 - 4 * lift,
+      s.eyes === "Wide" ? 13 : 9,
+      ink,
+      blink ? 1 : s.eyes === "Narrow" ? 6 : 14,
+    );
     if (!blink) c.dot(x + 10, 11 - 4 * lift, 3, "#fff");
     const slope = (s.mood === "Angry" ? 9 : -5) * (x < 0 ? 1 : -1);
     c.line(x - 14, -24 - slope, x + 10, -24 + slope, 6, ink);
   }
+  if (s.nose === "Button") c.dot(27, 36, 6, "#82382999", 4);
+  if (s.nose === "Angular") c.poly([25, 24, 36, 39, 23, 41], "#82382999");
   if (s.mood === "Happy") {
     c.dot(26, 57, 18, ink, 10);
     c.line(13, 51, 39, 51, 5, paper);

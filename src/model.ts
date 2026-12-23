@@ -4,6 +4,7 @@ export const id = () => crypto.randomUUID();
 
 import {
   schema,
+  anatomy,
   sizes,
   ratios,
   length,
@@ -37,7 +38,14 @@ export const defaults: Scene = {
   caption: true,
 };
 export const groups = {
-  Character: ["actor", "hair", "skin", "coat", "glasses"],
+  Character: [
+    "actor",
+    "hair",
+    "skin",
+    "coat",
+    "glasses",
+    ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
+  ],
   Environment: ["setting", "sky", "light"],
   Prop: ["prop", "glow", "propX", "propY", "propScale", "propAngle"],
   Performance: ["action", "mood", "x", "y", "actorScale"],

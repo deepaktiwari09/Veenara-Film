@@ -1,3 +1,9 @@
+# v0.10.0 — Character Studio
+
+- Design a character from a brief using offline keywords or a configured Video Agent. Preview before applying.
+- Edit facial features, ears, freckles, head size, body proportions and reach. Props follow the animated hand.
+- Save a reusable project character in the same undoable edit. Existing shots retain their original proportions.
+
 # v0.9.0 — Live Stage
 
 - Select and drag actors and props in a paused generated shot. See the edit live, then undo the entire gesture in one step.
