@@ -50,6 +50,62 @@ fn open(path: &Path) -> ResultS<Connection> {
 }
 
 #[tauri::command]
+pub async fn verify_library(app: tauri::AppHandle, backup: bool) -> ResultS<String> {
+    let path = home(&app)?.join("studio.sqlite");
+    tauri::async_runtime::spawn_blocking(move || verify_copy(&path, backup))
+        .await
+        .map_err(err)?
+}
+
+fn verify_copy(path: &Path, backup: bool) -> ResultS<String> {
+    let check = |db: &Connection| -> ResultS<i64> {
+        let result: String = db
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .map_err(err)?;
+        if result != "ok" {
+            return Err(result);
+        }
+        db.query_row("SELECT count(*) FROM revisions", [], |r| r.get(0))
+            .map_err(err)
+    };
+    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(err)?;
+    let count = check(&db)?;
+    if !backup {
+        return Ok(format!("Integrity OK · {count} revisions"));
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(err)?
+        .as_nanos();
+    let copy = path.with_extension(format!("backup-{stamp}.sqlite"));
+    db.execute("VACUUM INTO ?1", [copy.to_string_lossy().as_ref()])
+        .map_err(err)?;
+    let saved = check(
+        &Connection::open_with_flags(&copy, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(err)?,
+    )?;
+    Ok(format!("Verified {saved} revisions · {}", copy.display()))
+}
+
+#[test]
+fn verifies_backup_independently() {
+    let path = std::env::temp_dir().join(format!("studio-check-{}.sqlite", std::process::id()));
+    let db = open(&path).unwrap();
+    db.execute("INSERT INTO revisions(data) VALUES ('test')", [])
+        .unwrap();
+    drop(db);
+    let status = verify_copy(&path, true).unwrap();
+    let copy = Path::new(status.split(" · ").last().unwrap());
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(
+        verify_copy(copy, false).unwrap(),
+        "Integrity OK · 1 revisions"
+    );
+    std::fs::remove_file(copy).unwrap();
+}
+
+#[tauri::command]
 pub fn history(app: tauri::AppHandle) -> ResultS<Vec<Value>> {
     let db = open(&home(&app)?.join("studio.sqlite"))?;
     let mut stmt = db

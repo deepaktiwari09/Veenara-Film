@@ -1,3 +1,7 @@
+# v0.84.0 — Recovery Engine
+
+- Check and back up SQLite revisions, relink missing media and restart interrupted queued MP4 snapshots.
+
 # v0.83.0 — Large Project Support
 
 - Assemble long-form chapter masters, virtualize timeline shots and page large asset catalogs.

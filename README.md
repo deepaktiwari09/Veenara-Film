@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Recovery Engine
+
+Export → Recovery Engine checks SQLite integrity and creates independently verified timestamped database backups alongside `studio.sqlite`. Backups contain revisions; use project packs for media. To restore a database, close Studio, preserve the current database and replace it with a copy of the verified backup. Scan sources and jobs to relink missing media by selecting the original recording or video. Existing sources cannot be overwritten. Queue MP4 journals snapshots before rendering; after interruption restart a snapshot with Smart Cache or forget it. Completed and cancelled jobs leave the journal automatically.
+
 ## Large Project Support
 
 Export → Long-form master assembles 2–64 same-format timelines in playback order, up to ten minutes per chapter. Keep chapters editable and render them serially into individual MP4s plus a joined master with decoded frame checks. Pause and cancel between chapter encodes. The storyboard and tracks mount a moving 65-shot window around the playhead; scrub anywhere or use Earlier/Later. Asset searches span all results with 40 cards per page.

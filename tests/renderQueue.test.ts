@@ -1,6 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RenderQueue, type Job } from "../src/renderQueue";
+test("Recovery receives queued cancellations and failures exactly once", async () => {
+  const events: string[] = [];
+  const q = new RenderQueue(() => {});
+  q.add(
+    "bad",
+    async () => {
+      throw Error("decode");
+    },
+    (s) => events.push(s),
+  );
+  const id = q.add(
+    "second",
+    async () => "unused",
+    (s) => events.push(s),
+  );
+  q.cancel(id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ["Cancelled", "Failed"]);
+});
 test("Paused work blocks later renders until cancelled; failed jobs release the queue", async () => {
   let rows: Job[] = [];
   const q = new RenderQueue((list) => (rows = list));

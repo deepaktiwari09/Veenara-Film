@@ -14,6 +14,7 @@ export type Control = {
   encoding: () => void;
 };
 type Task = {
+  settled?: (state: State) => void;
   job: Job;
   run: (control: Control) => Promise<string>;
   abort: AbortController;
@@ -30,9 +31,9 @@ export class RenderQueue {
       [...this.tasks.map((a) => a.job), ...this.history].map((j) => ({ ...j })),
     );
   }
-  add(name: string, run: Task["run"]) {
+  add(name: string, run: Task["run"], settled?: Task["settled"]) {
     const job: Job = { id: ++this.serial, name, state: "Queued", detail: "" };
-    this.tasks.push({ job, run, abort: new AbortController() });
+    this.tasks.push({ job, run, abort: new AbortController(), settled });
     this.update();
     void this.pump();
     return job.id;
@@ -59,6 +60,7 @@ export class RenderQueue {
     if (a !== this.active) this.finish(a, "Cancelled", "");
   }
   private finish(a: Task, state: State, detail: string) {
+    a.settled?.(state);
     this.tasks = this.tasks.filter((t) => t !== a);
     this.history = [{ ...a.job, state, detail }, ...this.history].slice(0, 20);
     if (this.active === a) this.active = undefined;

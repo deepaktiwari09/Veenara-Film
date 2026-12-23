@@ -281,6 +281,7 @@ fn main() {
             foley::direct_sound,
             open_window,
             storage::history,
+            storage::verify_library,
             storage::read_revision,
             storage::save,
             agents::agent,

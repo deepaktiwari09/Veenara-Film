@@ -68,6 +68,7 @@ import { cache as smartCache } from "./smartCache";
 import { useProxy } from "./useProxy";
 import { HardwarePanel } from "./HardwarePanel";
 import { LongForm } from "./LongForm";
+import { Recovery, enqueue } from "./Recovery";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -3767,6 +3768,7 @@ function Studio({
                 Export timeline MP4
               </button>
               <h4>Render Manager</h4>
+              <Recovery p={p} slot={pi} queue={queue} />
               <LongForm
                 all={p.timelines}
                 queue={queue}
@@ -3798,17 +3800,12 @@ function Studio({
                 onClick={() => {
                   const snapshot = structuredClone(t),
                     backend = prefs.renderer;
-                  queue.add(snapshot.name, (control) =>
-                    render(
-                      snapshot,
-                      control.progress,
-                      control.signal,
-                      backend,
-                      false,
-                      undefined,
-                      control,
-                    ),
-                  );
+                  void enqueue(queue, {
+                    timeline: snapshot,
+                    slot: pi,
+                    backend,
+                    stamp: new Date().toISOString(),
+                  }).catch((e) => S(String(e)));
                 }}
               >
                 Queue MP4

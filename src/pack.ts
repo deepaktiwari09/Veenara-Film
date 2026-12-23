@@ -199,7 +199,7 @@ const header = z.object({
     }),
   ),
 });
-function refs(p: Project) {
+export function refs(p: Project) {
   return [
     ...(p.voices ?? []).flatMap((v) => (v.sample ? [v.sample] : [])),
     ...(p.music ?? []),
