@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { drawProp } from "./props";
 import { exterior, interior } from "./environment";
 import { legs } from "./motion";
 import { faceAt } from "./expression";
@@ -78,7 +79,8 @@ export function paint(
     lift,
     hand,
     px,
-    py,
+    propX,
+    propY,
     x: actorX,
     y: actorY,
     bones,
@@ -325,35 +327,10 @@ export function paint(
   c.dot(px, hand, 21, ink);
   c.dot(px, hand, 16, s.skin);
   if (s.prop !== "None") {
-    c.translate(px + (s.propX ?? 0), py + (s.propY ?? 0));
+    c.translate(propX, propY);
     c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
     c.scale(s.propScale ?? 1, s.propScale ?? 1);
-    c.translate(-px, -py);
-    c.opacity(s.light);
-    c.halo(px, py, 190, s.glow + "dd");
-    c.opacity(1);
-    if (s.prop === "Orb") {
-      c.dot(px, py, 36, ink);
-      c.dot(px, py, 32, s.glow);
-      c.dot(px - 10, py - 11, 10, paper);
-    }
-    if (s.prop === "Crystal") {
-      c.poly([px, py - 54, px + 29, py, px, py + 40, px - 28, py], s.glow);
-      c.poly([px, py - 54, px, py + 40, px - 28, py], "#ffffff90");
-    }
-    if (s.prop === "Flask") {
-      c.rect(px - 10, py - 45, 20, 47, paper);
-      c.dot(px, py + 8, 31, paper);
-      c.dot(px, py + 11, 26, s.glow);
-      c.rect(px - 15, py - 48, 30, 10, ink, 3);
-    }
-    for (let i = 0; i < 16; i++)
-      c.dot(
-        px + Math.sin(i * 31 + t) * 53,
-        py + 25 - ((17 * i + t * 34) % 135),
-        1 + (i % 3),
-        s.glow,
-      );
+    drawProp(c, s, f);
   }
   c.restore();
   overlay(c, w, h, s, f);

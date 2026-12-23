@@ -32,7 +32,35 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   const x = s.x + pan - 32 + motion.dx,
     y = (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
   const scale = (s.actorScale ?? 1) * (motion.moving ? 0.74 : 1);
-  return { z, pan, lift, hand, px, py, x, y, scale, bones, motion };
+  const left = bones?.left.wrist ?? {
+    x: -86 * (s.reach ?? 1) - motion.swing * 44,
+    y: 174 * (s.reach ?? 1),
+  };
+  const anchor =
+    s.attachment === "Left hand"
+      ? { x: left.x, y: left.y - 42 }
+      : s.attachment === "Chest"
+        ? { x: 0, y: 115 }
+        : s.attachment === "World"
+          ? { x: (pan - x) / scale, y: (145 - y) / scale }
+          : { x: px, y: py };
+  const propX = anchor.x + (s.propX ?? 0),
+    propY = anchor.y + (s.propY ?? 0);
+  return {
+    z,
+    pan,
+    lift,
+    hand,
+    px,
+    py,
+    x,
+    y,
+    scale,
+    bones,
+    motion,
+    propX,
+    propY,
+  };
 }
 export type Target = "Actor" | "Prop";
 export function bounds(
@@ -42,15 +70,12 @@ export function bounds(
   h: number,
   target: Target,
 ) {
-  const { z, scale, x, y, px, py, motion } = pose(s, f, w, h);
+  const { z, scale, x, y, propX, propY, motion } = pose(s, f, w, h);
   const actor = target === "Actor",
     size = z * scale * (actor ? 1 : (s.propScale ?? 1));
   return {
-    x: w / 2 + z * (x + (actor ? 0 : (px + (s.propX ?? 0)) * scale)),
-    y:
-      h / 2 +
-      z *
-        (y + (actor ? (motion.moving ? 94 : 36) : py + (s.propY ?? 0)) * scale),
+    x: w / 2 + z * (x + (actor ? 0 : propX * scale)),
+    y: h / 2 + z * (y + (actor ? (motion.moving ? 94 : 36) : propY) * scale),
     width: size * (actor ? 226 : 88),
     height: size * (actor ? (motion.moving ? 580 : 450) : 108),
     units: actor ? z : z * scale,

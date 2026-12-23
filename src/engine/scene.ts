@@ -9,6 +9,14 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const propDesign = {
+  attachment: z.enum(["Right hand", "Left hand", "Chest", "World"]).optional(),
+  finish: z.enum(["Glow", "Wood", "Metal", "Glass"]).optional(),
+  opening: z.number().min(0).max(1).optional(),
+  actuation: z.enum(["Manual", "Open", "Close", "Loop"]).optional(),
+  hingeFrame: z.int().min(0).max(17999).optional(),
+  partColor: color.optional(),
+};
 export const environments = {
   landscape: z
     .enum(["Classic", "Mountains", "Dunes", "Lake", "Pines"])
@@ -105,7 +113,8 @@ export const schema = z.strictObject({
   ...anatomy,
   setting: z.enum(["Observatory", "Forest", "Laboratory", "City"]),
   sky: color,
-  prop: z.enum(["Orb", "Flask", "Crystal", "None"]),
+  prop: z.enum(["Orb", "Flask", "Crystal", "Chest", "Lantern", "Fan", "None"]),
+  ...propDesign,
   glow: color,
   mood: z.enum(["Curious", "Happy", "Shocked", "Angry"]),
   action: z.enum(["Raise", "Float", "Wave", "Idle"]),

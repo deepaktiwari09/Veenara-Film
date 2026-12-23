@@ -1,3 +1,8 @@
+# v0.17.0 — Prop Studio
+
+- Design props with attachment points, finishes and moving parts. Preview and cue lids, stoppers, shutters and folding fans.
+- Save prop presets to the project catalog and reuse them in other shots.
+
 # v0.16.0 — Environment Studio
 
 - Create editable environments from local prompt keywords or a configured Video Agent.

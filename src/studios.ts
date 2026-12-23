@@ -10,6 +10,54 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Prop Studio",
+    group: "Prop",
+    defaults: {
+      prop: "Orb",
+      finish: "Glow",
+      attachment: "Right hand",
+      actuation: "Manual",
+      hingeFrame: 0,
+      opening: 0,
+      partColor: "#fff0cf",
+      glow: "#6cfbe1",
+    },
+    hint: "Choose a chest, fan, lantern or flask for moving parts. Set Manual to adjust opening, or cue an action at a source frame.",
+    example: "A wooden chest opening on the ground",
+    describe: (idea) => ({
+      prop: /chest|box/i.test(idea)
+        ? "Chest"
+        : /lamp|lantern/i.test(idea)
+          ? "Lantern"
+          : /fan/i.test(idea)
+            ? "Fan"
+            : /crystal/i.test(idea)
+              ? "Crystal"
+              : /bottle|flask/i.test(idea)
+                ? "Flask"
+                : "Orb",
+      finish: /wood/i.test(idea)
+        ? "Wood"
+        : /glass/i.test(idea)
+          ? "Glass"
+          : /metal|iron/i.test(idea)
+            ? "Metal"
+            : "Glow",
+      attachment: /ground|floor/i.test(idea)
+        ? "World"
+        : /left/i.test(idea)
+          ? "Left hand"
+          : "Right hand",
+      actuation: /open/i.test(idea)
+        ? "Open"
+        : /clos/i.test(idea)
+          ? "Close"
+          : /loop/i.test(idea)
+            ? "Loop"
+            : "Manual",
+    }),
+  },
+  {
     name: "Environment Studio",
     group: "Environment",
     defaults: { ...environmentDefaults, sky: "#28306b" },
@@ -21,6 +69,6 @@ export const studios: StudioSpec[] = [
 ];
 export const customFields = new Set(
   studios.flatMap((s) =>
-    Object.keys(s.defaults).filter((k) => !["sky"].includes(k)),
+    Object.keys(s.defaults).filter((k) => !["sky", "prop", "glow"].includes(k)),
   ),
 );

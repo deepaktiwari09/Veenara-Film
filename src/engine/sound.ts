@@ -42,7 +42,16 @@ export function sound(t: Pick<Runtime, "clips">) {
           ? 0
           : 0.45 *
             Math.sin(
-              age * 6.283 * { Orb: 660, Crystal: 880, Flask: 522 }[s.prop],
+              age *
+                6.283 *
+                {
+                  Orb: 660,
+                  Crystal: 880,
+                  Flask: 522,
+                  Chest: 246,
+                  Lantern: 738,
+                  Fan: 392,
+                }[s.prop],
             ) *
             Math.exp(-age * 4);
       const air =

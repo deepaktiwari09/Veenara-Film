@@ -39,9 +39,9 @@ export function acting(s: Scene, f: number) {
   if (s.attention === "Left" || s.attention === "Right")
     x = s.attention === "Left" ? -1 : 1;
   if (s.attention === "Prop" && s.prop !== "None") {
-    const { px, py } = pose(s, f, 1, 1);
-    x = Math.tanh((px + (s.propX ?? 0) - 25) / 85);
-    y = Math.tanh((py + (s.propY ?? 0) + 27) / 75);
+    const { propX, propY } = pose(s, f, 1, 1);
+    x = Math.tanh((propX - 25) / 85);
+    y = Math.tanh((propY + 27) / 75);
   }
   const lean = s.stimulus === "Threat" && personality !== "Bold" ? -1 : t.lean;
   return {

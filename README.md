@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Prop Studio
+
+Open Prop Studio in Inspector → Prop or Commands. Try “A wooden chest opening on the ground.” Attach the prop to either hand, the chest or the world. Use the stage to adjust its offset. Manual opening controls the chest lid, fan spread, lantern shutter or flask stopper. Open and Close run for 18 frames from the hinge frame; Loop cycles every 48 frames. A preset name saves the configuration in Catalog.
+
 ## Environment Studio
 
 Choose Environment Studio in Commands or Inspector → Environment. Try “A warm study with a wide window overlooking a lake and village at sunset” with **Match keywords**. Video Agent uses the configured CLI for free-form briefs. Choose a landscape, buildings and a room, then adjust colors, density, horizon and window width. Classic uses the original setting. Preview first; enter a preset name to save the environment in the project catalog when applying.
