@@ -1,3 +1,8 @@
+# v0.35.0 — Series Studio
+
+- Plan shared worlds, season arcs, recurring cast and episode consequences.
+- Create linked timelines with independent character shots and give Video Agent the relevant episode brief.
+
 # v0.34.0 — Research Studio
 
 - Collect sources, extract script claims, rank excerpts by term overlap and link evidence.

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { researchSchema } from "./research";
+import { seriesSchema } from "./series";
 const text = z.string().max(4000);
 export const ideaSchema = z.strictObject({
   id: z.uuid(),
@@ -12,6 +13,7 @@ export const ideaSchema = z.strictObject({
   notes: text,
 });
 export const planningSchema = z.strictObject({
+  seriesPlan: seriesSchema.optional(),
   research: researchSchema.optional(),
   ideas: z.array(ideaSchema).max(200),
   selected: z.uuid().optional(),

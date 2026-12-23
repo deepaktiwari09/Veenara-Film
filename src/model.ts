@@ -221,7 +221,7 @@ export type Library = {
 export function clip(scene: Scene): Clip {
   return {
     id: id(),
-    scene,
+    scene: structuredClone(scene),
     start: 0,
     end: scene.frames,
     locks: [],

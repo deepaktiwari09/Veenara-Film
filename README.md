@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Series Studio
+
+Open Script → Series Studio. Define the shared universe, add seasons and arcs, then plan episode premises and consequences. The next episode sees the prior consequence, including across season boundaries. Select recurring cast or add names. Create episode timeline saves the plan and adds one editable shot per actor using the first matching project character preset or existing appearance. Unmatched names use the base character. Linked episode briefs accompany Video Agent requests.
+
 ## Research Studio
 
 Open Research Studio under Script. Record a title, publisher, URL or page reference and excerpt. Add a claim or pull a sentence from the timeline script. Sources are ranked by shared terms. Link supporting, contradicting or contextual quotes. The local checker compares quotes against supplied text, normalizing whitespace. Two different supporting publisher names and no conflicts enable manual confirmation. This checks citation consistency, not factual truth or publisher independence. Editing evidence resets review. Video Agent receives the first 30 claims and statuses.

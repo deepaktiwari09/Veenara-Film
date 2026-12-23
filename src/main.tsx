@@ -90,6 +90,8 @@ import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
 import { IdeaStudio } from "./IdeaStudio";
+import { SeriesStudio } from "./SeriesStudio";
+import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
 import { ReframeStudio } from "./ReframeStudio";
 import { composite, exposureBase, type CutContext } from "./transition";
@@ -763,7 +765,7 @@ function Studio({
       ...[
         "Projects",
         ...(!busy && !p.locks?.includes("Bible")
-          ? ["Idea Studio", "Research Studio"]
+          ? ["Idea Studio", "Research Studio", "Series Studio"]
           : []),
         ...(!busy &&
         !p.locks?.includes("Sequence") &&
@@ -1556,6 +1558,12 @@ function Studio({
                     >
                       Research Studio
                     </button>
+                    <button
+                      disabled={!!busy || p.locks?.includes("Bible")}
+                      onClick={() => openModal("Series Studio")}
+                    >
+                      Series Studio
+                    </button>
                     <h4>Project bible</h4>
                     <textarea
                       rows={6}
@@ -2291,7 +2299,26 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Research Studio" ? (
+          {modal === "Series Studio" ? (
+            <SeriesStudio
+              project={p}
+              save={(seriesPlan, link) => {
+                if (
+                  edit(
+                    (_, p, t) => {
+                      if (link) launchEpisode(p, t, seriesPlan, ...link);
+                      else
+                        p.planning = { ideas: [], ...p.planning, seriesPlan };
+                    },
+                    link ? 0 : frame,
+                  )
+                ) {
+                  if (link) T(p.timelines.length);
+                  D("");
+                }
+              }}
+            />
+          ) : modal === "Research Studio" ? (
             <ResearchStudio
               initial={p.planning?.research}
               script={t.script}
