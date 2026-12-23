@@ -1,3 +1,7 @@
+# v0.92.0 — Professional Exchange
+
+- Export an editor handoff with OpenTimelineIO, CMX-style EDL, Final Cut XML, ProRes, JPEG frames, audio stems and runtime source.
+
 # v0.91.0 — Plugin System
 
 - Install and update declarative JSON plugins, apply custom effects, generate shot sequences and copy asset packs and graphic templates into projects.

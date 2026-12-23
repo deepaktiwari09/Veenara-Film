@@ -3913,6 +3913,25 @@ function Studio({
                 Export timeline MP4
               </button>
               <h4>Render Manager</h4>
+              <button
+                onClick={() => {
+                  const snapshot = structuredClone(t);
+                  queue.add("Exchange · " + snapshot.name, (c) =>
+                    render(
+                      snapshot,
+                      c.progress,
+                      c.signal,
+                      prefs.renderer,
+                      false,
+                      undefined,
+                      c,
+                      true,
+                    ),
+                  );
+                }}
+              >
+                Queue professional exchange
+              </button>
               <Recovery p={p} slot={pi} queue={queue} />
               <LongForm
                 all={p.timelines}

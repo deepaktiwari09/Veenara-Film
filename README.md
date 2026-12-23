@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Professional Exchange
+
+Export → Queue professional exchange builds a folder with a decoded-frame-count-checked ProRes 422 picture master, zero-based JPEG sequence, stereo WAV master and synchronized numbered stems, and a runtime scene. Import `Edit.otio` or Final Cut Pro 7 `Edit.xml` for picture cuts and mix, or `Edit.edl` for 30 fps non-drop picture cuts. Relink `Picture.mov` and `Master.wav` in the same folder if needed. V1 cuts reference the composited master with timing, overlays and grades baked in. Keep the original Studio project for editable layers. Allow space for both image sequence and master.
+
 ## Plugin System
 
 Storyboard → Plugin System opens an editable Storm kit example. Install or load a local JSON package, then apply a named effect, append generator shots, or add assets and graphic templates to the project. Installed packages persist across windows. Edit the manifest and increase its integer version to update. Uninstalling leaves materialized edits intact.

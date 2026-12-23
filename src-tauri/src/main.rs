@@ -51,6 +51,7 @@ mod chapters;
 mod blender;
 mod comfy;
 mod hyper;
+mod exchange;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -74,7 +75,9 @@ async fn save_stem(app:tauri::AppHandle,job:String,index:i32,data:String)->Resul
 fn put(app: tauri::AppHandle, job: String, frame: i32, data: String) -> ResultS<()> {
     let dir = folder(&app, &job)?;
     fs::create_dir_all(&dir).map_err(err)?;
-    let name = if frame < 0 {
+    let name = if frame < -1 {
+        format!("Stem-{:03}.wav", -2-frame)
+    } else if frame < 0 {
         "audio.wav".into()
     } else {
         format!("{frame}.jpg")
@@ -307,6 +310,7 @@ fn main() {
             comfy::comfy,
             comfy::still_clip,
             hyper::hyper_project,
+            exchange::exchange_job,
             mcp_config,
             lab
         ])

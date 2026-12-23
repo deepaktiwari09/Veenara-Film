@@ -10,6 +10,7 @@ import { renderer, type Backend } from "./skia";
 import { compositionKey } from "./regeneration";
 import { cache } from "./smartCache";
 import { hardware } from "./hardware";
+import { exchangeFiles } from "./exchange";
 import { layers } from "./engine/runtime";
 import { correct } from "./engine/grade";
 import { paintCaptions } from "./engine/captions";
@@ -26,6 +27,7 @@ export async function render(
   proxy = false,
   inspect?: (canvas: HTMLCanvasElement, frame: number, index: number) => void,
   control?: import("./renderQueue").Control,
+  exchange = false,
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -125,7 +127,26 @@ export async function render(
     }
     if (inspect) return device.name;
     if (control) await control.checkpoint();
-    const bytes = await mix(t, sound(t)),
+    const bytes = await mix(
+        t,
+        sound(t),
+        undefined,
+        exchange
+          ? async (index, data) => {
+              await control?.checkpoint();
+              const parts = [];
+              for (let i = 0; i < data.length; i += 24576)
+                parts.push(
+                  btoa(String.fromCharCode(...data.subarray(i, i + 24576))),
+                );
+              await invoke("put", {
+                job,
+                frame: -2 - index,
+                data: parts.join(""),
+              });
+            }
+          : undefined,
+      ),
       chunks = [];
     for (let i = 0; i < bytes.length; i += 24576)
       chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
@@ -134,6 +155,13 @@ export async function render(
     signal.throwIfAborted();
     control?.encoding();
     progress("Encoding and verifying…");
+    if (exchange)
+      return await invoke<string>("exchange_job", {
+        job,
+        frames: n,
+        ...exchangeFiles(timeline),
+        scene: JSON.stringify(compile(timeline)),
+      });
     const path = await invoke<string>("finish", {
       job,
       frames: n,
