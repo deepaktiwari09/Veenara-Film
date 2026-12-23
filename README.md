@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Render Manager
+
+Export → Queue MP4 snapshots the current timeline for background export. Close the dialog and keep editing; reopen Export for frame counts, output paths, pause, resume and cancellation. Jobs run serially per window, with up to 20 recent results. Pause and cancellation take effect at checkpoints before final encoding. Keep the window open until completion.
+
 ## Creative Critic
 
 In Quality choose Muted picture to watch without sound or Audio only to hide the stage and hear the timeline mix. Set the audience perspective, play through the edit and focus the note field to pause. Save a critique against the current source frame. Use Creative Feedback to resolve it or request revisions. Normal restores the preview mute preference.

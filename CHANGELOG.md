@@ -1,3 +1,7 @@
+# v0.79.0 — Render Manager
+
+- Queue independent timeline snapshots for background MP4 export with progress, pause, resume, cancellation and result history.
+
 # v0.78.0 — Creative Critic
 
 - Review silent picture or isolated sound with audience prompts and save source-linked creative feedback.

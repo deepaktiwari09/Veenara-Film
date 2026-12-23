@@ -109,6 +109,7 @@ import { AudioTimeline } from "./AudioTimeline";
 import { TimelinePro } from "./TimelinePro";
 import { AIEditor } from "./AIEditor";
 import { QualityInspector } from "./QualityInspector";
+import { RenderQueue, type Job as RenderJob } from "./renderQueue";
 import {
   passes,
   critique,
@@ -394,6 +395,11 @@ function Studio({
   const workspace = useWorkspace(slot);
   const { layout, visible, panel, update, focus, setFocus } = workspace;
   const { tab, agent } = layout;
+  const [jobs, showJobs] = useState<RenderJob[]>([]);
+  const [queue] = useState(() => new RenderQueue(showJobs));
+  const pending = jobs.filter((j) =>
+    ["Queued", "Running", "Paused", "Encoding"].includes(j.state),
+  ).length;
   const [pass, setPass] = useState<Pass>("Normal"),
     [viewer, audience] = useState(""),
     [comment, writeComment] = useState("");
@@ -1518,7 +1524,7 @@ function Studio({
               disabled={!!busy}
               onClick={() => D("Export")}
             >
-              <Download /> Export
+              <Download /> Export{pending ? ` · ${pending}` : ""}
             </button>
           </header>
           <main
@@ -3673,6 +3679,53 @@ function Studio({
               >
                 Export timeline MP4
               </button>
+              <h4>Render Manager</h4>
+              <p>
+                Background jobs use a snapshot. Keep this project window open.
+                Pause and cancel apply at frame boundaries until final encoding.
+              </p>
+              <button
+                onClick={() => {
+                  const snapshot = structuredClone(t),
+                    backend = prefs.renderer;
+                  queue.add(snapshot.name, (control) =>
+                    render(
+                      snapshot,
+                      control.progress,
+                      control.signal,
+                      backend,
+                      false,
+                      undefined,
+                      control,
+                    ),
+                  );
+                }}
+              >
+                Queue MP4
+              </button>
+              {jobs.map((j) => (
+                <fieldset key={j.id} data-job={j.id}>
+                  <legend>
+                    #{j.id} · {j.name} · {j.state}
+                  </legend>
+                  <p>{j.detail}</p>
+                  {["Running", "Queued"].includes(j.state) && (
+                    <button onClick={() => queue.pause(j.id)}>
+                      Pause #{j.id}
+                    </button>
+                  )}
+                  {j.state === "Paused" && (
+                    <button onClick={() => queue.resume(j.id)}>
+                      Resume #{j.id}
+                    </button>
+                  )}
+                  {["Running", "Queued", "Paused"].includes(j.state) && (
+                    <button onClick={() => queue.cancel(j.id)}>
+                      Cancel #{j.id}
+                    </button>
+                  )}
+                </fieldset>
+              ))}
               <button
                 onClick={() => {
                   D("");

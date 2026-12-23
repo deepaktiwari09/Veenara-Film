@@ -24,6 +24,7 @@ export async function render(
   backend: Backend = "Skia Auto",
   proxy = false,
   inspect?: (canvas: HTMLCanvasElement, frame: number, index: number) => void,
+  control?: import("./renderQueue").Control,
 ) {
   const t = compile(timeline),
     job = crypto.randomUUID(),
@@ -46,6 +47,7 @@ export async function render(
   let reused = 0;
   try {
     for (let frame = 0; frame < n; frame++) {
+      if (control) await control.checkpoint();
       signal.throwIfAborted();
       const { c, local: output, index } = locate(t.clips, frame),
         local = sourceAt(c, output);
@@ -126,12 +128,15 @@ export async function render(
       );
     }
     if (inspect) return device.name;
+    if (control) await control.checkpoint();
     const bytes = await mix(t, sound(t)),
       chunks = [];
     for (let i = 0; i < bytes.length; i += 24576)
       chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24576))));
     await invoke("put", { job, frame: -1, data: chunks.join("") });
+    if (control) await control.checkpoint();
     signal.throwIfAborted();
+    control?.encoding();
     progress("Encoding and verifying…");
     const path = await invoke<string>("finish", {
       job,
