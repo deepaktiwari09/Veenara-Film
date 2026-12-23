@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Audio Mastering
+
+Catalog → Audio Mastering provides track volume, pan, linear end-gain automation, bass and treble in dB. Dialogue tracks trigger ducking of other sources. Adjust master compressor threshold (dBFS), ratio, duck depth (dB) and integrated loudness target (LUFS). Meter the stereo mix before applying. A −1 dBFS sample-peak ceiling takes priority over loudness. Export stems writes aligned 48 kHz WAVs under Documents/Video Agent Studio: 000 is the synth bed, followed by numbered nonmuted tracks, embedded video audio, optional comedy and Master.wav. Stems precede bus dynamics. Bypass returns to the standard mixer.
+
 ## Comedy Sound Director
 
 Open Catalog → Comedy Sound Director at the punchline. Set the start, duration, level and crowd size for synthesized laughter, gasps or applause. Add a rimshot, spring accent or a silence window across the entire mix. Preview includes the pending cue. Add or update each cue before saving the list. Select any saved cue to retime it.

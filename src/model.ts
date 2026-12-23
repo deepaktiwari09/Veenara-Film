@@ -159,6 +159,7 @@ export type Media = {
 };
 export type Origin = { asset: string; version: number; global: boolean };
 export type Track = {
+  strip?: import("./engine/master").Strip;
   foley?: boolean;
   alignment?: import("./align").Alignment;
   cueId?: string;
@@ -199,6 +200,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  master?: import("./engine/master").Master;
   comedy?: import("./engine/comedy").Gag[];
   director?: import("./director").Director;
   cues?: import("./voices").Cue[];

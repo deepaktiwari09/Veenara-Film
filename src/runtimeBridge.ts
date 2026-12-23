@@ -8,6 +8,7 @@ export function compile(t: Timeline) {
     version: 1,
     fps,
     ...(t.comedy ? { comedy: t.comedy } : {}),
+    ...(t.master ? { master: t.master } : {}),
     name: t.name,
     ratio: t.ratio,
     clips: t.clips.map(({ scene, start, end, media }) => ({
@@ -16,7 +17,8 @@ export function compile(t: Timeline) {
       end,
       ...(media ? { media } : {}),
     })),
-    tracks: (t.tracks ?? []).map(({ key, name, at, volume, foley }) => ({
+    tracks: (t.tracks ?? []).map(({ key, name, at, volume, foley, strip }) => ({
+      ...(strip ? { strip } : {}),
       ...(foley ? { foley: true } : {}),
       key,
       name,
@@ -41,6 +43,7 @@ export async function importScene(
       ratio: t.ratio,
       tracks: t.tracks,
       comedy: t.comedy,
+      master: t.master,
       script: t.clips.map((c) => c.scene.script).join("\n"),
       clips: t.clips.map((c) => ({ ...clip(c.scene), ...c })),
     },

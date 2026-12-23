@@ -54,6 +54,19 @@ fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     Ok(home(app)?.join("jobs").join(job))
 }
 #[tauri::command]
+async fn save_stem(app:tauri::AppHandle,job:String,index:i32,data:String)->ResultS<String>{
+    folder(&app,&job)?;
+    let dir=app.path().document_dir().map_err(err)?.join("Video Agent Studio").join(format!("Stems-{job}"));
+    tauri::async_runtime::spawn_blocking(move||{
+        fs::create_dir_all(&dir).map_err(err)?;
+        let name=if index<0{"Master.wav".to_owned()}else{format!("{index:03}.wav")};
+        let bytes=STANDARD.decode(data).map_err(err)?;
+        if !bytes.starts_with(b"RIFF") || bytes.get(8..12)!=Some(b"WAVE"){return Err("Expected WAV".into())}
+        fs::OpenOptions::new().write(true).create_new(true).open(dir.join(name)).map_err(err)?.write_all(&bytes).map_err(err)?;
+        Ok(dir.display().to_string())
+    }).await.map_err(err)?
+}
+#[tauri::command]
 fn put(app: tauri::AppHandle, job: String, frame: i32, data: String) -> ResultS<()> {
     let dir = folder(&app, &job)?;
     fs::create_dir_all(&dir).map_err(err)?;
@@ -265,6 +278,7 @@ fn main() {
             agents::agent,
             agents::cancel_agent,
             put,
+            save_stem,
             clean,
             finish,
             lab

@@ -1,5 +1,6 @@
 import { get, setMany } from "idb-keyval";
 import { gag } from "./engine/comedy";
+import { strip, mastering } from "./engine/master";
 import { song } from "./music";
 import { z } from "zod";
 import { planningSchema } from "./planning";
@@ -99,6 +100,7 @@ const projectData = z.object({
         cues: z.array(cueSchema).optional(),
         director: directorSchema.optional(),
         comedy: z.array(gag).optional(),
+        master: mastering.optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(
@@ -108,6 +110,7 @@ const projectData = z.object({
               at: frame,
               cueId: z.uuid().optional(),
               foley: z.boolean().optional(),
+              strip: strip.optional(),
               alignment: alignment.optional(),
               volume,
               origin: origin.optional(),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { gag } from "./comedy";
+import { strip, mastering } from "./master";
 import { fps, ratios, schema, total } from "./scene";
 
 const frame = z.int().nonnegative();
@@ -30,11 +31,13 @@ export const runtimeSchema = z
     ratio: ratios,
     clips: z.array(shot).min(1).max(18000),
     comedy: z.array(gag).optional(),
+    master: mastering.optional(),
     tracks: z.array(
       source.extend({
         at: frame,
         volume: z.number().min(0).max(1),
         foley: z.boolean().optional(),
+        strip: strip.optional(),
       }),
     ),
   })

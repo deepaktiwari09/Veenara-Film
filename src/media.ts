@@ -1,5 +1,7 @@
 import { get, set } from "idb-keyval";
 import { comedy } from "./engine/comedy";
+import { channel, finishMix, flat } from "./engine/master";
+import { wave } from "./engine/sound";
 import { id, Media, length } from "./model";
 import type { Runtime } from "./engine/runtime";
 export async function decode(file: Blob) {
@@ -109,10 +111,17 @@ export class Reader {
   }
 }
 export async function mix(
-  t: Pick<Runtime, "clips" | "comedy"> & Partial<Pick<Runtime, "tracks">>,
+  t: Pick<Runtime, "clips" | "comedy" | "master"> &
+    Partial<Pick<Runtime, "tracks">>,
   bytes: Uint8Array<ArrayBuffer>,
+  meter?: (stats: { lufs: number; peak: number }) => void,
+  stem?: (index: number, data: Uint8Array<ArrayBuffer>) => Promise<void>,
 ) {
   const view = new DataView(bytes.buffer);
+  const pcm = new Int16Array(bytes.buffer, 44);
+  const bed = t.master ? Float32Array.from(pcm, (x) => x / 32768) : null;
+  const voices = bed ? new Float32Array(bed.length) : null;
+  if (stem) await stem(0, bytes);
   const clips = [...(t.tracks ?? [])].map((a) => ({
     ...a,
     inPoint: 0,
@@ -131,22 +140,52 @@ export async function mix(
     at += length(c);
   }
   const cache = new Map<string, AudioBuffer>();
-  for (const a of clips) {
+  for (const [index, a] of clips.entries()) {
     if (!a.volume) continue;
     const buffer = cache.get(a.key) ?? (await decode(await source(a.key)));
     cache.set(a.key, buffer);
     const start = a.inPoint * 1600,
       stop = Math.min(buffer.length, start + a.count * 1600);
+    const file = stem ? wave(pcm.length / 2) : null;
+    const samples = file ? new Int16Array(file.buffer, 44) : null;
     for (let ch = 0; ch < 2; ch++) {
       const x = buffer.getChannelData(
         Math.min(ch, buffer.numberOfChannels - 1),
       );
       let j = 44 + 4 * a.at * 1600 + ch * 2;
+      const process = channel(x.subarray(start, stop), a.strip ?? flat, ch);
       for (let i = start; i < stop && j + 1 < bytes.length; i++, j += 4) {
+        if (bed && voices) {
+          const value = process(i - start) * a.volume,
+            k = (j - 44) / 2;
+          const bus = a.strip?.voice ? voices : bed;
+          bus[k] += value;
+          if (samples)
+            samples[k] = Math.max(-32768, Math.min(32767, value * 32767));
+          continue;
+        }
         const sum = view.getInt16(j, true) + x[i] * 32767 * a.volume;
         view.setInt16(j, Math.min(32767, Math.max(-32768, sum)), true);
       }
     }
+    if (file && stem) await stem(index + 1, file);
+  }
+  if (bed && voices && t.master) {
+    if (t.comedy?.length) {
+      const fx = comedy(wave(pcm.length / 2), t.comedy),
+        data = new Int16Array(fx.buffer, 44);
+      if (stem) await stem(clips.length + 1, fx);
+      for (let i = 0; i < data.length; i++) bed[i] += data[i] / 32768;
+      for (const e of t.comedy)
+        if (e.kind === "Silence") {
+          for (const bus of [bed, voices])
+            bus.fill(0, e.at * 3200, (e.at + e.frames) * 3200);
+        }
+    }
+    const stats = finishMix(bed, voices, t.master);
+    meter?.(stats);
+    for (let i = 0; i < pcm.length; i++) pcm[i] = bed[i] * 32767;
+    return bytes;
   }
   return comedy(bytes, t.comedy ?? []);
 }

@@ -104,6 +104,7 @@ import { VoiceStudio } from "./VoiceStudio";
 import { SpeechStudio } from "./SpeechStudio";
 import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
+import { MasterStudio } from "./MasterStudio";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
@@ -790,6 +791,7 @@ function Studio({
           ? [
               "Sound Director",
               "Music Studio",
+              "Audio Mastering",
               "Comedy Sound Director",
               "Voice Studio",
               ...(t.cues?.length ? ["Voice Generation"] : []),
@@ -1523,6 +1525,12 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <button
+                        disabled={!!busy || p.locks?.includes("Audio")}
+                        onClick={() => openModal("Audio Mastering")}
+                      >
+                        Audio Mastering
+                      </button>
                       <button
                         disabled={!!busy || p.locks?.includes("Audio")}
                         onClick={() => openModal("Comedy Sound Director")}
@@ -2501,6 +2509,19 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Audio Mastering" ? (
+            <MasterStudio
+              t={t}
+              save={(tracks, master) => {
+                if (
+                  edit((_, __, t) => {
+                    t.tracks = tracks;
+                    t.master = master;
+                  })
+                )
+                  D("");
               }}
             />
           ) : modal === "Music Studio" ? (

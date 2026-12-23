@@ -1,3 +1,7 @@
+# v0.57.0 — Audio Mastering
+
+- Mix, automate and EQ tracks, duck backgrounds under speech, compress and meter integrated loudness. Export aligned stems and a stereo master.
+
 # v0.56.0 — Comedy Sound Director
 
 - Time crowd reactions, accents and full-mix pauses to individual frames. Audition in context and retain editable cues in projects and runtime scenes.
