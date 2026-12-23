@@ -8,7 +8,10 @@ import { ShotPreview } from "./ShotPreview";
 import { chooseShot } from "./engine/director";
 import type { StudioSpec } from "./studios";
 import type { CutContext } from "./transition";
+import { transitionPreset } from "./transition";
+import { sourceAt } from "./engine/remap";
 export function DesignStudio({
+  presets = [],
   cut,
   spec,
   aspect,
@@ -19,6 +22,7 @@ export function DesignStudio({
   apply,
 }: {
   spec: StudioSpec;
+  presets?: { name: string; scene: Scene }[];
   cut: CutContext;
   aspect: number;
   scene: Scene;
@@ -39,6 +43,8 @@ export function DesignStudio({
     [error, report] = useState(""),
     [busy, run] = useState(false);
   const active = useRef("");
+  const incoming = at >= out && available;
+  const output = incoming ? next.start + at - out : current.end - out + at;
   const s = { ...scene, ...draft };
   const fields = Object.keys(spec.defaults) as (keyof Scene)[];
   function cancel() {
@@ -84,15 +90,12 @@ export function DesignStudio({
               at={at}
               seek={seek}
               aspect={aspect}
-              sourceFrame={
-                at >= out && available
-                  ? next.start + at - out
-                  : current.end - out + at
-              }
+              sourceFrame={sourceAt(incoming ? next : current, output)}
               frameCount={
                 out + (available ? Math.min(next.end - next.start, 90) : 0)
               }
               cut={{
+                output,
                 clips: cut.clips.map((c, i) =>
                   i === cut.index ? { ...c, scene: s } : c,
                 ),
@@ -157,6 +160,43 @@ export function DesignStudio({
       </div>
       <fieldset disabled={busy}>
         <p>{spec.hint}</p>
+        {transition && (
+          <>
+            <label>
+              Transition presets
+              <select
+                aria-label="Transition presets"
+                value=""
+                onChange={(e) => {
+                  const preset = presets[+e.target.value];
+                  if (preset) set(transitionPreset(preset.scene));
+                }}
+              >
+                <option value="" disabled>
+                  Load transition only
+                </option>
+                {presets.map((p, i) => (
+                  <option key={i} value={i}>
+                    {p.name} · {p.scene.transition ?? "Cut"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Effective duration ·{" "}
+              {available && s.transition && s.transition !== "Cut"
+                ? Math.min(out, s.bridgeFrames ?? 12)
+                : 0}{" "}
+              frames
+            </p>
+            <button
+              onClick={() => seek(Math.max(0, out - (s.bridgeFrames ?? 12)))}
+            >
+              Transition start
+            </button>
+            <button onClick={() => seek(out - 1)}>Last frame</button>
+          </>
+        )}
         {fields.map((k) => {
           const raw = schema.shape[k],
             rule = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
@@ -232,7 +272,7 @@ export function DesignStudio({
         </label>
         <button onClick={() => set({})}>Reset</button>
         <button className="accent" onClick={() => apply(draft, name.trim())}>
-          Apply {spec.group.toLowerCase()}
+          Apply {transition ? "transition" : spec.group.toLowerCase()}
         </button>
       </fieldset>
     </div>

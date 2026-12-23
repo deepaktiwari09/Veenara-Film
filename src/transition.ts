@@ -1,11 +1,44 @@
 import type { Scene } from "./engine/scene";
+import { sourceAt, type MapPoint } from "./engine/remap";
+export function transitionPreset(s: Scene) {
+  return {
+    transition: s.transition ?? "Cut",
+    bridgeFrames: s.bridgeFrames ?? 12,
+    bridgeColor: s.bridgeColor ?? "#17182d",
+    bridgeCurve: s.bridgeCurve ?? "Smooth",
+    bridgeEdge: s.bridgeEdge ?? "Left",
+  };
+}
+export function wipeRect(
+  edge: Scene["bridgeEdge"],
+  w: number,
+  h: number,
+  t: number,
+): [number, number, number, number] {
+  switch (edge) {
+    case "Top":
+      return [0, 0, w, h * t];
+    case "Bottom":
+      return [0, h * (1 - t), w, h * t];
+    case "Right":
+      return [w * (1 - t), 0, w * t, h];
+    default:
+      return [0, 0, w * t, h];
+  }
+}
 import { bounds } from "./engine/stage";
 import { draw, canvasPainter } from "./canvas";
 import { overlay } from "./engine/animation";
 export function exposureBase(s: Scene): Scene {
   return s.motionBlur ? { ...s, caption: false, fade: false } : s;
 }
-type Shot = { scene: Scene; start: number; end: number; media?: unknown };
+type Shot = {
+  scene: Scene;
+  start: number;
+  end: number;
+  media?: unknown;
+  timeMap?: MapPoint[];
+};
 export type CutContext = {
   clips: readonly Shot[];
   index: number;
@@ -29,7 +62,15 @@ export function bridge({ clips, index }: CutContext, frame: number) {
           Math.floor((shot.end - shot.start) / 2),
         )
       : 0;
-  const ease = (u: number) => u * u * (3 - 2 * u);
+  const owner = elapsed < reveal ? prev.scene : shot.scene;
+  const ease = (u: number) =>
+    owner.bridgeCurve === "Linear"
+      ? u
+      : owner.bridgeCurve === "Accelerate"
+        ? u * u
+        : owner.bridgeCurve === "Decelerate"
+          ? 1 - (1 - u) ** 2
+          : u * u * (3 - 2 * u);
   if (elapsed < reveal)
     return {
       mode: "Hidden" as const,
@@ -110,7 +151,10 @@ export function composite(
     c.filter = "none";
     if (mode === "Hidden") {
       c.fillStyle = cut.color ?? "#17182d";
-      c.fillRect(0, 0, w * t, h);
+      const edge = cut.next
+        ? scene.bridgeEdge
+        : context.clips[context.index - 1]?.scene.bridgeEdge;
+      c.fillRect(...wipeRect(edge, w, h, t));
       return;
     }
     if (!next) return;
@@ -135,7 +179,7 @@ export function composite(
           ? subject
           : "Actor";
       const a = bounds(scene, f, w, h, target),
-        b = bounds(next.scene, next.start, w, h, target);
+        b = bounds(next.scene, sourceAt(next, next.start), w, h, target);
       buffer.getContext("2d")!.drawImage(canvas, 0, 0);
       c.fillStyle = cut.color ?? "#17182d";
       c.fillRect(0, 0, w, h);
@@ -145,11 +189,11 @@ export function composite(
       c.drawImage(buffer, -a.x, -a.y);
       return;
     }
-    draw(buffer, next.scene, next.start);
+    draw(buffer, next.scene, sourceAt(next, next.start));
     if (mode === "Dissolve") c.globalAlpha = t;
     else {
       c.beginPath();
-      if (mode === "Wipe") c.rect(0, 0, w * t, h);
+      if (mode === "Wipe") c.rect(...wipeRect(scene.bridgeEdge, w, h, t));
       else {
         const { x, y } = bounds(scene, f, w, h, subject);
         c.arc(

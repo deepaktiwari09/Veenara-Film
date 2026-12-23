@@ -23,6 +23,10 @@ export const lens = {
     .optional(),
   bridgeFrames: z.int().min(2).max(90).optional(),
   bridgeColor: color.optional(),
+  bridgeCurve: z
+    .enum(["Smooth", "Linear", "Accelerate", "Decelerate"])
+    .optional(),
+  bridgeEdge: z.enum(["Left", "Right", "Top", "Bottom"]).optional(),
   flight: z.enum(["Off", "Glide", "Fly through", "Rise"]).optional(),
   flightOffset: z.int().min(-18000).max(18000).optional(),
   flightFrames: z.int().min(1).max(18000).optional(),

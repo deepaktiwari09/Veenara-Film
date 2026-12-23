@@ -781,7 +781,10 @@ function Studio({
     jump(frame);
     D(name);
   }
-  const studio = studios.find((x) => x.name === modal);
+  const studio = studios.find(
+    (x) =>
+      x.name === (modal === "Transition Editor" ? "Transition Studio" : modal),
+  );
   function commands(): Command[] {
     return [
       { label: "Home · Project dashboard", run: dashboard },
@@ -809,6 +812,11 @@ function Studio({
               "Sequence Manager",
               "Keyframe Studio",
               "Speed Studio",
+              ...(!c.media &&
+              !c.locks.includes("Camera") &&
+              !p.locks?.includes("Camera")
+                ? ["Transition Editor"]
+                : []),
             ]
           : []),
         ...(!busy && !p.locks?.includes("Audio")
@@ -3038,6 +3046,12 @@ function Studio({
             />
           ) : studio ? (
             <DesignStudio
+              presets={[...p.assets, ...lib.global].filter(
+                (a) =>
+                  !a.archived &&
+                  a.kind === "Camera" &&
+                  a.tags?.includes("Transition Studio"),
+              )}
               cut={{ clips: cs, index }}
               aspect={sizes[t.ratio][0] / sizes[t.ratio][1]}
               spec={studio}

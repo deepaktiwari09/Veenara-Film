@@ -24,7 +24,13 @@ export const studios: StudioSpec[] = [
   {
     name: "Transition Studio",
     group: "Camera",
-    defaults: { transition: "Cut", bridgeFrames: 12, bridgeColor: "#17182d" },
+    defaults: {
+      transition: "Cut",
+      bridgeFrames: 12,
+      bridgeColor: "#17182d",
+      bridgeCurve: "Smooth",
+      bridgeEdge: "Left",
+    },
     hint: "Outgoing transition into the next generated shot. Scrub across the cut. Match aligns subjects; iris opens around the prop. Duration is in frames and capped to the available shot.",
   },
   {

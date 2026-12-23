@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Transition Editor
+
+Open Transition Editor in Commands, or Transition Studio under Camera. Choose an outgoing mode, duration, easing and wipe edge. Jump to the start or last frame and scrub the cut. Name a preset when applying. The transition preset picker recalls only transition settings from local and shared presets and leaves lens and camera movement intact. Generated shot pairs are required.
+
 ## Speed Studio
 
 Speed maps output frames to source frames without changing shot length. Reverse the shot, freeze the current frame, or start with a smooth ramp. Scrub and pin source frames for custom motion. Embedded audio follows the map with pitch changes and is silent on holds. Separate audio tracks stay anchored. Re-render Foley after retiming.

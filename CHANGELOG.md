@@ -1,3 +1,7 @@
+# v0.63.0 — Transition Editor
+
+- Recall custom transition settings independently of the camera, select wipe direction and easing, and preview across retimed shots.
+
 # v0.62.0 — Speed Studio
 
 - Reverse, freeze or ramp footage with editable source pins, synchronized embedded audio and trim-safe time maps.
