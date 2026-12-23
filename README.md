@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Creative Critic
+
+In Quality choose Muted picture to watch without sound or Audio only to hide the stage and hear the timeline mix. Set the audience perspective, play through the edit and focus the note field to pause. Save a critique against the current source frame. Use Creative Feedback to resolve it or request revisions. Normal restores the preview mute preference.
+
 ## Regression Protection
 
 After a complete error-free Quality Inspector scan, approve a picture reference. Rechecking compares each composited frame’s 8×8 RGB tile averages to that timeline’s baseline. Mean channel shifts of 3 or a local shift of 28 (out of 255) flag a changed run. Small details can escape detection. Log review keeps the existing baseline; replacement requires an explicit action. The last 50 review summaries and current reference travel with the editable project pack.

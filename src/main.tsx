@@ -109,6 +109,12 @@ import { AudioTimeline } from "./AudioTimeline";
 import { TimelinePro } from "./TimelinePro";
 import { AIEditor } from "./AIEditor";
 import { QualityInspector } from "./QualityInspector";
+import {
+  passes,
+  critique,
+  question as criticQuestion,
+  type Pass,
+} from "./critic";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
 import { GradeFilter, ColorStudio } from "./ColorStudio";
@@ -388,6 +394,16 @@ function Studio({
   const workspace = useWorkspace(slot);
   const { layout, visible, panel, update, focus, setFocus } = workspace;
   const { tab, agent } = layout;
+  const [pass, setPass] = useState<Pass>("Normal"),
+    [viewer, audience] = useState(""),
+    [comment, writeComment] = useState("");
+  const mode = tab === "Quality" ? pass : "Normal";
+  const silent = mode === "Normal" ? mute : mode === "Muted picture";
+  useEffect(() => {
+    setPass("Normal");
+    writeComment("");
+    audience("");
+  }, [pi, ti, tab]);
   const [magnification, magnify] = useState(1);
   function select(tab: keyof typeof tools) {
     setFocus(false);
@@ -724,7 +740,7 @@ function Studio({
       raf = requestAnimationFrame(tick);
     }
     let audio: HTMLAudioElement | undefined;
-    if (!mute && n <= 18000) {
+    if (!silent && n <= 18000) {
       mix(t, sound(t))
         .then(async (bytes) => {
           if (!active) return;
@@ -753,7 +769,7 @@ function Studio({
         URL.revokeObjectURL(audio.src);
       }
     };
-  }, [play, mute, t]);
+  }, [play, silent, t, mode]);
   function toggle() {
     if (!play && frame === n - 1) F(0);
     playing(!play);
@@ -1941,6 +1957,64 @@ function Studio({
                 )}
                 {tab === "Quality" && (
                   <>
+                    <h4>Creative Critic</h4>
+                    <label>
+                      Review pass
+                      <select
+                        aria-label="Review pass"
+                        value={mode}
+                        onChange={(e) => {
+                          playing(false);
+                          setPass(e.target.value as Pass);
+                        }}
+                      >
+                        {passes.map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button disabled={!!busy} onClick={toggle}>
+                      {play ? "Pause review" : "Play review"}
+                    </button>
+                    <label>
+                      Audience
+                      <input
+                        aria-label="Audience lens"
+                        value={viewer}
+                        placeholder={p.profile?.audience || "First-time viewer"}
+                        onChange={(e) => audience(e.target.value)}
+                      />
+                    </label>
+                    <p>{criticQuestion(t, frame, mode)}</p>
+                    <textarea
+                      aria-label="Critic note"
+                      maxLength={3000}
+                      value={comment}
+                      onFocus={() => playing(false)}
+                      onChange={(e) => writeComment(e.target.value)}
+                    />
+                    <button
+                      disabled={!!busy || !comment.trim()}
+                      onClick={() => {
+                        const entry = critique(
+                          t,
+                          frame,
+                          mode,
+                          viewer.trim() || p.profile?.audience || "",
+                          comment,
+                        );
+                        if (
+                          edit((_, __, t) => {
+                            (t.clips[entry.index].feedback ??= []).push(
+                              entry.note,
+                            );
+                          })
+                        )
+                          writeComment("");
+                      }}
+                    >
+                      Save critique · F{frame}
+                    </button>
                     <h4>Timeline preflight</h4>
                     <button onClick={() => openModal("Quality Inspector")}>
                       Quality Inspector
@@ -2034,110 +2108,132 @@ function Studio({
                 zoom={magnification}
                 guides={layout.guides}
               >
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    ...(c.keys?.length ? styleAt(c.keys, local) : {}),
-                    filter: c.grade ? "url(#primary-grade)" : undefined,
-                  }}
-                >
-                  <GradeFilter grade={c.grade} name="primary-grade" />
-                  {c.media ? (
-                    <Movie
-                      key={c.media.key}
-                      media={c.media}
-                      frame={local}
-                      ratio={t.ratio}
-                      play={play && !c.timeMap}
-                    />
-                  ) : (
-                    <Live
-                      clipId={c.id}
-                      scene={s}
-                      frame={local}
-                      ratio={t.ratio}
-                      playing={play}
-                      commit={change}
-                      locked={(which) => {
-                        const group =
-                          which === "Actor" ? "Performance" : "Prop";
-                        return (
-                          c.locks.includes(group) || !!p.locks?.includes(group)
-                        );
-                      }}
-                    >
-                      {(scene) => (
-                        <Frame
-                          backend={prefs.renderer}
-                          cut={{ clips: cs, index, output: outputFrame }}
-                          s={t.captions ? { ...scene, caption: false } : scene}
-                          f={local}
-                          ratio={t.ratio}
-                          width={t.ratio === "9:16" ? 540 : 1120}
-                        />
-                      )}
-                    </Live>
-                  )}
-                </div>
-                {layers(t.video, frame).map(
-                  ({ i, shot, local, opacity, composite: settings }) => (
+                {mode === "Audio only" ? (
+                  <div
+                    aria-label="Audio-only review"
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      background: "#090b12",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    Audio only · {clock(frame)}
+                  </div>
+                ) : (
+                  <>
                     <div
-                      key={i}
-                      data-lane={i + 2}
                       style={{
                         position: "absolute",
                         inset: 0,
-                        pointerEvents: "none",
-                        ...styleAt(shot.keys, local, opacity),
-                        filter: shot.grade
-                          ? `url(#lane-grade-${i})`
-                          : undefined,
-                        ...maskAt(
-                          settings,
-                          shot,
-                          local,
-                          sizes[t.ratio][0],
-                          sizes[t.ratio][1],
-                        ).style,
+                        ...(c.keys?.length ? styleAt(c.keys, local) : {}),
+                        filter: c.grade ? "url(#primary-grade)" : undefined,
                       }}
                     >
-                      <GradeFilter
-                        grade={shot.grade}
-                        name={`lane-grade-${i}`}
-                      />
-                      {shot.media ? (
+                      <GradeFilter grade={c.grade} name="primary-grade" />
+                      {c.media ? (
                         <Movie
-                          key={shot.media.key}
-                          media={shot.media}
+                          key={c.media.key}
+                          media={c.media}
                           frame={local}
                           ratio={t.ratio}
-                          play={play && !shot.timeMap}
+                          play={play && !c.timeMap}
                         />
                       ) : (
-                        <Frame
-                          s={shot.scene}
-                          f={local}
+                        <Live
+                          clipId={c.id}
+                          scene={s}
+                          frame={local}
                           ratio={t.ratio}
-                          width={t.ratio === "9:16" ? 540 : 1120}
-                        />
+                          playing={play}
+                          commit={change}
+                          locked={(which) => {
+                            const group =
+                              which === "Actor" ? "Performance" : "Prop";
+                            return (
+                              c.locks.includes(group) ||
+                              !!p.locks?.includes(group)
+                            );
+                          }}
+                        >
+                          {(scene) => (
+                            <Frame
+                              backend={prefs.renderer}
+                              cut={{ clips: cs, index, output: outputFrame }}
+                              s={
+                                t.captions
+                                  ? { ...scene, caption: false }
+                                  : scene
+                              }
+                              f={local}
+                              ratio={t.ratio}
+                              width={t.ratio === "9:16" ? 540 : 1120}
+                            />
+                          )}
+                        </Live>
                       )}
                     </div>
-                  ),
-                )}
-                {t.graphics?.length ? (
-                  <GraphicsLayer
-                    items={t.graphics}
-                    frame={frame}
-                    ratio={t.ratio}
-                  />
-                ) : null}
-                {t.captions && (
-                  <CaptionLayer
-                    data={t.captions}
-                    frame={frame}
-                    ratio={t.ratio}
-                  />
+                    {layers(t.video, frame).map(
+                      ({ i, shot, local, opacity, composite: settings }) => (
+                        <div
+                          key={i}
+                          data-lane={i + 2}
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            pointerEvents: "none",
+                            ...styleAt(shot.keys, local, opacity),
+                            filter: shot.grade
+                              ? `url(#lane-grade-${i})`
+                              : undefined,
+                            ...maskAt(
+                              settings,
+                              shot,
+                              local,
+                              sizes[t.ratio][0],
+                              sizes[t.ratio][1],
+                            ).style,
+                          }}
+                        >
+                          <GradeFilter
+                            grade={shot.grade}
+                            name={`lane-grade-${i}`}
+                          />
+                          {shot.media ? (
+                            <Movie
+                              key={shot.media.key}
+                              media={shot.media}
+                              frame={local}
+                              ratio={t.ratio}
+                              play={play && !shot.timeMap}
+                            />
+                          ) : (
+                            <Frame
+                              s={shot.scene}
+                              f={local}
+                              ratio={t.ratio}
+                              width={t.ratio === "9:16" ? 540 : 1120}
+                            />
+                          )}
+                        </div>
+                      ),
+                    )}
+                    {t.graphics?.length ? (
+                      <GraphicsLayer
+                        items={t.graphics}
+                        frame={frame}
+                        ratio={t.ratio}
+                      />
+                    ) : null}
+                    {t.captions && (
+                      <CaptionLayer
+                        data={t.captions}
+                        frame={frame}
+                        ratio={t.ratio}
+                      />
+                    )}
+                  </>
                 )}
               </Stage>
               <header>
@@ -2170,8 +2266,12 @@ function Studio({
                   <ChevronRight />
                 </button>
                 <div className="grow" />
-                <button title="Mute preview" onClick={() => M(!mute)}>
-                  {mute ? <VolumeX /> : <Volume2 />}
+                <button
+                  title="Mute preview"
+                  disabled={mode !== "Normal"}
+                  onClick={() => M(!mute)}
+                >
+                  {silent ? <VolumeX /> : <Volume2 />}
                 </button>
               </header>
             </article>

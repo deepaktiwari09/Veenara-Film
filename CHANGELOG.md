@@ -1,3 +1,7 @@
+# v0.78.0 — Creative Critic
+
+- Review silent picture or isolated sound with audience prompts and save source-linked creative feedback.
+
 # v0.77.0 — Regression Protection
 
 - Approve picture references, navigate changed frame ranges and retain a timeline-specific quality history in project packs.
