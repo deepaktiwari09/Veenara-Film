@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Graphics Studio
+
+Catalog → Graphics Studio adds timed titles, lower thirds and callouts above video lanes. Set entry motion, copy, colors, placement, target and duration. Scrub the preview before applying. Supply a template name to reuse the design on other project timelines at the playhead. Select an existing graphic to revise it, or remove entries and save the list.
+
 ## Compositing Studio
 
 In Timeline Pro, expand Compositing Studio on an overlay shot. Combine opacity and eight blend modes with ellipse, diamond or rectangular masks. Size and offset are percentages of the overlay. On generated overlays, track a mask to the evaluated actor or prop; imported movies use static masks. Apply tracks to preview the stack on the stage.

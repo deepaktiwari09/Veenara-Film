@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { graphic } from "./graphics";
 import { compositeSettings } from "./compositing";
 import { remap, sourceAt } from "./remap";
 import { curve } from "./curves";
@@ -82,6 +83,7 @@ export const runtimeSchema = z
     comedy: z.array(gag).optional(),
     master: mastering.optional(),
     video: z.array(videoLane).optional(),
+    graphics: z.array(graphic).optional(),
     tracks: z.array(
       source.extend({
         at: frame,

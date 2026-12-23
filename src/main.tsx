@@ -106,6 +106,7 @@ import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
+import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { KeyframeStudio } from "./KeyframeStudio";
 import { SpeedStudio } from "./SpeedStudio";
 import { sourceAt } from "./engine/remap";
@@ -814,6 +815,7 @@ function Studio({
               "Sequence Manager",
               "Keyframe Studio",
               "Speed Studio",
+              "Graphics Studio",
               ...(!c.media &&
               !c.locks.includes("Camera") &&
               !p.locks?.includes("Camera")
@@ -1620,6 +1622,12 @@ function Studio({
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
                       <button
+                        disabled={!!busy}
+                        onClick={() => openModal("Graphics Studio")}
+                      >
+                        Graphics Studio
+                      </button>
+                      <button
                         disabled={!!busy || p.locks?.includes("Audio")}
                         onClick={() => openModal("Audio Mastering")}
                       >
@@ -2059,6 +2067,13 @@ function Studio({
                     </div>
                   ),
                 )}
+                {t.graphics?.length ? (
+                  <GraphicsLayer
+                    items={t.graphics}
+                    frame={frame}
+                    ratio={t.ratio}
+                  />
+                ) : null}
               </Stage>
               <header>
                 <button
@@ -2693,6 +2708,21 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Graphics Studio" ? (
+            <GraphicsStudio
+              t={t}
+              templates={p.templates ?? []}
+              frame={frame}
+              save={(items, templates) => {
+                if (
+                  edit((_, p, t) => {
+                    t.graphics = items;
+                    if (templates.length) p.templates = templates;
+                  })
+                )
+                  D("");
               }}
             />
           ) : modal === "Speed Studio" ? (

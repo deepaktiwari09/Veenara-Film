@@ -1,3 +1,7 @@
+# v0.65.0 — Graphics Studio
+
+- Create animated titles, lower thirds and pointer callouts with editable timing and reusable project templates.
+
 # v0.64.0 — Compositing Studio
 
 - Combine stacked overlays with shape masks, transparency, eight blend modes and camera-aware actor or prop tracking in preview and export.

@@ -93,7 +93,11 @@ export function enforce(before: Project, after: Project) {
     )
   )
     deny("Bible");
-  if (locks.includes("Catalog") && different(before.assets, after.assets))
+  if (
+    locks.includes("Catalog") &&
+    (different(before.assets, after.assets) ||
+      different(before.templates, after.templates))
+  )
     deny("Catalog");
   if (
     locks.includes("Audio") &&
@@ -108,6 +112,11 @@ export function enforce(before: Project, after: Project) {
     deny("Sequence");
   before.timelines.forEach((t, i) => {
     const next = after.timelines[i];
+    if (
+      (locks.includes("Story") || locks.includes("Sequence")) &&
+      different(t.graphics, next?.graphics)
+    )
+      deny("Graphics");
     if (!next) deny("Timeline");
     if (
       locks.includes("Script") &&

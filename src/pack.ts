@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { graphic, template } from "./engine/graphics";
 import { remap } from "./engine/remap";
 import { curve } from "./engine/curves";
 import { videoLane } from "./engine/runtime";
@@ -80,6 +81,7 @@ const asset = snapshot
 const projectData = z.object({
   voices: z.array(voiceSchema).optional(),
   music: z.array(song).optional(),
+  templates: z.array(template).optional(),
   independentLighting: z.boolean().optional(),
   planning: planningSchema.optional(),
   profile: profileSchema.optional(),
@@ -105,6 +107,7 @@ const projectData = z.object({
         comedy: z.array(gag).optional(),
         master: mastering.optional(),
         video: z.array(videoLane).optional(),
+        graphics: z.array(graphic).optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(

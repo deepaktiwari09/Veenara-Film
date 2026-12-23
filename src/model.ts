@@ -203,6 +203,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  graphics?: import("./engine/graphics").Graphic[];
   video?: import("./engine/runtime").VideoLane[];
   master?: import("./engine/master").Master;
   comedy?: import("./engine/comedy").Gag[];
@@ -219,6 +220,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  templates?: import("./engine/graphics").Template[];
   music?: import("./music").Song[];
   voices?: import("./voices").Voice[];
   independentLighting?: boolean;

@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { paintGraphics, entrance } from "./engine/graphics";
 import { maskAt } from "./engine/compositing";
 import { sourceAt } from "./engine/remap";
 import { evaluate, place } from "./engine/curves";
@@ -46,7 +47,11 @@ export async function render(
         device.name,
       );
       const stack = layers(t.video, frame);
-      const layered = stack.length || c.keys?.length || c.timeMap;
+      const layered =
+        stack.length ||
+        c.keys?.length ||
+        c.timeMap ||
+        t.graphics?.some((g) => entrance(g, frame));
       let data = layered ? undefined : cache.get(key);
       if (data) reused++;
       else {
@@ -84,6 +89,7 @@ export async function render(
             maskAt(settings, shot, local, canvas.width, canvas.height).apply,
           );
         }
+        if (t.graphics) paintGraphics(canvas, t.graphics, frame);
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
         if (!layered) cache.put(key, data);
       }
