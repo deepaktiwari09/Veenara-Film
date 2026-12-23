@@ -1,4 +1,6 @@
 import { get, setMany } from "idb-keyval";
+import { checkNest } from "./sequences";
+import type { Asset, Origin } from "./model";
 import { history } from "./regression";
 import { automation } from "./engine/automation";
 import { grade } from "./engine/grade";
@@ -190,11 +192,13 @@ export const librarySchema = z.object({
 });
 const header = z.object({
   version: z.literal(1),
+  integrity: z.literal("sha256-8MiB").optional(),
   project,
   files: z.array(
     z.object({
       key: z.uuid(),
       size: frame,
+      hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).optional(),
       type: z.string().regex(/^(audio|video)\/[a-zA-Z0-9.+-]+$/),
     }),
   ),
@@ -217,17 +221,66 @@ export function refs(p: Project) {
     ]),
   ];
 }
-export async function pack(p: Project) {
+export function collect(source: Project, global: Asset[]) {
+  const p = structuredClone(source),
+    copies = new Map<string, string>();
+  function local(o: Origin | undefined) {
+    if (!o?.global) return;
+    const a = global.find((v) => v.id === o.asset);
+    if (!a || o.version > (a.history?.length ?? 0) + 1)
+      throw Error(`Missing global asset ${o.asset} v${o.version}`);
+    if (!copies.has(o.asset)) {
+      const key = id();
+      p.assets.push({ ...structuredClone(a), id: key });
+      copies.set(o.asset, key);
+    }
+    o.asset = copies.get(o.asset)!;
+    o.global = false;
+  }
+  p.timelines.forEach((t, i) => {
+    for (const c of t.clips) {
+      if (c.nested !== undefined) checkNest(p.timelines, i, c.nested);
+      Object.values(c.origins ?? {}).forEach(local);
+    }
+    t.tracks?.forEach((a) => local(a.origin));
+  });
+  return p;
+}
+async function hashes(blob: Blob) {
+  const step = 8 * 1024 * 1024,
+    parts: string[] = [];
+  for (let i = 0; i < blob.size; i += step) {
+    const bytes = await blob.slice(i, i + step).arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    parts.push(
+      Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join(""),
+    );
+  }
+  return parts;
+}
+export async function pack(
+  p: Project,
+  resolve: (key: string) => Promise<Blob | undefined> = (key) => get<Blob>(key),
+) {
   const files = [],
     blobs: Blob[] = [];
   for (const key of new Set(refs(p).map((a) => a.key))) {
-    const file = await get<Blob>(key);
-    if (!file) throw Error("Missing local file " + key);
-    files.push({ key, size: file.size, type: file.type });
+    const file = await resolve(key);
+    if (!file?.size) throw Error("Missing local file " + key);
+    files.push({
+      key,
+      size: file.size,
+      type: file.type.split(";")[0],
+      hashes: await hashes(file),
+    });
     blobs.push(file);
   }
   const bytes = new TextEncoder().encode(
-    JSON.stringify(header.parse({ version: 1, project: p, files })),
+    JSON.stringify(
+      header.parse({ version: 1, integrity: "sha256-8MiB", project: p, files }),
+    ),
   );
   if (bytes.length > 64 * 1024 * 1024)
     throw Error("Project metadata exceeds 64 MiB");
@@ -238,22 +291,33 @@ export async function pack(p: Project) {
     type: "application/octet-stream",
   });
 }
-export async function unpack(file: Blob): Promise<Project> {
+export async function inspectPack(file: Blob) {
   if ((await file.slice(0, 4).text()) !== "VAS1")
     throw Error("Not a Studio project");
   let offset =
     8 + new DataView(await file.slice(4, 8).arrayBuffer()).getUint32(0, true);
   if (offset > file.size || offset > 64 * 1024 * 1024 + 8)
     throw Error("Invalid project header");
-  const { project: p, files } = header.parse(
-    JSON.parse(await file.slice(8, offset).text()),
-  );
+  const {
+    project: p,
+    files,
+    integrity,
+  } = header.parse(JSON.parse(await file.slice(8, offset).text()));
   const mapping = new Map<string, string>(),
     entries: [string, Blob][] = [];
+  const required = new Set(refs(p).map((a) => a.key));
   for (const a of files) {
+    if (!required.delete(a.key) || !a.size || offset + a.size > file.size)
+      throw Error("Invalid or duplicate media entry");
     const key = id();
     mapping.set(a.key, key);
-    entries.push([key, file.slice(offset, offset + a.size, a.type)]);
+    const blob = file.slice(offset, offset + a.size, a.type);
+    if (
+      integrity &&
+      JSON.stringify(a.hashes) !== JSON.stringify(await hashes(blob))
+    )
+      throw Error("Media checksum mismatch: " + a.key);
+    entries.push([key, blob]);
     offset += a.size;
   }
   if (offset !== file.size) throw Error("Incomplete project media");
@@ -262,6 +326,15 @@ export async function unpack(file: Blob): Promise<Project> {
     if (!key) throw Error("Missing packed source");
     ref.key = key;
   }
+  p.timelines.forEach((t, i) =>
+    t.clips.forEach((c) => {
+      if (c.nested !== undefined) checkNest(p.timelines, i, c.nested);
+    }),
+  );
+  return { project: p, entries, integrity };
+}
+export async function unpack(file: Blob): Promise<Project> {
+  const { project: p, entries } = await inspectPack(file);
   if (entries.length) await setMany(entries);
   return p;
 }

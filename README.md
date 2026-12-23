@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Project Portability
+
+Export → Project Portability checks nested sequences and local media, copies referenced global assets with version history into the portable project's catalog and collects distinct media once. The `.vagent` archive uses UTF-8 metadata, platform-independent IDs and SHA-256 checks per 8 MiB media chunk. Inspect a pack without writing to the library. Open copy validates before assigning fresh media keys and storing data. Earlier VAS1 packs remain readable with structural checks and legacy lock migration. External tools, AI models, fonts and provider credentials are not bundled.
+
 ## Delivery Studio
 
 Export → Delivery Studio offers H.264 or HEVC with AAC in MP4, and VP9 with Opus in WebM. Pick a preset or tune target video (250–150,000 kb/s) and audio (64–320 kb/s) bitrates. Choose timelines for serial, independently recoverable jobs. Each uses the timeline's dimensions, 30 fps and existing mix. Actual average bitrate depends on the content. Studio probes codecs, dimensions, frame count, duration and stereo 48 kHz audio and decodes the result before publishing it to Documents → Video Agent Studio.

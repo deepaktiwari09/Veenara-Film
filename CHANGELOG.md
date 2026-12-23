@@ -1,3 +1,7 @@
+# v0.94.0 — Project Portability
+
+- Collect global dependencies into portable projects, check nested sequences, verify media checksums and inspect legacy archives before opening.
+
 # v0.93.0 — Delivery Studio
 
 - Queue multi-timeline deliveries with configurable codecs and target bitrates, recoverable settings, stream checks and full decode validation.

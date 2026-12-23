@@ -69,6 +69,7 @@ import { useProxy } from "./useProxy";
 import { HardwarePanel } from "./HardwarePanel";
 import { LongForm } from "./LongForm";
 import { DeliveryStudio } from "./DeliveryStudio";
+import { Portability } from "./Portability";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
 import { BlenderStudio } from "./BlenderStudio";
@@ -3934,6 +3935,7 @@ function Studio({
                 Queue professional exchange
               </button>
               <Recovery p={p} slot={pi} queue={queue} />
+              <Portability p={p} global={lib.global} />
               <DeliveryStudio
                 all={p.timelines}
                 ti={ti}
