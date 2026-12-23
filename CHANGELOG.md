@@ -1,3 +1,7 @@
+# v0.72.0 — Animation QA
+
+- Evaluate animated contacts, planted feet, grip, weight transfer, collisions and continuity at timeline frames.
+
 # v0.71.0 — Character QA
 
 - Compare identity, wardrobe and anatomy to character references and inspect sampled rig reach across visible generated layers.

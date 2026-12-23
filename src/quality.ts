@@ -1,6 +1,7 @@
 import { check, length, total, type Timeline } from "./model";
 import { compile } from "./runtimeBridge";
 import { characterQA } from "./characterQA";
+import { animationQA } from "./animationQA";
 import { sourceAt } from "./engine/remap";
 export type Finding = {
   frame: number;
@@ -138,6 +139,7 @@ export function inspect(t: Timeline) {
     },
   );
   reports.push(characterQA(t));
+  reports.push(animationQA(t));
   return reports;
 }
 export async function inspectSources(
