@@ -88,6 +88,17 @@ async fn agent(
     let dir = home(&app)?.join("agent");
     fs::create_dir_all(&dir).map_err(err)?;
     tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        let program = if program == "opencode" {
+            std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .map(|p| p.join("Programs/OpenCode/bin/opencode.exe"))
+                .filter(|p| p.is_file())
+                .map(|p| p.display().to_string())
+                .unwrap_or(program)
+        } else {
+            program
+        };
         let mut c = command(&program);
         c.current_dir(dir);
         if prompt.is_empty() {
@@ -249,6 +260,18 @@ async fn lab(
     job: String,
 ) -> ResultS<String> {
     folder(&app, &job)?;
+    #[cfg(windows)]
+    let python = if python == "python" {
+        app.path()
+            .home_dir()
+            .ok()
+            .map(|p| p.join("ClipifyAI/.venv/Scripts/python.exe"))
+            .filter(|p| p.is_file())
+            .map(|p| p.display().to_string())
+            .unwrap_or(python)
+    } else {
+        python
+    };
     let dir = app
         .path()
         .document_dir()

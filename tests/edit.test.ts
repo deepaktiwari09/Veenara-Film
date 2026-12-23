@@ -10,6 +10,18 @@ import {
   apply,
 } from "../src/model";
 import { sound } from "../src/render";
+import { spawnSync } from "node:child_process";
+test("FFmpeg decodes an exact eight-second stereo preview", () => {
+  const wav = sound(project("demo").timelines[0]);
+  const result = spawnSync(
+    "ffmpeg",
+    ["-v", "error", "-i", "pipe:0", "-f", "s16le", "pipe:1"],
+    { input: wav, maxBuffer: 2_000_000 },
+  );
+  assert.equal(result.status, 0, result.stderr?.toString());
+  assert.equal(result.stdout.length, 8 * 48000 * 4);
+  assert.ok(result.stdout.some((x) => x !== 0));
+});
 test("Splitting preserves every source frame, trimming ripples the next edit", () => {
   const t = project("Demo", true).timelines[0],
     cs = t.clips,

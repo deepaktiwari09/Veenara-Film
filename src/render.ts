@@ -292,7 +292,8 @@ export function sound(t: Timeline) {
   const n = total(t.clips) * 1600;
   const bytes = new Uint8Array(44 + n * 4),
     d = new DataView(bytes.buffer);
-  bytes.set(new TextEncoder().encode("RIFF    WAVEfmt                 data"));
+  bytes.set(new TextEncoder().encode("RIFF    WAVEfmt "));
+  bytes.set(new TextEncoder().encode("data"), 36);
   for (const [i, v] of [
     [4, 36 + n * 4],
     [16, 16],
