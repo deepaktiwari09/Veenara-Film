@@ -1,3 +1,7 @@
+# v0.59.0 — Precision Editing
+
+- Preview and apply ripple, roll, slip, slide, blade, insert and overwrite edits with frame snapping and protected source boundaries.
+
 # v0.58.0 — Timeline Pro
 
 - Arrange simultaneous video and audio lanes with independent timing, visibility, locks, gain and opacity. Preserve layers in preview, export and portable projects.

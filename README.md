@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Precision Editing
+
+Open Trim in the timeline toolbar. Ripple changes a selected source boundary; roll moves its outgoing cut; slip shifts its source window; slide adjusts both neighbors. Extra source frames must be available. Blade, insert and overwrite use absolute frames with optional snapping. Insert pushes following V1 shots; overwrite replaces the requested interval and extends the tail if needed. Review the resulting source ranges before applying. Other lanes remain at their original times.
+
 ## Timeline Pro
 
 Click the V/A count next to the timeline selector. Add video lanes and insert independent copies of generated or imported shots at a frame. V1 defines the output length. Shots on one lane cannot overlap; stack lanes for simultaneous playback. Adjust opacity, position, order, locking, visibility and embedded audio mute. Use Catalog to import audio, then duplicate, position and mix audio lanes here. No fixed lane limit; practical capacity depends on memory and decoding throughput.

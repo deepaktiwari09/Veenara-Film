@@ -106,6 +106,7 @@ import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
+import { PrecisionEditor } from "./PrecisionEditor";
 import { layers } from "./engine/runtime";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
@@ -789,7 +790,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy ? ["Timeline Pro"] : []),
+        ...(!busy ? ["Timeline Pro", "Precision Editing"] : []),
         ...(!busy && !p.locks?.includes("Audio")
           ? [
               "Sound Director",
@@ -2404,6 +2405,13 @@ function Studio({
               >
                 V{1 + (t.video?.length ?? 0)} · A{t.tracks?.length ?? 0}
               </button>
+              <button
+                title="Precision Editing"
+                disabled={!!busy}
+                onClick={() => openModal("Precision Editing")}
+              >
+                Trim
+              </button>
               <i />
               <button
                 title="Move left"
@@ -2548,6 +2556,15 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Precision Editing" ? (
+            <PrecisionEditor
+              t={t}
+              index={index}
+              frame={frame}
+              save={(clips, at) => {
+                if (edit((_, __, t) => (t.clips = clips), at)) D("");
               }}
             />
           ) : modal === "Timeline Pro" ? (
