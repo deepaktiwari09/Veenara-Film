@@ -1,3 +1,7 @@
+# v0.69.0 — AI Editor
+
+- Assemble alternative cuts from local editing instructions or validated Video Agent plans. Preview pacing, order and trims before creating independent timelines.
+
 # v0.68.0 — Audio Timeline
 
 - Inspect waveforms, synchronize transients and edit fades and gain automation with full-mix audition.

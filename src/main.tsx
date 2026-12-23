@@ -107,6 +107,7 @@ import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { AudioTimeline } from "./AudioTimeline";
 import { TimelinePro } from "./TimelinePro";
+import { AIEditor } from "./AIEditor";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
 import { GradeFilter, ColorStudio } from "./ColorStudio";
@@ -816,6 +817,7 @@ function Studio({
               "Compositing Studio",
               "Precision Editing",
               "Sequence Manager",
+              "AI Editor",
               "Keyframe Studio",
               "Speed Studio",
               "Graphics Studio",
@@ -1627,6 +1629,20 @@ function Studio({
                         }}
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
+                      <button
+                        disabled={
+                          !!busy ||
+                          p.locks?.some(
+                            (k) =>
+                              k === "Timing" ||
+                              k === "Sequence" ||
+                              k === "Audio",
+                          )
+                        }
+                        onClick={() => openModal("AI Editor")}
+                      >
+                        AI Editor
+                      </button>
                       <button
                         disabled={!!busy || p.locks?.includes("Audio")}
                         onClick={() => openModal("Audio Timeline")}
@@ -2830,6 +2846,28 @@ function Studio({
               }
               save={(keys) => {
                 if (edit((_, __, ___, c) => (c.keys = keys))) D("");
+              }}
+            />
+          ) : modal === "AI Editor" ? (
+            <AIEditor
+              t={t}
+              prefs={prefs}
+              save={(cut) => {
+                if (
+                  edit((_, p) => {
+                    if (
+                      p.locks?.some(
+                        (k) =>
+                          k === "Timing" || k === "Sequence" || k === "Audio",
+                      )
+                    )
+                      throw Error("Unlock timing, sequence and audio first");
+                    p.timelines.push(cut);
+                  }, 0)
+                ) {
+                  T(p.timelines.length);
+                  D("");
+                }
               }}
             />
           ) : modal === "Sequence Manager" ? (
