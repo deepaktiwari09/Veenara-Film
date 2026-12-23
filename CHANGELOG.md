@@ -1,3 +1,7 @@
+# v0.45.0 — Seamless Continuation
+
+- Preview and extend generated clips without restarting poses, prop physics or world animation. Preserve original motion timing and coast camera movement into the tail.
+
 # v0.44.0 — Component Locks
 
 - Manage shot and timeline-wide component protection from the inspector. Separate lighting from environment locks and presets while preserving older lock coverage.

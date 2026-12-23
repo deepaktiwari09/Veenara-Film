@@ -1,4 +1,4 @@
-import type { Scene } from "./scene";
+import { coast, type Scene } from "./scene";
 import type { pose } from "./stage";
 import { compose } from "./director";
 import { flightView } from "./flight";
@@ -25,15 +25,15 @@ export function cameraView(s: Scene, p: ReturnType<typeof pose>) {
       magnification = 2.5 / (p.scale * (s.propScale ?? 1));
       break;
   }
-  const u = p.frame / Math.max(1, s.frames - 1);
-  const t =
+  const t = coast(s, p.frame, (u) =>
     s.moveEase === "Linear"
       ? u
       : s.moveEase === "Ease in"
         ? u * u
         : s.moveEase === "Ease out"
           ? u * (2 - u)
-          : u * u * (3 - 2 * u);
+          : u * u * (3 - 2 * u),
+  );
   const strength = s.moveAmount ?? 1,
     phase = t * Math.PI * 2;
   let roll = s.roll ?? 0,

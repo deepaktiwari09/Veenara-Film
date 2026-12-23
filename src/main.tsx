@@ -99,6 +99,8 @@ import { ClipGenerator } from "./ClipGenerator";
 import { Variations } from "./Variations";
 import { FeedbackStudio } from "./FeedbackStudio";
 import { ComponentLocks } from "./ComponentLocks";
+import { ExtendStudio } from "./ExtendStudio";
+import { extend } from "./timing";
 import { request as revisionRequest } from "./feedback";
 import { useTake as applyTake } from "./takes";
 import { PrecisionTiming } from "./PrecisionTiming";
@@ -781,7 +783,7 @@ function Studio({
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
-          ? ["Precision Timing"]
+          ? ["Precision Timing", ...(!c.media ? ["Seamless Continuation"] : [])]
           : []),
         ...(!busy && !p.locks?.includes("Sequence")
           ? [
@@ -1690,7 +1692,12 @@ function Studio({
                         className="shot"
                         onClick={() =>
                           edit((_, __, ___, c) =>
-                            revise(c, v.scene, "Restore", [v.start, v.end]),
+                            revise(
+                              c,
+                              { ...v.scene, sourceSpan: v.scene.sourceSpan },
+                              "Restore",
+                              [v.start, v.end],
+                            ),
                           )
                         }
                       >
@@ -2111,6 +2118,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Timing" && !c.media && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("Seamless Continuation")}
+                            >
+                              Seamless Continuation
+                            </button>
+                          )}
                           {g === "Timing" && (
                             <button
                               disabled={!!busy}
@@ -2205,6 +2220,7 @@ function Studio({
                           {groups[g]
                             .filter(
                               (k) =>
+                                k !== "sourceSpan" &&
                                 !Object.hasOwn(anatomy, k) &&
                                 !Object.hasOwn(rig, k) &&
                                 !Object.hasOwn(expression, k) &&
@@ -2400,7 +2416,21 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Component Locks" ? (
+          {modal === "Seamless Continuation" ? (
+            <ExtendStudio
+              timeline={t}
+              index={index}
+              apply={(extra) => {
+                if (
+                  edit(
+                    (_, __, t) => extend(t, index, extra),
+                    offset + length(c),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Component Locks" ? (
             <ComponentLocks
               project={p}
               timeline={t}

@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Seamless Continuation
+
+Under Timing, preview the last 15 frames and extend a generated clip. Trimmed source frames return first. Beyond the original duration, walking, gestures, physics, lighting and weather continue on the same source clock. Travel and camera progress coast from their final velocity. Captions finish on their original schedule and end fades move to the new end. Each extension creates a revision.
+
 ## Component Locks
 
 Open Component Locks in the inspector. Protect the current shot or apply individual changes across the timeline. Mixed groups show the protected count. Project-wide locks are inherited from Memory. Lighting controls, including exposure and the light rig, are independent of the environment. Older environment locks migrate to protect both. Timing protects trims as well as duration. Project Audio also protects track placement.

@@ -35,7 +35,10 @@ export function lightAt(s: Scene, f: number, p: Position) {
     color = sun.color;
   }
   if (s.lightRig === "Sweep")
-    x += Math.sin((2 * Math.PI * f) / Math.max(1, s.frames - 1)) * 320;
+    x +=
+      Math.sin(
+        (2 * Math.PI * f) / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
+      ) * 320;
   if (s.lightRig === "Prop") {
     if (s.prop === "None" || s.interaction === "High five") return null;
     x = actorX + p.propX * p.scale;

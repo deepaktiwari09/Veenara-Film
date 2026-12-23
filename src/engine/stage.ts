@@ -1,4 +1,4 @@
-import { fps, type Scene } from "./scene";
+import { coast, fps, type Scene } from "./scene";
 import { skeleton } from "./rig";
 import { cameraView, rotatePoint } from "./camera";
 import { contact } from "./interaction";
@@ -30,7 +30,7 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   return { ...current, obstacle: obstacle ?? null };
 }
 function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
-  const u = f / Math.max(1, s.frames - 1),
+  const u = coast(s, f),
     t = f / fps;
   const z =
     Math.min(h / 540, w / 410) *

@@ -33,8 +33,11 @@ export function sound(t: Pick<Runtime, "clips">) {
     for (let i = start * samplesPerFrame; i < end * samplesPerFrame; i++) {
       const sec = i / sampleRate,
         phase = sec * 2 * Math.PI,
-        u = i / (s.frames * samplesPerFrame),
-        age = sec - (s.frames / fps) * (s.action === "Raise" ? 0.54 : 0.12);
+        u = Math.min(1, i / ((s.sourceSpan ?? s.frames) * samplesPerFrame)),
+        age =
+          sec -
+          ((s.sourceSpan ?? s.frames) / fps) *
+            (s.action === "Raise" ? 0.54 : 0.12);
       const bed =
         0.16 * Math.sin(hz * phase) + 0.1 * Math.sin((hz * 1.5 + 0.25) * phase);
       const ping =

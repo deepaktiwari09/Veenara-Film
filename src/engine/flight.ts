@@ -73,7 +73,7 @@ export function flightView(s: Scene, f: number, w: number, h: number) {
     Math.max(
       0,
       (f + (s.flightOffset ?? 0)) /
-        Math.max(1, (s.flightFrames ?? s.frames) - 1),
+        Math.max(1, (s.flightFrames ?? s.sourceSpan ?? s.frames) - 1),
     ),
   );
   const t = u * u * (3 - 2 * u),

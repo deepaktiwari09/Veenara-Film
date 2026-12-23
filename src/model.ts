@@ -98,7 +98,7 @@ export const groups = {
     ...(Object.keys(lens) as (keyof typeof lens)[]),
   ],
   Story: ["title", "prompt", "script", "caption"],
-  Timing: ["frames"],
+  Timing: ["frames", "sourceSpan"],
   Audio: ["volume"],
 } satisfies Record<string, (keyof Scene)[]>;
 export type Group = keyof typeof groups;

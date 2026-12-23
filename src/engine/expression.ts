@@ -46,7 +46,8 @@ export function faceAt(s: Scene, f: number) {
   if (s.lipMode === "Audio") mouth = parseInt(s.lipFrames?.[f] ?? "0", 16) / 15;
   if (s.lipMode === "Script") {
     const text = s.script.trim();
-    const ch = text[Math.floor((f * text.length) / s.frames)] ?? " ";
+    const ch =
+      text[Math.floor((f * text.length) / (s.sourceSpan ?? s.frames))] ?? " ";
     mouth = /[\s,.!?।]/u.test(ch)
       ? 0
       : /[bpm]/i.test(ch)

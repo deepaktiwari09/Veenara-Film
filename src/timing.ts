@@ -3,6 +3,27 @@ import { fps, samplesPerFrame } from "./engine/scene";
 export function narrationFrames(samples: number) {
   return Math.ceil(samples / samplesPerFrame);
 }
+export function extend(t: Timeline, index: number, extra: number) {
+  const c = t.clips[index],
+    end = c.end + extra;
+  if (
+    !Number.isSafeInteger(extra) ||
+    extra < 1 ||
+    end > 18000 ||
+    total(t.clips) + extra > 18000
+  )
+    throw Error("Invalid extension length");
+  if (c.media) throw Error("Use trim controls for imported clips");
+  revise(
+    c,
+    {
+      frames: Math.max(c.scene.frames, end),
+      sourceSpan: c.scene.sourceSpan ?? c.scene.frames,
+    },
+    "Seamless extension",
+    [c.start, end],
+  );
+}
 export function targetFrames(
   t: Timeline,
   index: number,

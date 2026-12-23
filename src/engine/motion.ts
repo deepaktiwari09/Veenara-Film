@@ -1,5 +1,5 @@
 import type { Painter } from "./animation";
-import { fps, type Scene } from "./scene";
+import { coast, fps, type Scene } from "./scene";
 export type Key = { frame: number; x: number; y: number; wrist: number };
 export function keys(raw = ""): Key[] {
   return raw
@@ -53,7 +53,7 @@ export function interpolate(
 }
 export function motionAt(s: Scene, f: number, px: number, hand: number) {
   const t = (f / fps) * (s.tempo ?? 1),
-    u = f / Math.max(1, s.frames - 1);
+    u = Math.min(1, coast(s, f));
   const run = s.gait === "Run",
     moving = run || s.gait === "Walk",
     blend = s.blend ?? 1;
@@ -63,8 +63,8 @@ export function motionAt(s: Scene, f: number, px: number, hand: number) {
   const key = interpolate(list, f, s);
   const lag = s.secondary ?? 0;
   const past = lag ? interpolate(list, Math.max(0, f - 4), s) : key;
-  const travel = progress(u, s);
-  const previous = progress(Math.max(0, f - 4) / Math.max(1, s.frames - 1), s);
+  const travel = coast(s, f, (u) => progress(u, s));
+  const previous = coast(s, Math.max(0, f - 4), (u) => progress(u, s));
   const drift = (past.x - key.x + (previous - travel) * (s.travel ?? 0)) * lag;
   const inertia =
     lag * Math.sin((t - 0.15) * 5) * 0.055 + Math.tanh(drift / 50) * 0.18;

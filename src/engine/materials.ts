@@ -87,7 +87,10 @@ export function surfaceDetail(c: Painter, s: Scene, f: number) {
     c.opacity(1 - rough * 0.86);
     const offset =
       s.lightRig === "Sweep"
-        ? 12 * Math.sin((2 * Math.PI * f) / Math.max(1, s.frames - 1))
+        ? 12 *
+          Math.sin(
+            (2 * Math.PI * f) / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
+          )
         : 0;
     c.line(-9 + offset, -17, -15 + offset, 2, 2 + rough * 8, "#ffffffee");
     if (s.finish === "Metal")

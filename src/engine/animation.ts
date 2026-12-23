@@ -478,8 +478,8 @@ export function overlay(
   s: Readonly<Scene>,
   f: number,
 ) {
-  if (s.caption && s.script.trim()) {
-    const u = f / Math.max(1, s.frames - 1);
+  if (s.caption && s.script.trim() && f < (s.sourceSpan ?? s.frames)) {
+    const u = f / Math.max(1, (s.sourceSpan ?? s.frames) - 1);
     const words = s.script.trim().split(/\s+/),
       start = Math.floor(u * 0.999 * Math.ceil(words.length / 4)) * 4;
     const text = words.slice(start, start + 4).join(" ");

@@ -300,6 +300,7 @@ export const materials = {
   physicalMaterial: z.boolean().optional(),
 };
 export const schema = z.strictObject({
+  sourceSpan: z.int().min(1).max(18000).optional(),
   ...lens,
   ...materials,
   ...lighting,
@@ -345,6 +346,20 @@ export const schema = z.strictObject({
   caption: z.boolean(),
 });
 export type Scene = z.infer<typeof schema>;
+// Preserve original timing and carry the last sampled velocity into a bounded coast.
+export function coast(
+  s: Scene,
+  f: number,
+  ease: (u: number) => number = (u) => u,
+) {
+  const end = (s.sourceSpan ?? s.frames) - 1;
+  if (end <= 0) return 0;
+  if (f <= end) return ease(f / end);
+  const last = ease(1),
+    speed = last - ease(1 - 1 / end);
+  const limit = Math.min(18, Math.max(1, end * 0.25));
+  return last + speed * limit * (1 - (1 - 1 / limit) ** (f - end));
+}
 
 export const fps = 30;
 export const sampleRate = 48000;
