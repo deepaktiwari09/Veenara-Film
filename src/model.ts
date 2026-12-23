@@ -224,22 +224,109 @@ export function revise(
   c.versions.push({ scene: c.scene, start: c.start, end: c.end, note });
   Object.assign(c, { scene, start, end });
 }
+const shot = z.strictObject({
+  title: schema.shape.title.optional(),
+  prompt: z.string().optional(),
+  script: z.string().optional(),
+  frames: schema.shape.frames.optional(),
+  setting: schema.shape.setting.optional(),
+  camera: schema.shape.camera.optional(),
+  mood: schema.shape.mood.optional(),
+  action: schema.shape.action.optional(),
+  prop: schema.shape.prop.optional(),
+});
 export const proposal = z.strictObject({
   message: z.string(),
   patch: schema.partial().optional(),
   script: z.string().optional(),
-  shots: z.array(schema.partial()).max(50).optional(),
+  shots: z.array(shot).max(50).optional(),
+  assets: z
+    .array(
+      z.strictObject({
+        kind: z.enum(["Character", "Environment", "Prop", "Clip"]),
+        name: z.string().min(1),
+        look: schema.partial(),
+      }),
+    )
+    .max(20)
+    .optional(),
+  episodes: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        script: z.string(),
+        shots: z.array(shot).min(1).max(50),
+      }),
+    )
+    .max(12)
+    .optional(),
+  edits: z
+    .array(
+      z.strictObject({
+        operation: z.enum(["split", "move", "trim", "duplicate", "remove"]),
+        index: z.int().min(0),
+        to: z.int().min(0).optional(),
+        start: z.int().min(0).optional(),
+        end: z.int().min(1).optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
 });
 export function apply(
   t: Timeline,
   c: Clip,
   p: z.infer<typeof proposal>,
   note: string,
+  project?: Project,
 ) {
   if (p.patch) revise(c, p.patch, note);
   if (p.script !== undefined) t.script = p.script;
   for (const shot of p.shots ?? [])
     t.clips.push(clip(schema.parse({ ...c.scene, ...shot })));
+  for (const edit of p.edits ?? []) {
+    const { operation, index, to, start, end } = edit;
+    const target = t.clips[index];
+    if (!target) throw Error("Unknown edit index");
+    switch (operation) {
+      case "move":
+        if (to === undefined || to >= t.clips.length)
+          throw Error("Invalid destination");
+        t.clips.splice(to, 0, ...t.clips.splice(index, 1));
+        break;
+      case "split":
+        if (start === undefined || start <= 0 || start >= length(target))
+          throw Error("Invalid split point");
+        split(t.clips, total(t.clips.slice(0, index)) + start);
+        break;
+      case "trim":
+        revise(target, {}, note, [start ?? target.start, end ?? target.end]);
+        break;
+      case "duplicate":
+        t.clips.splice(index + 1, 0, { ...structuredClone(target), id: id() });
+        break;
+      case "remove":
+        if (target.locks.length || t.clips.length === 1)
+          throw Error("Can't remove a locked or last clip");
+        t.clips.splice(index, 1);
+        break;
+    }
+  }
+  if (project) {
+    for (const a of p.assets ?? [])
+      project.assets.push({
+        name: a.name,
+        kind: a.kind,
+        scene: schema.parse({ ...c.scene, ...a.look }),
+      });
+    for (const e of p.episodes ?? [])
+      project.timelines.push({
+        name: e.name,
+        ratio: t.ratio,
+        script: e.script,
+        clips: e.shots.map((s) => clip(schema.parse({ ...c.scene, ...s }))),
+      });
+  }
 }
 export function check(t: Timeline) {
   const issues: { frame: number; message: string }[] = [];

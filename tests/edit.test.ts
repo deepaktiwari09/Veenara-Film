@@ -10,6 +10,32 @@ import {
   apply,
 } from "../src/model";
 import { sound } from "../src/render";
+import { pack, unpack } from "../src/pack";
+test("Series and edits survive a validated portable project round trip", async () => {
+  const p = project("Science"),
+    t = p.timelines[0];
+  apply(
+    t,
+    t.clips[0],
+    proposal.parse({
+      message: "ok",
+      assets: [{ kind: "Character", name: "Sky", look: { actor: "Sky" } }],
+      episodes: [{ name: "Gravity", script: "Fall", shots: [{ frames: 90 }] }],
+      edits: [
+        { operation: "split", index: 0, start: 90 },
+        { operation: "move", index: 1, to: 0 },
+      ],
+    }),
+    "test",
+    p,
+  );
+  const blob = await pack(p);
+  const copy = await unpack(blob);
+  assert.deepEqual(copy, p);
+  assert.equal(copy.timelines[0].clips[0].start, 90);
+  assert.equal(copy.timelines[1].clips[0].end, 90);
+  await assert.rejects(unpack(blob.slice(0, -1)));
+});
 import { spawnSync } from "node:child_process";
 test("FFmpeg decodes an exact eight-second stereo preview", () => {
   const wav = sound(project("demo").timelines[0]);

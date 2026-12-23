@@ -74,6 +74,7 @@ const fresh = (): Library => ({
   global: [],
 });
 import { get } from "idb-keyval";
+import { pack, unpack } from "./pack";
 import { importMovie, mix, storeTrack } from "./media";
 import type { Media } from "./model";
 function Movie({
@@ -282,8 +283,10 @@ function Studio({ initial }: { initial: Library }) {
       future.current = [];
       store(l);
       jump(at);
+      return true;
     } catch (e) {
       S(String(e));
+      return false;
     }
   }
   function undo(back: boolean) {
@@ -472,7 +475,8 @@ function Studio({ initial }: { initial: Library }) {
     B(label);
     S("");
     try {
-      S(await fn());
+      const message = await fn();
+      if (message) S(message);
     } catch (e) {
       S(String(e));
     } finally {
@@ -480,15 +484,21 @@ function Studio({ initial }: { initial: Library }) {
     }
   }
   function accept(d: NonNullable<typeof draft>) {
-    if (d.base !== current.current || d.clip !== c.id) {
+    if (
+      d.base !== current.current ||
+      d.clip !== `${selection.current}/${c.id}`
+    ) {
       S("Selection or project changed. Request a fresh revision.");
       return;
     }
-    edit((_, p, t, c) => {
-      apply(t, c, d.data, d.note);
-      p.chat.push(d.note, d.data.message);
-      c.notes.push(d.note);
-    });
+    if (
+      !edit((_, p, t, c) => {
+        apply(t, c, d.data, d.note, p);
+        p.chat.push(d.note, d.data.message);
+        c.notes.push(d.note);
+      })
+    )
+      return;
     R(null);
     Q("");
   }
@@ -499,20 +509,33 @@ function Studio({ initial }: { initial: Library }) {
       timeline: t.name,
       ratio: t.ratio,
       script: t.script,
-      shots: cs.map((c) => c.scene.title),
+      shots: cs.map((c, index) => ({
+        index,
+        title: c.scene.title,
+        start: c.start,
+        end: c.end,
+        locks: c.locks,
+      })),
+      series: p.timelines.map((e) => e.name),
+      selectedIndex: index,
+      playhead: frame,
+      sourceFrame: local,
+      notes: c.notes,
+      quality: check(t),
       selected: s,
       locks: c.locks,
       assets: p.assets.map((a) => a.scene),
       history: p.chat.slice(-6),
       note,
     };
-    const request = `You are Video Agent. Respond only in JSON matching this schema. No files, tools, markdown or terminal actions. Brainstorm via message. Return patch for the selected shot, script for timeline writing, shots only to append new scenes. Preserve locks. 30fps. ${JSON.stringify(z.toJSONSchema(proposal))}\n${JSON.stringify(context)}`;
+    const request = `You are Video Agent. Respond only in JSON matching this schema. No files, tools, markdown or terminal actions. Brainstorm via message. Return patch for the selected shot, script for timeline writing, shots only to append new scenes. Assets save reusable looks; episodes create timelines. Return edits sequentially after appending shots. Use zero-based indices, move to final index, split start relative to trimmed shot, trim start and exclusive end in source frames. Omit unused properties. Preserve locks. 30fps. ${JSON.stringify(z.toJSONSchema(proposal))}\n${JSON.stringify(context)}`;
+    const target = `${selection.current}/${c.id}`;
     task("Thinking…", async () => {
       const raw = await invoke<string>("agent", { ...prefs, prompt: request });
       const data = proposal.parse(
         JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)),
       );
-      const d = { data, base: lib, clip: c.id, note };
+      const d = { data, base: lib, clip: target, note };
       if (prefs.mode === "Autonomous") accept(d);
       else R(d);
       return "";
@@ -1266,6 +1289,54 @@ function Studio({ initial }: { initial: Library }) {
             </>
           ) : (
             <>
+              {modal === "Projects" && (
+                <>
+                  <button
+                    disabled={!!busy}
+                    onClick={async () => {
+                      D("");
+                      try {
+                        const url = URL.createObjectURL(await pack(p));
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = p.name + ".vagent";
+                        link.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                      } catch (e) {
+                        S(String(e));
+                      }
+                    }}
+                  >
+                    Pack current project with media
+                  </button>
+                  <label>
+                    Open copy
+                    <input
+                      type="file"
+                      accept=".vagent"
+                      disabled={!!busy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        D("");
+                        B("Restoring…");
+                        try {
+                          const restored = await unpack(file);
+                          if (current.current !== lib)
+                            throw Error("Library changed, try again");
+                          edit((l) => l.projects.push(restored), 0);
+                          reset();
+                          P(lib.projects.length);
+                        } catch (e) {
+                          S(String(e));
+                        } finally {
+                          B("");
+                        }
+                      }}
+                    />
+                  </label>
+                </>
+              )}
               {modal === "Projects" &&
                 lib.projects.map((x, i) => (
                   <button
