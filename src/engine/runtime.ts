@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { captions } from "./captions";
 import { graphic } from "./graphics";
 import { compositeSettings } from "./compositing";
 import { remap, sourceAt } from "./remap";
@@ -84,6 +85,7 @@ export const runtimeSchema = z
     master: mastering.optional(),
     video: z.array(videoLane).optional(),
     graphics: z.array(graphic).optional(),
+    captions: captions.optional(),
     tracks: z.array(
       source.extend({
         at: frame,

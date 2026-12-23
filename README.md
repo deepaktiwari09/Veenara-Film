@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Caption Studio
+
+Catalog → Caption Studio builds lines from timed voice cues or shot scripts. Matching recording word markers drive highlighting; other text uses estimated timing. This is script alignment, not transcription. Edit lines, start and exclusive end frames, direction, font, size, weight, position and colors. Text uses local system fonts and Unicode word segmentation. Editing a line redistributes its word timing. Restore shot captions to return to the original scene settings.
+
 ## Graphics Studio
 
 Catalog → Graphics Studio adds timed titles, lower thirds and callouts above video lanes. Set entry motion, copy, colors, placement, target and duration. Scrub the preview before applying. Supply a template name to reuse the design on other project timelines at the playhead. Select an existing graphic to revise it, or remove entries and save the list.

@@ -113,6 +113,13 @@ export function enforce(before: Project, after: Project) {
   before.timelines.forEach((t, i) => {
     const next = after.timelines[i];
     if (
+      (locks.includes("Story") ||
+        locks.includes("Script") ||
+        t.clips.some((c) => c.locks.includes("Story"))) &&
+      different(t.captions, next?.captions)
+    )
+      deny("Captions");
+    if (
       (locks.includes("Story") || locks.includes("Sequence")) &&
       different(t.graphics, next?.graphics)
     )

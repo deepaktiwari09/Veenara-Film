@@ -11,6 +11,7 @@ export function compile(t: Timeline) {
     ...(t.master ? { master: t.master } : {}),
     ...(t.video ? { video: t.video } : {}),
     ...(t.graphics ? { graphics: t.graphics } : {}),
+    ...(t.captions ? { captions: t.captions } : {}),
     name: t.name,
     ratio: t.ratio,
     clips: t.clips.map(({ scene, start, end, media, keys, timeMap }) => ({
@@ -52,6 +53,7 @@ export async function importScene(
       master: t.master,
       video: t.video,
       graphics: t.graphics,
+      captions: t.captions,
       script: t.clips.map((c) => c.scene.script).join("\n"),
       clips: t.clips.map((c) => ({ ...clip(c.scene), ...c })),
     },

@@ -107,6 +107,7 @@ import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
+import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
 import { KeyframeStudio } from "./KeyframeStudio";
 import { SpeedStudio } from "./SpeedStudio";
 import { sourceAt } from "./engine/remap";
@@ -816,6 +817,7 @@ function Studio({
               "Keyframe Studio",
               "Speed Studio",
               "Graphics Studio",
+              "Caption Studio",
               ...(!c.media &&
               !c.locks.includes("Camera") &&
               !p.locks?.includes("Camera")
@@ -1623,6 +1625,12 @@ function Studio({
                       <p>Video appends a shot. Audio starts at the playhead.</p>
                       <button
                         disabled={!!busy}
+                        onClick={() => openModal("Caption Studio")}
+                      >
+                        Caption Studio
+                      </button>
+                      <button
+                        disabled={!!busy}
                         onClick={() => openModal("Graphics Studio")}
                       >
                         Graphics Studio
@@ -2020,7 +2028,7 @@ function Studio({
                         <Frame
                           backend={prefs.renderer}
                           cut={{ clips: cs, index, output: outputFrame }}
-                          s={scene}
+                          s={t.captions ? { ...scene, caption: false } : scene}
                           f={local}
                           ratio={t.ratio}
                           width={t.ratio === "9:16" ? 540 : 1120}
@@ -2074,6 +2082,13 @@ function Studio({
                     ratio={t.ratio}
                   />
                 ) : null}
+                {t.captions && (
+                  <CaptionLayer
+                    data={t.captions}
+                    frame={frame}
+                    ratio={t.ratio}
+                  />
+                )}
               </Stage>
               <header>
                 <button
@@ -2708,6 +2723,14 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Caption Studio" ? (
+            <CaptionStudio
+              t={t}
+              frame={frame}
+              save={(data) => {
+                if (edit((_, __, t) => (t.captions = data))) D("");
               }}
             />
           ) : modal === "Graphics Studio" ? (

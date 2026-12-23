@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { paintCaptions } from "./engine/captions";
 import { paintGraphics, entrance } from "./engine/graphics";
 import { maskAt } from "./engine/compositing";
 import { sourceAt } from "./engine/remap";
@@ -27,6 +28,7 @@ export async function render(
     canvas = document.createElement("canvas"),
     n = total(t.clips);
   if (n > 18000) throw Error("Export up to ten minutes at a time");
+  if (t.captions) for (const c of t.clips) c.scene.caption = false;
   [canvas.width, canvas.height] = sizes[t.ratio];
   const reader = new Reader();
   const readers = new Map<number, Reader>();
@@ -48,6 +50,7 @@ export async function render(
       );
       const stack = layers(t.video, frame);
       const layered =
+        t.captions ||
         stack.length ||
         c.keys?.length ||
         c.timeMap ||
@@ -90,6 +93,7 @@ export async function render(
           );
         }
         if (t.graphics) paintGraphics(canvas, t.graphics, frame);
+        if (t.captions) paintCaptions(canvas, t.captions, frame);
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
         if (!layered) cache.put(key, data);
       }

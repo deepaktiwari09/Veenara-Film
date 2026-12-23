@@ -1,3 +1,7 @@
+# v0.66.0 — Caption Studio
+
+- Generate editable captions from scripts and voice cues with multilingual text shaping, word highlighting, style controls and timed export.
+
 # v0.65.0 — Graphics Studio
 
 - Create animated titles, lower thirds and pointer callouts with editable timing and reusable project templates.

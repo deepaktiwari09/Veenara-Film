@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { captions } from "./engine/captions";
 import { graphic, template } from "./engine/graphics";
 import { remap } from "./engine/remap";
 import { curve } from "./engine/curves";
@@ -108,6 +109,7 @@ const projectData = z.object({
         master: mastering.optional(),
         video: z.array(videoLane).optional(),
         graphics: z.array(graphic).optional(),
+        captions: captions.optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(
