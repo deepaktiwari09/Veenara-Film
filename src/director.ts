@@ -8,6 +8,11 @@ export const performerSchema = z.object({
   blinks: z.boolean(),
 });
 export const directorSchema = z.object({
+  width: z.number().min(0).max(2).optional(),
+  units: z.number().min(40).max(300).optional(),
+  occlusion: z.number().min(0).max(1).optional(),
+  roomScale: z.number().min(0.25).max(3).optional(),
+  wet: z.number().min(0).max(1).optional(),
   bed: z
     .enum([
       "Auto",

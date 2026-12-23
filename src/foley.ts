@@ -6,6 +6,8 @@ import { performer } from "./director";
 import { faceAt } from "./engine/expression";
 import { sway } from "./engine/wardrobe";
 import { opening } from "./engine/props";
+import { resolveWorld } from "./engine/world";
+import { obstruction } from "./spatial";
 export const buses = [
   "environment",
   "body",
@@ -65,7 +67,8 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       environment,
       surface,
       floor_y: 0,
-      reverb: s.room && s.room !== "Outside" ? 0.25 : 0.08,
+      reverb: t.director?.wet ?? (s.room && s.room !== "Outside" ? 0.25 : 0.08),
+      room_scale: t.director?.roomScale ?? 1,
     };
     const profile =
       t.director?.performers.find((a) => a.name === s.actor) ??
@@ -129,6 +132,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       voice: s.prop === "Fan" ? "motor" : "reaction",
       activation: 0.25,
     };
+    const blockers = resolveWorld(s.world ?? []);
     for (let f = c.start; f < c.end; f++, frame++) {
       const p = pose(s, f, w, h),
         v = cameraView(s, p);
@@ -141,21 +145,37 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
         value = 0,
         state = "",
       ) {
-        const dx = x - v.x,
+        const dx = x - (v.x - p.pan),
           dy = y + v.y,
           distance = Math.hypot(dx, dy, depth - z);
-        const pan = Math.min(1, Math.max(-1, (dx * v.z * 2) / w));
+        const pan = Math.min(
+          1,
+          Math.max(
+            -1,
+            ((dx * Math.cos(v.angle) + dy * Math.sin(v.angle)) *
+              v.z *
+              2 *
+              (t.director?.width ?? 1)) /
+              w,
+          ),
+        );
+        const blocked = name.startsWith("@")
+          ? 0
+          : obstruction(blockers, [v.x - p.pan, -v.y, z], [x, y, depth]) *
+            (t.director?.occlusion ?? 0.85);
         lines.push(
           [
             frame,
             key,
             name,
-            ...[x, y, depth, distance, pan, 0, value].map((n) => n.toFixed(4)),
+            ...[x, y, depth, distance, pan, blocked, value].map((n) =>
+              n.toFixed(4),
+            ),
             state,
           ].join(","),
         );
       }
-      emit("@camera", v.x, -v.y, z, 50 * v.z);
+      emit("@camera", v.x - p.pan, -v.y, z, 50 * v.z);
       emit("@direction", Math.sin(v.angle), Math.cos(v.angle), -1, v.angle);
       if (c.media) continue;
       if (s.machinery && s.machinery !== "None")
@@ -291,6 +311,13 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
     csv: lines.join("\n"),
     cast,
     reactions,
-    config: { scenes, actors, emitters, units_per_meter: 100, seed, muted },
+    config: {
+      scenes,
+      actors,
+      emitters,
+      units_per_meter: t.director?.units ?? 100,
+      seed,
+      muted,
+    },
   };
 }

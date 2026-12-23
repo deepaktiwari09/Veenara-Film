@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { buses, trace } from "./foley";
 import { directorSchema } from "./director";
+import { acousticControls } from "./spatial";
 import { id, type Timeline, type Track } from "./model";
 import { storeTrack, decode } from "./media";
 import {
@@ -184,6 +185,45 @@ export function SoundDirector({
               }}
             />
           </label>
+        </details>
+        <details>
+          <summary>Spatial Audio</summary>
+          <p>
+            Camera-relative distance drives attenuation and Doppler. Foreground
+            obstacles filter the sound.
+          </p>
+          {acousticControls.map(([key, label, min, max, step, initial]) => (
+            <label key={key}>
+              {label} · {world[key] ?? (key === "wet" ? "Auto" : initial)}
+              <input
+                aria-label={key}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={world[key] ?? initial}
+                onChange={(e) => {
+                  configure({ ...world, [key]: +e.target.value });
+                  result(undefined);
+                }}
+              />
+            </label>
+          ))}
+          <button
+            onClick={() => {
+              configure({
+                ...world,
+                width: undefined,
+                units: undefined,
+                wet: undefined,
+                occlusion: undefined,
+                roomScale: undefined,
+              });
+              result(undefined);
+            }}
+          >
+            Reset acoustics
+          </button>
         </details>
         {buses.map((bus) => (
           <label key={bus}>

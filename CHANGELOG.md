@@ -1,3 +1,7 @@
+# v0.54.0 — Spatial Audio
+
+- Follow the moving camera with distance and Doppler, model foreground occlusion, and adjust stereo spread, room reflections and stage scale.
+
 # v0.53.0 — World Foley
 
 - Match ambience and surfaces to the scene. Drive material impacts from physics contacts and add machinery, fluid and interaction cues.
