@@ -73,6 +73,7 @@ import { Production } from "./ProductionStudio";
 import { BlenderStudio } from "./BlenderStudio";
 import { ComfyStudio } from "./ComfyStudio";
 import { HyperStudio } from "./HyperStudio";
+import { PluginStudio } from "./PluginStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -1597,6 +1598,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("Plugin System")}
+                  >
+                    Plugin System
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy}
@@ -3233,6 +3242,14 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "Plugin System" ? (
+            <PluginStudio
+              commit={(fn) => {
+                const ok = edit((_, p, t, c) => fn(p, t, c));
+                if (ok) D("");
+                return ok;
               }}
             />
           ) : modal === "HyperFrames Integration" ? (

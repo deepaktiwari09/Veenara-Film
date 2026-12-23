@@ -122,6 +122,12 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Plugin System
+
+Storyboard → Plugin System opens an editable Storm kit example. Install or load a local JSON package, then apply a named effect, append generator shots, or add assets and graphic templates to the project. Installed packages persist across windows. Edit the manifest and increase its integer version to update. Uninstalling leaves materialized edits intact.
+
+API 1 packages use a unique lowercase `id`, `name`, `version` and one or more of `effects`, `generators`, `assets`, `templates`. Effects use emitter settings. Generator shots substitute `$input` into `prompt` and apply optional scene `settings` after local generation. Asset settings overlay Studio defaults. Templates use Graphics Studio designs. [Schema and example](src/plugins.ts). Packages are declarative and do not run external scripts.
+
 ## MCP Platform
 
 Settings → MCP Platform → Prepare MCP server writes a self-contained stdio server and selects the client configuration. Install Node 22+ and merge the displayed `mcpServers` entry into your client. Restart the client after upgrading the server. For source builds run `npm run mcp` then `node gen/studio.mjs <shared-directory>`. No network listener or database access is needed.

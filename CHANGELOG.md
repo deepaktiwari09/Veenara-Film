@@ -1,3 +1,7 @@
+# v0.91.0 — Plugin System
+
+- Install and update declarative JSON plugins, apply custom effects, generate shot sequences and copy asset packs and graphic templates into projects.
+
 # v0.90.0 — MCP Platform
 
 - Prepare a Node stdio MCP server for external agents to discover, inspect, generate and edit validated runtime scenes in a shared directory.
