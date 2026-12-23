@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Story QA
+
+Quality Inspector checks the current script against the edit. Matching voice cues take priority over shot text; unmatched lines use a 150 wpm estimate. Review late hooks, repeated lines, causal gaps, long stretches with the same setup, rushed speech, stale boards and payoff coverage. These prompts guide creative review; they do not predict audience retention.
+
 ## Audio QA
 
 Quality Inspector measures integrated loudness and full-scale samples on the 48 kHz stereo mix. It flags silence, missing contributions, cue offsets above four frames and interrupted dialogue. Speech masking compares linked or voice-tagged tracks with other recording and video tracks before ducking, excluding synthesized effects. Audition flagged passages to judge intelligibility. The peak reading is sample peak, not true peak.

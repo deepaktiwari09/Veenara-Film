@@ -1,3 +1,7 @@
+# v0.75.0 — Story QA
+
+- Compare script beats with cues, boards and shot timing to review pacing, visual changes, hooks and payoff coverage.
+
 # v0.74.0 — Audio QA
 
 - Measure the stereo mix and flag clipping, loudness deviations, missing sounds, late dialogue and potential masking.
