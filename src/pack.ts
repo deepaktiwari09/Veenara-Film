@@ -6,6 +6,7 @@ import { boardsSchema } from "./boards";
 import { feedbackSchema } from "./feedback";
 import { cueSchema, voiceSchema } from "./voices";
 import { alignment } from "./align";
+import { directorSchema } from "./director";
 import {
   schema,
   groups,
@@ -93,6 +94,7 @@ const projectData = z.object({
         script: name,
         drafts: z.array(draftSchema).optional(),
         cues: z.array(cueSchema).optional(),
+        director: directorSchema.optional(),
         board: boardsSchema.optional(),
         tracks: z
           .array(

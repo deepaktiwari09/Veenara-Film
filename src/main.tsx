@@ -2483,15 +2483,16 @@ function Studio({
             <SoundDirector
               timeline={t}
               python={prefs.python}
-              save={(track) => {
+              save={(track, director) => {
                 if (
-                  edit(
-                    (_, __, t) =>
-                      (t.tracks = [
+                  edit((_, __, t) => {
+                    t.director = director;
+                    if (track)
+                      t.tracks = [
                         ...(t.tracks ?? []).filter((a) => !a.foley),
                         track,
-                      ]),
-                  )
+                      ];
+                  })
                 )
                   D("");
               }}

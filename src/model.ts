@@ -199,6 +199,7 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  director?: import("./director").Director;
   cues?: import("./voices").Cue[];
   board?: import("./boards").Panel[];
   drafts?: import("./writing").Draft[];

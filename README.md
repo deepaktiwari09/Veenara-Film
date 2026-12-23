@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Character Foley
+
+In Sound Director, select a performer and tune mass, shoes, clothing, exertion breaths and comic blinks. Footfalls follow landings from the animation’s gait; joint motion drives gestures, fabric and accessory sounds. Save settings independently or apply with the rendered mix.
+
 ## Sound Director
 
 Open Catalog → Sound Director. Choose active buses and a seed, render, inspect events and audition the pass before applying. The adapter samples evaluated actor, prop, camera and transition motion at 30 fps and runs the installed `~/.agents/skills/animate-true-shorts/scripts/foley` engine. Requires Python with NumPy and FFmpeg; configure Python in Settings. Each 0.5–120 second pass writes a fresh trace, cast, cue CSV, settings, 48 kHz stems, loudness report and mix under Documents/Video Agent Studio. The mix replaces the basic synth bed during playback and export. Existing tracks remain separate. Render a new pass after timing or motion changes.

@@ -3,6 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { buses, trace } from "./foley";
 import { id, type Timeline, type Track } from "./model";
 import { storeTrack, decode } from "./media";
+import {
+  performer,
+  performerSchema,
+  type Director,
+  type Performer,
+} from "./director";
 type Pass = { audio: string; report: string; path: string; events: string };
 export function SoundDirector({
   timeline: t,
@@ -11,15 +17,31 @@ export function SoundDirector({
 }: {
   timeline: Timeline;
   python: string;
-  save: (track: Track) => void;
+  save: (track: Track | undefined, director: Director) => void;
 }) {
-  const [muted, set] = useState<string[]>([]),
+  const [muted, set] = useState<string[]>(t.director?.muted ?? []),
+    [performers, update] = useState(() =>
+      [
+        ...new Set(t.clips.filter((c) => !c.media).map((c) => c.scene.actor)),
+      ].map(
+        (name) =>
+          t.director?.performers.find((a) => a.name === name) ??
+          performer(name),
+      ),
+    ),
+    [actor, pick] = useState(0),
     [loading, busy] = useState(false),
-    [seed, choose] = useState(42),
+    [seed, choose] = useState(t.director?.seed ?? 42),
     [message, report] = useState(""),
     [events, list] = useState(""),
     [file, result] = useState<File>(),
     [url, play] = useState("");
+  const current = performers[actor],
+    director = { performers, muted, seed };
+  function patch(change: Partial<Performer>) {
+    update(performers.map((a) => (a === current ? { ...a, ...change } : a)));
+    result(undefined);
+  }
   useEffect(() => {
     const uri = file ? URL.createObjectURL(file) : "";
     play(uri);
@@ -36,7 +58,7 @@ export function SoundDirector({
       const pass = await invoke<Pass>("direct_sound", {
         python,
         job: id(),
-        data: JSON.stringify(trace(t, muted, seed)),
+        data: JSON.stringify(trace({ ...t, director }, muted, seed)),
       });
       const audio = new File(
         [Uint8Array.from(atob(pass.audio), (c) => c.charCodeAt(0))],
@@ -71,6 +93,65 @@ export function SoundDirector({
             }}
           />
         </label>
+        {current && (
+          <details open>
+            <summary>Character Foley</summary>
+            <label>
+              Performer
+              <select
+                aria-label="Performer"
+                value={actor}
+                onChange={(e) => pick(+e.target.value)}
+              >
+                {performers.map((a, i) => (
+                  <option key={a.name} value={i}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mass · {current.mass} kg
+              <input
+                type="range"
+                min={5}
+                max={250}
+                value={current.mass}
+                onChange={(e) => patch({ mass: +e.target.value })}
+              />
+            </label>
+            {(["shoes", "fabric"] as const).map((k) => (
+              <label key={k}>
+                {k}
+                <select
+                  aria-label={k}
+                  value={current[k]}
+                  onChange={(e) => patch({ [k]: e.target.value })}
+                >
+                  {performerSchema.shape[k].options.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label>
+              Exertion breaths
+              <input
+                type="checkbox"
+                checked={current.breathing}
+                onChange={(e) => patch({ breathing: e.target.checked })}
+              />
+            </label>
+            <label>
+              Comic blinks
+              <input
+                type="checkbox"
+                checked={current.blinks}
+                onChange={(e) => patch({ blinks: e.target.checked })}
+              />
+            </label>
+          </details>
+        )}
         {buses.map((bus) => (
           <label key={bus}>
             {bus}
@@ -89,6 +170,9 @@ export function SoundDirector({
           </label>
         ))}
         <button onClick={() => void run()}>Render Foley</button>
+        <button onClick={() => save(undefined, director)}>
+          Save sound settings
+        </button>
       </fieldset>
       <div>
         <p style={{ overflowWrap: "anywhere" }} role="status">
@@ -107,7 +191,10 @@ export function SoundDirector({
               onClick={async () => {
                 busy(true);
                 try {
-                  save({ ...(await storeTrack(file, 0)), foley: true });
+                  save(
+                    { ...(await storeTrack(file, 0)), foley: true },
+                    director,
+                  );
                 } catch (e) {
                   report(String(e));
                 } finally {

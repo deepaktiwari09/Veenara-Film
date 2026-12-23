@@ -2,6 +2,9 @@ import { sizes, total, type Timeline } from "./model";
 import { pose } from "./engine/stage";
 import { cameraView } from "./engine/camera";
 import { bridge } from "./transition";
+import { performer } from "./director";
+import { faceAt } from "./engine/expression";
+import { sway } from "./engine/wardrobe";
 export const buses = [
   "environment",
   "body",
@@ -21,6 +24,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
   const [w, h] = sizes[t.ratio];
   const lines = ["frame,scene,source,x,y,z,distance,pan,blocked,value,state"];
   const scenes: Record<string, unknown> = {},
+    actors: Record<string, unknown> = {},
     emitters: Record<string, unknown> = {},
     cast: Record<string, unknown> = {};
   let frame = 0;
@@ -41,14 +45,44 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       floor_y: 0,
       reverb: s.room && s.room !== "Outside" ? 0.25 : 0.08,
     };
+    const profile =
+      t.director?.performers.find((a) => a.name === s.actor) ??
+      performer(s.actor);
+    const cloth =
+      profile.fabric === "Auto"
+        ? s.outfit === "Overalls"
+          ? "denim"
+          : s.outfit === "Uniform"
+            ? "leather"
+            : "cotton"
+        : profile.fabric;
+    actors[actor] = {
+      mass: profile.mass,
+      shoes: profile.shoes,
+      comic_blinks: profile.blinks,
+      wearables: {
+        elbow0: cloth,
+        elbow1: cloth,
+        chest: cloth,
+        accessory:
+          s.accessory === "Pendant"
+            ? "chain"
+            : s.accessory && s.accessory !== "None"
+              ? "cotton"
+              : "",
+      },
+    };
     cast[actor] = {
       species: "human",
       shoes: "boots",
       width: 1,
       height: 1,
       glasses: s.glasses,
-      hat: "none",
-      outfit: "cotton",
+      hat:
+        s.headwear === "Headphones"
+          ? "metal"
+          : (s.headwear?.toLowerCase() ?? "none"),
+      outfit: cloth,
     };
     emitters[prop] = {
       material: s.finish?.toLowerCase() ?? "metal",
@@ -87,12 +121,70 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       if (c.media) continue;
       const x = p.x - p.pan,
         y = -p.y;
-      emit(actor + ".root", x, y, 0, p.motion.inertia);
+      const m = p.motion,
+        face = faceAt(s, f),
+        angle = m.inertia + m.nod * 0.48 + m.swing * 0.045 + face.behavior.tilt;
+      const breath =
+        profile.breathing &&
+        ((face.behavior.mood === "Shocked" && face.behavior.raise > 0) ||
+          (m.moving && Math.sin(m.phase / (m.run ? 3 : 4)) > 0.85));
+      emit(actor + ".root", x, y, 0, angle);
+      const joint = (
+        part: string,
+        dx: number,
+        dy: number,
+        value = 0,
+        state = "",
+      ) =>
+        emit(
+          `${actor}.${part}`,
+          x + dx * p.scale,
+          y - dy * p.scale,
+          0,
+          value,
+          state,
+        );
+      joint(
+        "head",
+        face.behavior.dx + m.nod * 32,
+        face.behavior.dy - 42 + m.nod * 28,
+        angle,
+        breath ? "3" : "0",
+      );
+      joint("eyes", face.x, face.y, Number(face.blink));
+      joint("chest", 0, 100 + Math.sin(f * 0.15) * 2);
+      joint("accessory", sway(s, f) * 55, 90 + m.swing * 5);
+      joint(
+        "hand0",
+        p.bones?.left.wrist.x ?? -86 * (s.reach ?? 1) - m.swing * 44,
+        p.bones?.left.wrist.y ?? 174 * (s.reach ?? 1),
+      );
+      joint(
+        "elbow0",
+        p.bones?.left.elbow.x ?? -68 - m.swing * 22,
+        p.bones?.left.elbow.y ?? 124,
+      );
+      if (m.moving)
+        for (const [j, side] of [-1, 1].entries()) {
+          const step = m.swing * side,
+            lift = Math.max(0, step) * (m.run ? 88 : 49);
+          joint(
+            "knee" + j,
+            side * 32 + step * 49,
+            107 + 183 * (s.torso ?? 1) - lift * 0.7,
+          );
+          emit(
+            `${actor}.foot${j}`,
+            x + (side * 32 + step * (m.run ? 68 : 44)) * p.scale,
+            lift * p.scale,
+            0,
+          );
+        }
       emit(actor + ".hand1", x + p.px * p.scale, y - p.hand * p.scale, 0);
       emit(
         actor + ".elbow1",
-        x + p.px * p.scale * 0.6,
-        y - p.hand * p.scale * 0.6,
+        x + (p.bones?.right.elbow.x ?? p.px * 0.6) * p.scale,
+        y - (p.bones?.right.elbow.y ?? p.hand * 0.6) * p.scale,
         0,
       );
       if (s.prop !== "None")
@@ -114,6 +206,6 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
   return {
     csv: lines.join("\n"),
     cast,
-    config: { scenes, emitters, units_per_meter: 100, seed, muted },
+    config: { scenes, actors, emitters, units_per_meter: 100, seed, muted },
   };
 }

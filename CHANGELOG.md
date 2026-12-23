@@ -1,3 +1,7 @@
+# v0.52.0 — Character Foley
+
+- Trace animated limbs, foot contact, accessories and expression changes into the sound director. Save per-performer sound profiles.
+
 # v0.51.0 — Sound Director
 
 - Drive the installed procedural Foley director from actual timeline motion, inspect events and stems, audition and apply a mastered pass to playback and export.

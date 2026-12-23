@@ -111,7 +111,9 @@ export function enforce(before: Project, after: Project) {
     if (locks.includes("Format") && t.ratio !== next.ratio) deny("Format");
     if (
       locks.includes("Audio") &&
-      (different(t.tracks, next.tracks) || different(t.cues, next.cues))
+      (different(t.tracks, next.tracks) ||
+        different(t.cues, next.cues) ||
+        different(t.director, next.director))
     )
       deny("Audio");
     if (
