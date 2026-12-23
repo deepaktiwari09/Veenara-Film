@@ -2261,6 +2261,7 @@ function Studio({
             />
           ) : studio ? (
             <DesignStudio
+              aspect={sizes[t.ratio][0] / sizes[t.ratio][1]}
               spec={studio}
               scene={s}
               frame={local}

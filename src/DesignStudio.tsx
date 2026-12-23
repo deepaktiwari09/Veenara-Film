@@ -8,6 +8,7 @@ import { ShotPreview } from "./ShotPreview";
 import type { StudioSpec } from "./studios";
 export function DesignStudio({
   spec,
+  aspect,
   scene,
   frame,
   prefs,
@@ -15,6 +16,7 @@ export function DesignStudio({
   apply,
 }: {
   spec: StudioSpec;
+  aspect: number;
   scene: Scene;
   frame: number;
   prefs: typeof defaultsForSettings;
@@ -66,7 +68,7 @@ export function DesignStudio({
   return (
     <div className="cast-studio">
       <div>
-        <ShotPreview scene={s} at={at} seek={seek} />
+        <ShotPreview scene={s} at={at} seek={seek} aspect={aspect} />
         {spec.describe && (
           <>
             <textarea

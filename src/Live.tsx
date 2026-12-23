@@ -80,7 +80,7 @@ export function Live({
           top: `${(100 * box.y) / h}%`,
           width: `${(100 * box.width) / w}%`,
           height: `${(100 * box.height) / h}%`,
-          transform: `translate(-50%,-50%) rotate(${which === "Prop" ? (s.propAngle ?? 0) : 0}deg)`,
+          transform: `translate(-50%,-50%) rotate(${(s.roll ?? 0) + (which === "Prop" ? (s.propAngle ?? 0) : 0)}deg)`,
         }}
         onClick={() => select(which)}
         onPointerDown={(e) => {

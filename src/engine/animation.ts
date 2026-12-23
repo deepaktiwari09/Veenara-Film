@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { cameraView, blurAt } from "./camera";
 import { daylight, lightAt, groundLight, toon, type Light } from "./lighting";
 import { effectLayer } from "./effects";
 import { outdoors, gears } from "./living";
@@ -13,6 +14,7 @@ import { backHair, clothes, accessory, hat } from "./wardrobe";
 
 // Backends receive resolved geometry in painter order, never editor state.
 export interface Painter {
+  blur?(pixels: number): void;
   save(): void;
   restore(): void;
   translate(x: number, y: number): void;
@@ -92,7 +94,11 @@ export function paint(
   } = position;
   c.save();
   c.translate(w / 2, h / 2);
-  c.scale(z, z);
+  const view = cameraView(s, position);
+  c.scale(view.z, view.z);
+  c.rotate(view.angle);
+  c.translate(-view.x, -view.y);
+  c.blur?.(blurAt(s, "Background", view.z));
   c.translate(pan * 0.55, 0);
   if (sun.stars)
     for (let i = 0; i < 190; i++)
@@ -205,6 +211,7 @@ export function paint(
   c.rect(-1200, 191, 2400, 950, ink);
   const world = resolveWorld(s.world ?? []);
   paintWorld(c, s, f, pan, world, false);
+  c.blur?.(blurAt(s, "Actor", view.z));
   groundLight(c, s, position, light);
   if (light && (s.reflection ?? 0.26) > 0) {
     c.save();
@@ -304,8 +311,10 @@ export function paint(
     drawProp(c, s, f);
   }
   c.restore();
+  c.blur?.(blurAt(s, "Foreground", view.z));
   paintWorld(c, s, f, pan, world, true);
   if (!s.behindActor) effectLayer(c, s, f, position);
+  c.blur?.(0);
   c.restore();
   overlay(c, w, h, s, f);
 }

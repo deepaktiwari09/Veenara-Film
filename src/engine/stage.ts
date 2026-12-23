@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { skeleton } from "./rig";
+import { cameraView, rotatePoint } from "./camera";
 import { contact } from "./interaction";
 import { simulate } from "./physics";
 import { motionAt } from "./motion";
@@ -109,12 +110,20 @@ export function bounds(
   h: number,
   target: Target,
 ) {
-  const { z, scale, x, y, propX, propY, motion } = pose(s, f, w, h);
+  const p = pose(s, f, w, h),
+    view = cameraView(s, p);
+  const { scale, x, y, propX, propY, motion } = p;
+  const { z } = view;
   const actor = target === "Actor",
     size = z * scale * (actor ? 1 : (s.propScale ?? 1));
+  const center = rotatePoint(
+    x - view.x + (actor ? 0 : propX * scale),
+    y - view.y + (actor ? (motion.moving ? 94 : 36) : propY) * scale,
+    view.angle,
+  );
   return {
-    x: w / 2 + z * (x + (actor ? 0 : propX * scale)),
-    y: h / 2 + z * (y + (actor ? (motion.moving ? 94 : 36) : propY) * scale),
+    x: w / 2 + z * center.x,
+    y: h / 2 + z * center.y,
     width: size * (actor ? 226 : 88),
     height: size * (actor ? (motion.moving ? 580 : 450) : 108),
     units: actor ? z : z * scale,
@@ -128,6 +137,9 @@ export function moved(
   dx: number,
   dy: number,
 ): Partial<Scene> {
+  const local = rotatePoint(dx, dy, (-(s.roll ?? 0) * Math.PI) / 180);
+  dx = local.x;
+  dy = local.y;
   return target === "Actor"
     ? { x: clamp(s.x + dx, 100), y: clamp((s.y ?? 0) + dy, 150) }
     : {

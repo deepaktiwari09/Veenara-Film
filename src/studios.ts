@@ -10,6 +10,20 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Camera Studio",
+    group: "Camera",
+    defaults: {
+      framing: "Manual",
+      cameraX: 0,
+      cameraY: 0,
+      focalLength: 50,
+      roll: 0,
+      focusPlane: "Actor",
+      defocus: 0,
+    },
+    hint: "Manual centers on the stage. Portrait and Detail follow the face. Object follows the prop. X/Y fine-tune framing; 50 mm is neutral. Raise defocus to soften other planes.",
+  },
+  {
     name: "Material Studio",
     group: "Prop",
     defaults: {

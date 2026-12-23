@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Camera Studio
+
+Open Camera Studio under Camera. Manual positions the camera in stage units. Wide opens up the scene; Portrait, Detail and Object center on the actor or prop. Focal length scales framing relative to 50 mm. Roll rotates the scene while captions stay level. Choose a focus plane and raise defocus to blur the other layers. Studio previews use the timeline aspect ratio. Name the preset to save it in the Camera catalog.
+
 ## World Continuity
 
 Set a layer’s condition in World Builder: Intact, Cracked, Scorched or Broken. Under Environment → World Continuity, choose a source and a destination range on the current timeline. Compare the first destination with its original. Copy location and layers (including weather and lighting), replace only the hierarchy, or update matching objects by shared ID and parent. Matching preserves local names and colors. Review the list of affected shots before applying. Each gets an independent revision; subsequent changes do not propagate automatically. Shot effects, locked environments and imported movies are preserved.

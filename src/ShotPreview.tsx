@@ -5,16 +5,18 @@ export function ShotPreview({
   scene,
   at,
   seek,
+  aspect = 1,
 }: {
   scene: Scene;
   at: number;
   seek: (frame: number) => void;
+  aspect?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [playing, toggle] = useState(false);
   useLayoutEffect(() => {
     draw(ref.current!, scene, at);
-  }, [scene, at]);
+  }, [scene, at, aspect]);
   useLayoutEffect(() => {
     if (!playing) return;
     const start = performance.now();
@@ -31,7 +33,12 @@ export function ShotPreview({
   }, [playing, scene.frames]);
   return (
     <>
-      <canvas ref={ref} width={600} height={600} aria-label="Motion preview" />
+      <canvas
+        ref={ref}
+        width={Math.round(720 * Math.min(1, aspect))}
+        height={Math.round(720 * Math.min(1, 1 / aspect))}
+        aria-label="Motion preview"
+      />
       <label>
         Frame {at}
         <input

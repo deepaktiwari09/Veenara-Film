@@ -12,8 +12,8 @@ test("Skia raster draws repeatable frames at every aspect ratio without state ca
       h = height / 10;
     const surface = kit.MakeSurface(w, h)!;
     const backend = skiaPainter(kit, surface, w, h);
-    function frame(f: number) {
-      paint(backend.painter, w, h, defaults, f);
+    function frame(f: number, scene = defaults) {
+      paint(backend.painter, w, h, scene, f);
       surface.flush();
       const image = surface.makeImageSnapshot();
       try {
@@ -26,6 +26,7 @@ test("Skia raster draws repeatable frames at every aspect ratio without state ca
       const first = frame(0);
       assert.ok(first.length > 1500);
       assert.notDeepEqual(frame(180), first);
+      assert.notDeepEqual(frame(0, { ...defaults, defocus: 5 }), first);
       assert.deepEqual(frame(0), first);
     } finally {
       backend.close();

@@ -9,6 +9,17 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const lens = {
+  framing: z
+    .enum(["Manual", "Wide", "Portrait", "Detail", "Object"])
+    .optional(),
+  cameraX: z.number().min(-640).max(640).optional(),
+  cameraY: z.number().min(-480).max(480).optional(),
+  focalLength: z.number().min(18).max(120).optional(),
+  roll: z.number().min(-90).max(90).optional(),
+  focusPlane: z.enum(["Actor", "Background", "Foreground"]).optional(),
+  defocus: z.number().min(0).max(8).optional(),
+};
 export const lighting = {
   lightRig: z.enum(["Classic", "Studio", "Sun", "Prop", "Sweep"]).optional(),
   dayPhase: z.enum(["Original", "Dawn", "Day", "Sunset", "Night"]).optional(),
@@ -223,6 +234,7 @@ export const materials = {
   physicalMaterial: z.boolean().optional(),
 };
 export const schema = z.strictObject({
+  ...lens,
   ...materials,
   ...lighting,
   ...effects,

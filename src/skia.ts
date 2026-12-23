@@ -98,6 +98,13 @@ export function skiaPainter(
     translate: (x, y) => c.translate(x, y),
     scale: (x, y) => c.scale(x, y),
     rotate: (a) => c.rotate((a * 180) / Math.PI, 0, 0),
+    blur: (pixels) => {
+      const filter = pixels
+        ? k.MaskFilter.MakeBlur(k.BlurStyle.Normal, pixels, false)
+        : null;
+      brush.setMaskFilter(filter);
+      filter?.delete();
+    },
     opacity: (a) => {
       alpha = a;
     },

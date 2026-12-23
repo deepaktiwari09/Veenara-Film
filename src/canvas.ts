@@ -68,6 +68,9 @@ export function canvasPainter(canvas: HTMLCanvasElement) {
     translate: (x, y) => c.translate(x, y),
     scale: (x, y) => c.scale(x, y),
     rotate: (a) => c.rotate(a),
+    blur: (px) => {
+      c.filter = px ? `blur(${px}px)` : "none";
+    },
     opacity: (a) => {
       c.globalAlpha = a;
     },

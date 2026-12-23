@@ -1,3 +1,8 @@
+# v0.26.0 — Camera Studio
+
+- Set camera position, framing, focal length, roll and three-plane depth of field. Preview at the timeline aspect ratio.
+- Project selection handles through the lens and map drags back into stage space.
+
 # v0.25.0 — World Continuity
 
 - Persist damage and object placement and inherit locations across a timeline range. Preview changes and choose full location, layers or matching objects.
