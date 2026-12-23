@@ -1,5 +1,6 @@
 import {
   groups,
+  fieldChanged,
   type Project,
   type Library,
   type Profile,
@@ -62,7 +63,7 @@ function order(t: Timeline) {
 }
 function changed(c: Clip, next: Clip, g: Group) {
   return (
-    groups[g].some((k) => c.scene[k] !== next.scene[k]) ||
+    groups[g].some((k) => fieldChanged(c.scene, next.scene, k)) ||
     (g === "Timing" && (c.start !== next.start || c.end !== next.end))
   );
 }

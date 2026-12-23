@@ -9,6 +9,53 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const objectKinds = z.enum([
+  "Orb",
+  "Flask",
+  "Crystal",
+  "Chest",
+  "Lantern",
+  "Fan",
+  "None",
+]);
+export const worldNode = z.strictObject({
+  id: z.uuid(),
+  parent: z.uuid().nullable(),
+  name: z.string().max(80),
+  kind: z.enum([
+    "Group",
+    "Tree",
+    "Pillar",
+    "Rock",
+    "Screen",
+    ...objectKinds.options,
+  ]),
+  x: z.number().min(-1600).max(1600),
+  y: z.number().min(-1000).max(1000),
+  depth: z.number().min(-10).max(10),
+  angle: z.number().min(-180).max(180),
+  scale: z.number().min(0.1).max(4),
+  color,
+  hidden: z.boolean(),
+});
+export type WorldNode = z.infer<typeof worldNode>;
+export const worldSchema = z
+  .array(worldNode)
+  .max(64)
+  .refine((nodes) => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    if (byId.size !== nodes.length) return false;
+    for (const n of nodes) {
+      let parent = n.parent,
+        levels = 0;
+      while (parent) {
+        const p = byId.get(parent);
+        if (!p || ++levels > 8) return false;
+        parent = p.parent;
+      }
+    }
+    return true;
+  }, "Invalid world hierarchy: check parents, cycles and depth (maximum 8)");
 export const propDesign = {
   attachment: z.enum(["Right hand", "Left hand", "Chest", "World"]).optional(),
   finish: z.enum(["Glow", "Wood", "Metal", "Glass"]).optional(),
@@ -97,6 +144,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  world: worldSchema.optional(),
   ...environments,
   ...behavior,
   ...motion,
@@ -113,7 +161,7 @@ export const schema = z.strictObject({
   ...anatomy,
   setting: z.enum(["Observatory", "Forest", "Laboratory", "City"]),
   sky: color,
-  prop: z.enum(["Orb", "Flask", "Crystal", "Chest", "Lantern", "Fan", "None"]),
+  prop: objectKinds,
   ...propDesign,
   glow: color,
   mood: z.enum(["Curious", "Happy", "Shocked", "Angry"]),

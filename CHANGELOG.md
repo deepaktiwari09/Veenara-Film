@@ -1,3 +1,8 @@
+# v0.18.0 — World Builder
+
+- Arrange up to 64 objects and groups per shot with inherited transforms, visibility, depth and camera parallax.
+- Inspect resolved world coordinates, preview foreground and background layers and preserve them in Environment presets.
+
 # v0.17.0 — Prop Studio
 
 - Design props with attachment points, finishes and moving parts. Preview and cue lids, stoppers, shutters and folding fans.

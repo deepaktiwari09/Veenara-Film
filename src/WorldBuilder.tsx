@@ -1,0 +1,198 @@
+import { useState } from "react";
+import { ShotPreview } from "./ShotPreview";
+import {
+  worldSchema,
+  worldNode,
+  type WorldNode,
+  type Scene,
+} from "./engine/scene";
+import { resolveWorld } from "./engine/world";
+import { id } from "./model";
+
+export function WorldBuilder({
+  scene,
+  frame,
+  apply,
+}: {
+  scene: Scene;
+  frame: number;
+  apply: (nodes: WorldNode[]) => void;
+}) {
+  const [nodes, set] = useState(scene.world ?? []),
+    [selected, select] = useState(nodes[0]?.id ?? ""),
+    [at, seek] = useState(frame),
+    [error, report] = useState("");
+  const node = nodes.find((n) => n.id === selected);
+  const resolved = resolveWorld(nodes),
+    position = resolved.find((n) => n.id === selected);
+  function update(patch: Partial<WorldNode>) {
+    const result = worldSchema.safeParse(
+      nodes.map((n) => (n === node ? { ...n, ...patch } : n)),
+    );
+    if (!result.success) {
+      report(result.error.issues[0].message);
+      return;
+    }
+    report("");
+    set(result.data);
+  }
+  function add(group: boolean) {
+    const n: WorldNode = {
+      id: id(),
+      parent: node?.kind === "Group" ? node.id : null,
+      name: `${group ? "Group" : "Object"} ${nodes.length + 1}`,
+      kind: group ? "Group" : "Tree",
+      x: group ? 0 : -150,
+      y: group ? 0 : 100,
+      depth: 0,
+      angle: 0,
+      scale: 1,
+      color: "#47988a",
+      hidden: false,
+    };
+    const result = worldSchema.safeParse([...nodes, n]);
+    if (!result.success) {
+      report(result.error.issues[0].message);
+      return;
+    }
+    set(result.data);
+    select(n.id);
+    report("");
+  }
+  return (
+    <div className="cast-studio">
+      <div>
+        <ShotPreview scene={{ ...scene, world: nodes }} at={at} seek={seek} />
+        <p>
+          Depth 0 and below sits behind the actor. Positive depth is foreground.
+          Coordinates are relative to the parent.
+        </p>
+        {position && (
+          <small>
+            World X {position.x.toFixed(1)} · Y {position.y.toFixed(1)} · Depth{" "}
+            {position.depth}
+          </small>
+        )}
+      </div>
+      <div>
+        <button disabled={nodes.length >= 64} onClick={() => add(true)}>
+          Add group
+        </button>
+        <button disabled={nodes.length >= 64} onClick={() => add(false)}>
+          Add object
+        </button>
+        {node && (
+          <>
+            <label>
+              Layer
+              <select
+                aria-label="Layer"
+                value={selected}
+                onChange={(e) => {
+                  report("");
+                  select(e.target.value);
+                }}
+              >
+                {resolved.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.depth} · {n.name} {n.hidden ? "(hidden)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Name
+              <input
+                value={node.name}
+                maxLength={80}
+                onChange={(e) => update({ name: e.target.value })}
+              />
+            </label>
+            <label>
+              Object
+              <select
+                aria-label="Object"
+                value={node.kind}
+                onChange={(e) =>
+                  update({ kind: worldNode.shape.kind.parse(e.target.value) })
+                }
+              >
+                {worldNode.shape.kind.options
+                  .filter((v) => v !== "None")
+                  .map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Parent
+              <select
+                aria-label="Parent"
+                value={node.parent ?? ""}
+                onChange={(e) => update({ parent: e.target.value || null })}
+              >
+                <option value="">World</option>
+                {nodes
+                  .filter((n) => n !== node)
+                  .map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {(["x", "y", "depth", "angle", "scale"] as const).map((k) => {
+              const spec = worldNode.shape[k];
+              return (
+                <label key={k}>
+                  {k} · {node[k]}
+                  <input
+                    aria-label={k}
+                    type="range"
+                    min={spec.minValue!}
+                    max={spec.maxValue!}
+                    step={k === "scale" ? 0.05 : 1}
+                    value={node[k]}
+                    onChange={(e) => update({ [k]: +e.target.value })}
+                  />
+                </label>
+              );
+            })}
+            <label>
+              Color
+              <input
+                type="color"
+                value={node.color}
+                onChange={(e) => update({ color: e.target.value })}
+              />
+            </label>
+            <label>
+              Hidden
+              <input
+                type="checkbox"
+                checked={node.hidden}
+                onChange={(e) => update({ hidden: e.target.checked })}
+              />
+            </label>
+            <button
+              title="Reparent children before removing a parent"
+              disabled={nodes.some((n) => n.parent === selected)}
+              onClick={() => {
+                const rest = nodes.filter((n) => n !== node);
+                set(rest);
+                select(rest[0]?.id ?? "");
+                report("");
+              }}
+            >
+              Remove layer
+            </button>
+          </>
+        )}
+        <button className="accent" onClick={() => apply(nodes)}>
+          Apply world
+        </button>
+        <small role="status">{error}</small>
+      </div>
+    </div>
+  );
+}

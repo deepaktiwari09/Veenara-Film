@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { resolveWorld, paintWorld } from "./world";
 import { drawProp } from "./props";
 import { exterior, interior } from "./environment";
 import { legs } from "./motion";
@@ -190,6 +191,9 @@ export function paint(
   }
   interior(c, s);
   c.rect(-1200, 191, 2400, 950, ink);
+  const world = resolveWorld(s.world ?? []);
+  paintWorld(c, s, f, pan, world, false);
+  c.save();
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);
   if (motion.moving) legs(c, s, motion);
@@ -332,6 +336,8 @@ export function paint(
     c.scale(s.propScale ?? 1, s.propScale ?? 1);
     drawProp(c, s, f);
   }
+  c.restore();
+  paintWorld(c, s, f, pan, world, true);
   c.restore();
   overlay(c, w, h, s, f);
 }

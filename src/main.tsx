@@ -88,6 +88,7 @@ import { CharacterStudio } from "./CharacterStudio";
 import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
+import { WorldBuilder } from "./WorldBuilder";
 import { MotionStudio } from "./MotionStudio";
 import { studios, customFields } from "./studios";
 import { DesignStudio } from "./DesignStudio";
@@ -750,6 +751,12 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy &&
+        !c.media &&
+        !c.locks.includes("Environment") &&
+        !p.locks?.includes("Environment")
+          ? ["World Builder"]
+          : []),
         ...studios
           .filter(
             (x) =>
@@ -1126,6 +1133,7 @@ function Studio({
   const issues = check(t);
   const choose = (i: number) => jump(total(cs.slice(0, i)));
   function field(k: keyof Scene) {
+    if (k === "world") return null;
     const v = s[k] ?? (k === "actorScale" || k === "propScale" ? 1 : 0),
       spec = schema.shape[k];
     const input =
@@ -1953,6 +1961,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Environment" && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("World Builder")}
+                            >
+                              World Builder
+                            </button>
+                          )}
                           {studios
                             .filter((x) => x.group === g && !c.media)
                             .map((x) => (
@@ -2209,7 +2225,20 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {studio ? (
+          {modal === "World Builder" ? (
+            <WorldBuilder
+              scene={s}
+              frame={local}
+              apply={(world) => {
+                if (
+                  edit((_, __, ___, clip) =>
+                    revise(clip, { world }, "World Builder"),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : studio ? (
             <DesignStudio
               spec={studio}
               scene={s}

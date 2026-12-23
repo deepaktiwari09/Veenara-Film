@@ -53,6 +53,7 @@ export const groups = {
     ...(Object.keys(anatomy) as (keyof typeof anatomy)[]),
   ],
   Environment: [
+    "world",
     "setting",
     "sky",
     "light",
@@ -262,6 +263,20 @@ export function split(clips: Clip[], frame: number) {
     { ...structuredClone(c), id: id(), start: local },
   );
 }
+export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
+  if (k !== "world") return a[k] !== b[k];
+  const left = a.world ?? [],
+    right = b.world ?? [];
+  return (
+    left.length !== right.length ||
+    left.some((node, i) =>
+      Object.keys(node).some(
+        (key) =>
+          node[key as keyof typeof node] !== right[i][key as keyof typeof node],
+      ),
+    )
+  );
+}
 export function revise(
   c: Clip,
   changes: Partial<Scene>,
@@ -275,7 +290,7 @@ export function revise(
       (k) =>
         k !== "volume" &&
         k !== "title" &&
-        scene[k as keyof Scene] !== c.scene[k as keyof Scene],
+        fieldChanged(scene, c.scene, k as keyof Scene),
     )
   )
     throw Error(
@@ -286,7 +301,7 @@ export function revise(
     (scene.frames === c.scene.frames ? [c.start, c.end] : [0, scene.frames]);
   for (const group of c.locks)
     if (
-      groups[group].some((k) => scene[k] !== c.scene[k]) ||
+      groups[group].some((k) => fieldChanged(scene, c.scene, k)) ||
       (group === "Timing" && (start !== c.start || end !== c.end))
     )
       throw Error(`${group} is locked`);

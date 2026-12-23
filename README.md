@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## World Builder
+
+Open **World Builder** under Environment. Add a group, then add objects while the group is selected to parent them. X and Y are local to the parent; the preview reports world coordinates. Rotation, scale, visibility and depth propagate to children. Positive total depth places objects in front of the actor. Reparent children before removing their parent. Apply to save the hierarchy in the shot. Environment locks and presets include these layers.
+
 ## Prop Studio
 
 Open Prop Studio in Inspector → Prop or Commands. Try “A wooden chest opening on the ground.” Attach the prop to either hand, the chest or the world. Use the stage to adjust its offset. Manual opening controls the chest lid, fan spread, lantern shutter or flask stopper. Open and Close run for 18 frames from the hinge frame; Loop cycles every 48 frames. A preset name saves the configuration in Catalog.
