@@ -237,6 +237,34 @@ const shot = z.strictObject({
 });
 export const proposal = z.strictObject({
   message: z.string(),
+  tools: z
+    .array(
+      z.discriminatedUnion("tool", [
+        z.strictObject({
+          tool: z.literal("clip.revise"),
+          index: z.int().nonnegative(),
+          changes: schema.partial(),
+        }),
+        z.strictObject({
+          tool: z.literal("clip.append"),
+          scene: schema.partial(),
+        }),
+        z.strictObject({ tool: z.literal("timeline.format"), ratio: ratios }),
+        z.strictObject({
+          tool: z.literal("catalog.use"),
+          asset: z.int().nonnegative(),
+          index: z.int().nonnegative(),
+        }),
+        z.strictObject({
+          tool: z.literal("clip.note"),
+          index: z.int().nonnegative(),
+          frame: z.int().nonnegative(),
+          text: z.string().min(1),
+        }),
+      ]),
+    )
+    .max(100)
+    .optional(),
   patch: schema.partial().optional(),
   script: z.string().optional(),
   shots: z.array(shot).max(50).optional(),
@@ -326,6 +354,40 @@ export function apply(
         script: e.script,
         clips: e.shots.map((s) => clip(schema.parse({ ...c.scene, ...s }))),
       });
+  }
+  for (const call of p.tools ?? []) {
+    if (call.tool === "timeline.format") {
+      t.ratio = call.ratio;
+      continue;
+    }
+    if (call.tool === "clip.append") {
+      t.clips.push(clip(schema.parse({ ...c.scene, ...call.scene })));
+      continue;
+    }
+    const target = t.clips[call.index];
+    if (!target) throw Error(`Unknown shot ${call.index}`);
+    if (call.tool === "clip.revise") revise(target, call.changes, note);
+    if (call.tool === "clip.note") {
+      if (call.frame >= length(target)) throw Error("Note outside shot");
+      target.notes.push(`F${target.start + call.frame} · ${call.text}`);
+    }
+    if (call.tool === "catalog.use") {
+      const a = project?.assets[call.asset];
+      if (!a) throw Error("Unknown catalog asset");
+      if (a.kind === "Clip")
+        t.clips.splice(call.index + 1, 0, {
+          ...clip(a.scene),
+          media: a.media,
+          start: a.range?.[0] ?? 0,
+          end: a.range?.[1] ?? a.scene.frames,
+        });
+      else
+        revise(
+          target,
+          Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
+          note,
+        );
+    }
   }
 }
 export function check(t: Timeline) {

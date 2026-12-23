@@ -24,7 +24,33 @@ The desktop app stores library states in `studio.sqlite` in the app data directo
 
 Open Settings and specify a trusted executable (on Windows use a real `.exe`, not a shell alias), adapter, and optional model ID. Authenticate externally. Test CLI version checks process launch, not model access. Prompts include project context, shot data and brief history. The selected CLI can send this context to its configured provider and operates with its own permissions. Studio validates its JSON responses, not the CLI's internal tool use.
 
-OpenCode uses `run`, Claude uses `-p`, Codex uses `exec --skip-git-repo-check`, Gemini uses a noninteractive prompt. The custom `stdin` adapter reads a UTF-8 request and prints one JSON response. Leave model blank if the custom command doesn't support `--model`. Model compatibility varies. See the typed response schema in `src/model.ts`.
+Choose an adapter in Settings. Each remembers its program and model locally. Windows detects standard OpenCode installs and the Node entry points for common npm-installed CLIs on PATH. Press Ctrl/Cmd+Enter to send. The agent panel shows assistant output as the CLI emits it; some CLIs only publish completed messages. Cancel stops the local process group and discards partial output. It cannot undo work already performed by an external service. One request runs at a time, with a ten-minute timeout, 20-second version check and 8 MiB stdout limit.
+
+| Adapter | Transport |
+|---|---|
+| OpenCode | Standalone `run --format json`, text events |
+| Codex | Ephemeral read-only `exec --json`, completed agent messages |
+| Claude Code | Print mode with stream-json and partial text, built-in tools disabled |
+| Gemini CLI | Headless stream-json, assistant messages |
+| stdin | Custom executable: UTF-8 request on stdin, one JSON proposal on stdout, diagnostics on stderr. Leave model blank unless supported. |
+
+### Structured project tools
+
+These are JSON operations executed by Studio after validation. They do not grant the model native application commands. The existing `patch`, `script`, `shots`, `assets`, `episodes` and `edits` fields remain supported. `tools` run last, in order, using zero-based indices. A failed operation rejects the whole batch. Studio also rejects a stale response after the selection, project content or control mode changes.
+
+```json
+{
+  "message": "Reframe for vertical delivery and mark the reveal.",
+  "tools": [
+    {"tool":"timeline.format","ratio":"9:16"},
+    {"tool":"clip.revise","index":0,"changes":{"camera":"Push"}},
+    {"tool":"clip.note","index":0,"frame":0,"text":"Check opening pose"},
+    {"tool":"clip.append","scene":{"title":"Reveal","frames":60}}
+  ]
+}
+```
+
+`catalog.use` takes `asset` (project catalog index) and `index` (target shot). A saved clip inserts after the target; other presets update only the relevant unlocked properties. `clip.note` uses a frame relative to the trimmed shot. See `src/model.ts` for allowed values and `src/agent.ts` for event decoding.
 
 Example requests:
 

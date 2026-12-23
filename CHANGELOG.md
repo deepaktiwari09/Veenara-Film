@@ -1,3 +1,12 @@
+# v0.3.0 — Video Agent
+
+- Follow assistant output from OpenCode, Codex, Claude Code, Gemini CLI or a custom stdin executable. Output granularity depends on the CLI.
+- Cancel running requests, switch between saved CLI configurations and send with Ctrl/Cmd+Enter.
+- Apply structured shot revisions, new clips, frame notes, catalog assets and timeline formats in one validated batch. Preview the result in Assisted mode.
+- Reject stale, malformed and locked changes. Existing v0.2.0 libraries and proposal fields are supported.
+
+**Windows x64:** Install and authenticate your CLI separately. CLI version checks verify launch, not model access. FFmpeg and FFprobe remain required for export. See the README for the adapter contract and limits.
+
 # v0.2.0 — Studio Core
 
 - Back up and migrate v0.1.0 SQLite libraries on first open.

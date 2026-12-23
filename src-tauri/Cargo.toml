@@ -1,6 +1,6 @@
 [package]
 name="video-agent-studio"
-version="0.2.0"
+version="0.3.0"
 edition="2021"
 [build-dependencies]
 tauri-build= { version = "2", features = [] }
@@ -9,3 +9,4 @@ tauri= { version = "2", features = [] }
 serde_json="1"
 rusqlite= {version="0.37",features= ["bundled"] }
 base64="0.22"
+command-group = "5"

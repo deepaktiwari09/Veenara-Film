@@ -44,69 +44,7 @@ fn output(o: std::process::Output) -> ResultS<String> {
     }
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
-#[tauri::command]
-async fn agent(
-    app: tauri::AppHandle,
-    program: String,
-    adapter: String,
-    model: String,
-    prompt: String,
-) -> ResultS<String> {
-    let dir = home(&app)?.join("agent");
-    fs::create_dir_all(&dir).map_err(err)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        #[cfg(windows)]
-        let program = if program == "opencode" {
-            std::env::var_os("LOCALAPPDATA")
-                .map(PathBuf::from)
-                .map(|p| p.join("Programs/OpenCode/bin/opencode.exe"))
-                .filter(|p| p.is_file())
-                .map(|p| p.display().to_string())
-                .unwrap_or(program)
-        } else {
-            program
-        };
-        let mut c = command(&program);
-        c.current_dir(dir);
-        if prompt.is_empty() {
-            return output(c.arg("--version").output().map_err(err)?);
-        }
-        match adapter.as_str() {
-            "opencode" => {
-                c.arg("run");
-            }
-            "claude" => {
-                c.arg("-p");
-            }
-            "codex" => {
-                c.args(["exec", "--skip-git-repo-check"]);
-            }
-            "gemini" => {
-                c.args(["-p", "Follow the JSON instructions from stdin"]);
-            }
-            "stdin" => (),
-            _ => return Err("Unknown adapter".into()),
-        }
-        if !model.is_empty() {
-            c.args(["--model", &model]);
-        }
-        let mut child = c
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(err)?;
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(prompt.as_bytes())
-            .map_err(err)?;
-        output(child.wait_with_output().map_err(err)?)
-    })
-    .await
-    .map_err(err)?
-}
+mod agents;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -273,11 +211,18 @@ async fn lab(
 }
 fn main() {
     tauri::Builder::default()
+        .manage(agents::Jobs::default())
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<agents::Jobs>().stop_all()
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             storage::history,
             storage::read_revision,
             storage::save,
-            agent,
+            agents::agent,
+            agents::cancel_agent,
             put,
             clean,
             finish,

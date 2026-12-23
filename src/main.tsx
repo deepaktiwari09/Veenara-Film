@@ -55,6 +55,7 @@ import {
   id,
 } from "./model";
 import { draw, render, sound } from "./render";
+import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
 
 const desktop = isTauri();
@@ -228,6 +229,8 @@ function Studio({
     [modal, D] = useState(""),
     [status, S] = useState(message),
     [saving, saveState] = useState("Local project");
+  const activeAgent = useRef<{ job: string; cancelled: boolean } | null>(null);
+  const [output, streamText] = useState("");
   const [prompt, Q] = useState(""),
     [busy, B] = useState(""),
     [draft, R] = useState<{
@@ -235,6 +238,7 @@ function Studio({
       base: Library;
       clip: string;
       note: string;
+      summary: string;
     } | null>(null);
   useEffect(() => {
     try {
@@ -245,6 +249,20 @@ function Studio({
   }, [pi, ti]);
   function settings(next: typeof prefs) {
     try {
+      if (next.adapter !== prefs.adapter) {
+        const profiles = JSON.parse(localStorage.agentProfiles || "{}");
+        profiles[prefs.adapter] = {
+          program: prefs.program,
+          model: prefs.model,
+        };
+        localStorage.agentProfiles = JSON.stringify(profiles);
+        const saved = profiles[next.adapter];
+        next = {
+          ...next,
+          program: saved?.program ?? next.adapter,
+          model: saved?.model ?? "",
+        };
+      }
       localStorage.studioSettings = JSON.stringify(next);
       config(next);
     } catch {
@@ -266,6 +284,8 @@ function Studio({
     frame = Math.min(n - 1, pos),
     { c, index, local, offset } = locate(cs, frame),
     s = c.scene;
+  const liveTarget = useRef("");
+  liveTarget.current = `${selection.current}/${c.id}/${prefs.mode}`;
   const jump = (f: number) => {
     playing(false);
     F(Math.max(0, f));
@@ -533,10 +553,7 @@ function Studio({
     }
   }
   function accept(d: NonNullable<typeof draft>) {
-    if (
-      d.base !== current.current ||
-      d.clip !== `${selection.current}/${c.id}`
-    ) {
+    if (d.base !== current.current || d.clip !== liveTarget.current) {
       S("Selection or project changed. Request a fresh revision.");
       return;
     }
@@ -551,7 +568,20 @@ function Studio({
     R(null);
     Q("");
   }
-  function ask() {
+  function stopAgent() {
+    const active = activeAgent.current;
+    if (!active) return;
+    active.cancelled = true;
+    streamText("Cancelling…");
+    invoke("cancel_agent", { job: active.job }).catch((e) => S(String(e)));
+  }
+  function ask(probe = false) {
+    if (activeAgent.current || busy || !desktop) {
+      if (!desktop) S("Open the desktop app for terminal agents.");
+      return;
+    }
+    if (!probe && (!prompt.trim() || prefs.mode === "Manual")) return;
+    jump(frame);
     const note = `${s.title} · F${local}: ${prompt}`;
     const context = {
       brief: p.bible,
@@ -573,21 +603,48 @@ function Studio({
       quality: check(t),
       selected: s,
       locks: c.locks,
-      assets: p.assets.map((a) => a.scene),
+      assets: p.assets.map((a, index) => ({
+        index,
+        kind: a.kind,
+        name: a.name,
+        look: a.scene,
+      })),
       history: p.chat.slice(-6),
       note,
     };
-    const request = `You are Video Agent. Respond only in JSON matching this schema. No files, tools, markdown or terminal actions. Brainstorm via message. Return patch for the selected shot, script for timeline writing, shots only to append new scenes. Assets save reusable looks; episodes create timelines. Return edits sequentially after appending shots. Use zero-based indices, move to final index, split start relative to trimmed shot, trim start and exclusive end in source frames. Omit unused properties. Preserve locks. 30fps. ${JSON.stringify(z.toJSONSchema(proposal))}\n${JSON.stringify(context)}`;
-    const target = `${selection.current}/${c.id}`;
-    task("Thinking…", async () => {
-      const raw = await invoke<string>("agent", { ...prefs, prompt: request });
-      const data = proposal.parse(
-        JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)),
-      );
-      const d = { data, base: lib, clip: target, note };
-      if (prefs.mode === "Autonomous") accept(d);
-      else R(d);
-      return "";
+    const request = probe ? "" : `${instructions}\n${JSON.stringify(context)}`;
+    const target = liveTarget.current;
+    const active = { job: id(), cancelled: false };
+    activeAgent.current = active;
+    if (!probe) R(null);
+    streamText("Starting CLI…");
+    task(probe ? "Testing CLI…" : "Video Agent running…", async () => {
+      try {
+        const raw = await runAgent(prefs, request, active.job, (text) => {
+          if (!active.cancelled) streamText(text);
+        });
+        if (active.cancelled) return "Cancelled. No changes applied.";
+        if (probe)
+          return raw.trim() || "CLI exited without version information.";
+        if (current.current !== lib || liveTarget.current !== target)
+          throw Error(
+            "Selection, mode or project changed. Send again for the current shot.",
+          );
+        const data = new ResponseStream(prefs.adapter).finish(raw);
+        const d = {
+          data,
+          base: lib,
+          clip: target,
+          note,
+          summary: preview(p, ti, index, data, note),
+        };
+        if (prefs.mode === "Autonomous") accept(d);
+        else R(d);
+        return "";
+      } finally {
+        activeAgent.current = null;
+        streamText("");
+      }
     });
   }
   const issues = check(t);
@@ -1034,6 +1091,14 @@ function Studio({
               <textarea
                 rows={5}
                 placeholder="Describe a character, a revision or the next scene…"
+                disabled={!!activeAgent.current}
+                aria-label="Video Agent request"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    ask();
+                  }
+                }}
                 value={prompt}
                 onChange={(e) => Q(e.target.value)}
               />
@@ -1045,18 +1110,33 @@ function Studio({
                     );
                     Q("");
                   }}
-                  disabled={!prompt}
+                  disabled={!prompt || !!busy}
                 >
                   Save note
                 </button>
                 <button
                   className="accent"
-                  onClick={ask}
-                  disabled={!!busy || !prompt || prefs.mode === "Manual"}
+                  onClick={() => ask()}
+                  disabled={!!busy || !prompt.trim() || prefs.mode === "Manual"}
                 >
                   Send <ArrowUp />
                 </button>
               </div>
+              {activeAgent.current && (
+                <>
+                  <progress
+                    aria-label="Waiting for Video Agent"
+                    style={{ width: "100%", accentColor: "var(--lime)" }}
+                  />
+                  <pre style={{ maxHeight: 200, overflow: "auto" }}>
+                    {output}
+                  </pre>
+                  <button onClick={stopAgent}>Cancel request</button>
+                </>
+              )}
+              <small role="status">
+                {draft ? `Proposal ready · ${draft.summary}` : ""}
+              </small>
               {draft && (
                 <>
                   <p>{draft.data.message}</p>
@@ -1257,7 +1337,9 @@ function Studio({
       {(status || busy) && (
         <div className="notice" role="status">
           {busy || status}
-          {busy.startsWith("Rendering") ? (
+          {activeAgent.current ? (
+            <button onClick={stopAgent}>Cancel</button>
+          ) : busy.startsWith("Rendering") ? (
             <button onClick={() => cancel.current.abort()}>Cancel</button>
           ) : (
             !busy && (
@@ -1294,7 +1376,8 @@ function Studio({
             <>
               <p>
                 Use a trusted CLI executable with existing authentication.
-                Prompts and scene context are passed on stdin.
+                Prompts and scene context are passed on stdin. Program and model
+                are remembered per adapter. For a custom CLI choose stdin.
               </p>
               {Object.entries(prefs).map(([k, v]) => {
                 const options =
@@ -1345,14 +1428,19 @@ function Studio({
               <button
                 onClick={() => {
                   D("");
-                  task("Testing…", () =>
-                    invoke("agent", { ...prefs, prompt: "" }),
-                  );
+                  ask(true);
                 }}
               >
                 Test CLI version
               </button>
-              <button onClick={() => settings(defaultsForSettings)}>
+              <button
+                onClick={() => {
+                  localStorage.removeItem("agentProfiles");
+                  localStorage.studioSettings =
+                    JSON.stringify(defaultsForSettings);
+                  config(defaultsForSettings);
+                }}
+              >
                 Reset settings
               </button>
               <small>
