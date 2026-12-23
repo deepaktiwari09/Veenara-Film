@@ -118,6 +118,10 @@ Example requests:
 
 Manual mode disables sending. Assisted mode shows a proposal before applying. Autonomous mode applies valid responses automatically for the current selection. Lock inspector groups before requesting a revision. The agent works inside the supported scene vocabulary; changing a text prompt field alone doesn't invoke a model.
 
+## Camera Motion
+
+In Camera → Camera Motion, choose Dolly, Crane, Drone, Handheld, tracking, a layered 2.5D Orbit or Custom. Moves run over the source shot. Custom offsets follow a quadratic Bézier curve from the current framing toward the control handle and end at the X/Y offsets. End zoom multiplies the starting zoom and end roll adds degrees. Select Linear or eased timing. Tracking uses the magnitude of Move amount for follow strength. Turn motion Off to return to Camera Studio framing.
+
 ## Camera Studio
 
 Open Camera Studio under Camera. Manual positions the camera in stage units. Wide opens up the scene; Portrait, Detail and Object center on the actor or prop. Focal length scales framing relative to 50 mm. Roll rotates the scene while captions stay level. Choose a focus plane and raise defocus to blur the other layers. Studio previews use the timeline aspect ratio. Name the preset to save it in the Camera catalog.

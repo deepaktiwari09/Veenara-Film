@@ -100,6 +100,7 @@ export function paint(
   c.translate(-view.x, -view.y);
   c.blur?.(blurAt(s, "Background", view.z));
   c.translate(pan * 0.55, 0);
+  c.translate(view.parallax, 0);
   if (sun.stars)
     for (let i = 0; i < 190; i++)
       c.dot(
@@ -211,6 +212,7 @@ export function paint(
   c.rect(-1200, 191, 2400, 950, ink);
   const world = resolveWorld(s.world ?? []);
   paintWorld(c, s, f, pan, world, false);
+  c.translate(-view.parallax, 0);
   c.blur?.(blurAt(s, "Actor", view.z));
   groundLight(c, s, position, light);
   if (light && (s.reflection ?? 0.26) > 0) {
@@ -312,7 +314,9 @@ export function paint(
   }
   c.restore();
   c.blur?.(blurAt(s, "Foreground", view.z));
+  c.translate(-view.parallax * 0.7, 0);
   paintWorld(c, s, f, pan, world, true);
+  c.translate(view.parallax * 0.7, 0);
   if (!s.behindActor) effectLayer(c, s, f, position);
   c.blur?.(0);
   c.restore();

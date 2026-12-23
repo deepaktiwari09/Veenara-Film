@@ -6,7 +6,7 @@ import { simulate } from "./physics";
 import { motionAt } from "./motion";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
-  const current = attached(s, f, w, h);
+  const current = { ...attached(s, f, w, h), frame: f };
   if (
     !s.simulation ||
     s.simulation === "Off" ||
@@ -127,6 +127,7 @@ export function bounds(
     width: size * (actor ? 226 : 88),
     height: size * (actor ? (motion.moving ? 580 : 450) : 108),
     units: actor ? z : z * scale,
+    degrees: (view.angle * 180) / Math.PI,
   };
 }
 const clamp = (v: number, max: number) =>

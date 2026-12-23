@@ -1,3 +1,8 @@
+# v0.27.0 — Camera Motion
+
+- Add dolly, crane, parallax orbit, drone, handheld and tracking moves. Draw custom curved camera paths with editable timing, zoom and roll.
+- Keep stage handles aligned with animated camera transforms.
+
 # v0.26.0 — Camera Studio
 
 - Set camera position, framing, focal length, roll and three-plane depth of field. Preview at the timeline aspect ratio.

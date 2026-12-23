@@ -10,6 +10,27 @@ export const sizes = {
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 export const lens = {
+  cameraMove: z
+    .enum([
+      "Off",
+      "Dolly",
+      "Crane",
+      "Orbit",
+      "Drone",
+      "Track actor",
+      "Track prop",
+      "Handheld",
+      "Custom",
+    ])
+    .optional(),
+  moveAmount: z.number().min(-1).max(1).optional(),
+  moveEase: z.enum(["Smooth", "Linear", "Ease in", "Ease out"]).optional(),
+  controlX: z.number().min(-600).max(600).optional(),
+  controlY: z.number().min(-480).max(480).optional(),
+  endX: z.number().min(-600).max(600).optional(),
+  endY: z.number().min(-480).max(480).optional(),
+  endZoom: z.number().min(0.25).max(4).optional(),
+  endRoll: z.number().min(-90).max(90).optional(),
   framing: z
     .enum(["Manual", "Wide", "Portrait", "Detail", "Object"])
     .optional(),

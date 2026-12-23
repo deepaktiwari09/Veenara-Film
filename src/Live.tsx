@@ -80,7 +80,7 @@ export function Live({
           top: `${(100 * box.y) / h}%`,
           width: `${(100 * box.width) / w}%`,
           height: `${(100 * box.height) / h}%`,
-          transform: `translate(-50%,-50%) rotate(${(s.roll ?? 0) + (which === "Prop" ? (s.propAngle ?? 0) : 0)}deg)`,
+          transform: `translate(-50%,-50%) rotate(${box.degrees + (which === "Prop" ? (s.propAngle ?? 0) : 0)}deg)`,
         }}
         onClick={() => select(which)}
         onPointerDown={(e) => {
@@ -107,7 +107,7 @@ export function Live({
           }
           preview(
             moved(
-              scene,
+              { ...scene, roll: box.degrees },
               which,
               (e.clientX - d.x) / d.units,
               (e.clientY - d.y) / d.units,
@@ -122,7 +122,7 @@ export function Live({
             apply(
               which,
               moved(
-                scene,
+                { ...scene, roll: box.degrees },
                 which,
                 (e.clientX - d.x) / d.units,
                 (e.clientY - d.y) / d.units,
@@ -167,7 +167,10 @@ export function Live({
           e.preventDefault();
           e.stopPropagation();
           select(which);
-          apply(which, moved(scene, which, d[0], d[1]));
+          apply(
+            which,
+            moved({ ...scene, roll: box.degrees }, which, d[0], d[1]),
+          );
         }}
       >
         {target === which && (

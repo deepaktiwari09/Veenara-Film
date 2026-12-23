@@ -10,6 +10,22 @@ export type StudioSpec = {
 };
 export const studios: StudioSpec[] = [
   {
+    name: "Camera Motion",
+    group: "Camera",
+    defaults: {
+      cameraMove: "Off",
+      moveAmount: 1,
+      moveEase: "Smooth",
+      controlX: 80,
+      controlY: -120,
+      endX: 160,
+      endY: 0,
+      endZoom: 1,
+      endRoll: 0,
+    },
+    hint: "Move amount controls strength and direction. Custom draws a curved path from Camera Studio through a control handle to an endpoint. Zoom and roll endpoints are relative.",
+  },
+  {
     name: "Camera Studio",
     group: "Camera",
     defaults: {
