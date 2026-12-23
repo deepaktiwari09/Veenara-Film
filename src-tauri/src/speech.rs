@@ -30,9 +30,24 @@ if(!$v){throw 'No installed voice for this language'};$s.SelectVoice($v.VoiceInf
 $s.Rate=[Math]::Max(-10,[Math]::Min(10,[int](($d.speed-1)*10)))
 $m=New-Object IO.MemoryStream
 $s.SetOutputToWaveStream($m)
+Add-Type -ReferencedAssemblies System.Speech -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Speech.Synthesis;
+public class Timing {
+ public List<object> words=new List<object>();
+ public List<object> phones=new List<object>();
+ public Timing(SpeechSynthesizer s) {
+   s.SpeakProgress+=(o,e)=>words.Add(new {text=e.Text,ms=e.AudioPosition.TotalMilliseconds});
+   s.PhonemeReached+=(o,e)=>phones.Add(new {text=e.Phoneme,ms=e.AudioPosition.TotalMilliseconds});
+ }
+}
+'@
+$timing=[Timing]::new($s)
 $s.Speak([string]$d.input)
 $s.SetOutputToNull()
-[Console]::Write([Convert]::ToBase64String($m.ToArray()))
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+[Console]::Write((@{audio=[Convert]::ToBase64String($m.ToArray());words=$timing.words;phones=$timing.phones}|ConvertTo-Json -Depth 5 -Compress))
 $s.Dispose()"#;
       return output(command("powershell.exe").args(["-NoProfile","-NonInteractive","-Command",script]).env("VAS_SPEECH",STANDARD.encode(data.to_string())).output().map_err(err)?)
     }

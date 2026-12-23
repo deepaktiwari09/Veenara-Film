@@ -35,8 +35,14 @@ export function envelope(
 }
 export function faceAt(s: Scene, f: number) {
   const behavior = acting(s, f);
+  const accent =
+    s.lipMode === "Audio" ? parseInt(s.speechEnergy?.[f] ?? "0", 16) / 15 : 0;
+  if (accent && s.speechMood) {
+    behavior.mood = s.speechMood;
+    behavior.raise += accent * 6;
+  }
   const period = s.blinkPeriod ?? behavior.period,
-    emotion = s.emotion ?? 1;
+    emotion = (s.emotion ?? 1) * (accent ? 0.4 + 0.6 * accent : 1);
   const blink =
     period > 0 && f % period >= period - Math.min(4, Math.ceil(period / 6));
   const scan = s.glance ? Math.tanh(Math.sin(f * 0.082) * 6) * 4 : 0;

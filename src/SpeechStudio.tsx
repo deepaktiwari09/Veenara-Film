@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { alignment, type Alignment } from "./align";
 import { adapters, synthesize, type Settings } from "./speech";
 import { resolveVoice, type Cue, type Voice } from "./voices";
 import { decode, storeTrack } from "./media";
@@ -31,6 +32,7 @@ export function SpeechStudio({
     [file, result] = useState<File>(),
     [url, play] = useState("");
   const controller = useRef(new AbortController());
+  const timing = useRef<Alignment | undefined>(undefined);
   const c = cues[i],
     voice = resolveVoice(voices, c);
   useEffect(() => {
@@ -64,7 +66,12 @@ export function SpeechStudio({
         settings,
         controller.current.signal,
       );
-      const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+      const response =
+        settings.adapter === "System" ? JSON.parse(data) : undefined;
+      timing.current = response ? alignment.parse(response) : undefined;
+      const bytes = Uint8Array.from(atob(response?.audio ?? data), (ch) =>
+        ch.charCodeAt(0),
+      );
       const flac = String.fromCharCode(...bytes.slice(0, 4)) === "fLaC";
       const audio = new File(
         [bytes],
@@ -201,7 +208,11 @@ export function SpeechStudio({
             onClick={async () => {
               busy(true);
               try {
-                save({ ...(await storeTrack(file, c.at)), cueId: c.id });
+                save({
+                  ...(await storeTrack(file, c.at)),
+                  cueId: c.id,
+                  alignment: timing.current,
+                });
               } catch (e) {
                 report(String(e));
               } finally {

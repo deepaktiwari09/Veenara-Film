@@ -5,6 +5,7 @@ import { draftSchema } from "./writing";
 import { boardsSchema } from "./boards";
 import { feedbackSchema } from "./feedback";
 import { cueSchema, voiceSchema } from "./voices";
+import { alignment } from "./align";
 import {
   schema,
   groups,
@@ -100,6 +101,7 @@ const projectData = z.object({
               key: z.uuid(),
               at: frame,
               cueId: z.uuid().optional(),
+              alignment: alignment.optional(),
               volume,
               origin: origin.optional(),
             }),

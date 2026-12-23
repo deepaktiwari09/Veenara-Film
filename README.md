@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Speech Intelligence
+
+In Performance, select Speech Intelligence and a recording. Align speech uses Windows synthesis word and phoneme events when available. Other recordings use estimated timings from audible frames and the linked cue or shot script, not speech recognition. Jump to word markers, choose the speaking emotion and scrub before applying. Mouth aperture and brow emphasis follow audio energy and phoneme cues. Silence returns to the existing performance.
+
 ## Voice Generation
 
 Save cues in Voice Studio, then open Voice Generation. Generate one cue, audition and add a separate recording at its start frame. System uses Windows System.Speech with the installed voice name or automatic language selection and rate control. Local speech API posts JSON to `http://127.0.0.1:PORT/v1/audio/speech` using model, input, voice, language, speed, instructions and response_format=wav. Use a compatible local service. Drama 3 submits an approved `OpenCodeDrama3Vulkan` job and reads PreviewAudio from ComfyUI. Supply the matching job ID, text and seed; this adapter has no role selector or reference cloning. No models are bundled. Native testing covered Windows speech; Drama 3 graph construction was tested without new model inference.

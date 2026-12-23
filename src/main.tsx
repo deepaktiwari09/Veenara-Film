@@ -102,6 +102,7 @@ import { ComponentLocks } from "./ComponentLocks";
 import { BatchStudio } from "./BatchStudio";
 import { VoiceStudio } from "./VoiceStudio";
 import { SpeechStudio } from "./SpeechStudio";
+import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
 import { request as revisionRequest } from "./feedback";
@@ -837,6 +838,7 @@ function Studio({
           ? [
               "Rig Studio",
               "Expression Studio",
+              "Speech Intelligence",
               "Motion Studio",
               "Acting Studio",
             ]
@@ -2200,6 +2202,14 @@ function Studio({
                           {g === "Performance" && (
                             <button
                               disabled={!!busy}
+                              onClick={() => openModal("Speech Intelligence")}
+                            >
+                              Speech Intelligence
+                            </button>
+                          )}
+                          {g === "Performance" && (
+                            <button
+                              disabled={!!busy}
                               onClick={() => openModal("Acting Studio")}
                             >
                               Acting Studio
@@ -2753,6 +2763,18 @@ function Studio({
                         scene: structuredClone(c.scene),
                       });
                   })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Speech Intelligence" ? (
+            <SyncStudio
+              timeline={t}
+              index={index}
+              offset={offset}
+              apply={(patch) => {
+                if (
+                  edit((_, __, ___, clip) => revise(clip, patch, "Speech sync"))
                 )
                   D("");
               }}

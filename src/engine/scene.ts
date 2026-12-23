@@ -247,6 +247,12 @@ export const motion = {
     .optional(),
 };
 export const expression = {
+  speechEnergy: z
+    .string()
+    .max(18000)
+    .regex(/^[0-9a-f]*$/)
+    .optional(),
+  speechMood: z.enum(["Curious", "Happy", "Shocked", "Angry"]).optional(),
   gazeX: z.number().min(-1).max(1).optional(),
   gazeY: z.number().min(-1).max(1).optional(),
   glance: z.boolean().optional(),

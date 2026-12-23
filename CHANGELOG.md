@@ -1,3 +1,7 @@
+# v0.50.0 — Speech Intelligence
+
+- Capture Windows word and phoneme events, estimate timings for other recordings, and drive lip sync and emotional emphasis from aligned audio.
+
 # v0.49.0 — Voice Generation
 
 - Generate and audition timed cue recordings with Windows speech, configurable local TTS or the approval-bound Drama 3 ComfyUI bridge.

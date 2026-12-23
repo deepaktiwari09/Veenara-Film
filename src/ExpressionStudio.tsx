@@ -62,7 +62,13 @@ export function ExpressionStudio({
         throw Error(
           "No audible overlap. Check placement or choose another track.",
         );
-      set({ ...draft, lipFrames, lipMode: "Audio" });
+      set({
+        ...draft,
+        lipFrames,
+        lipMode: "Audio",
+        speechEnergy: undefined,
+        speechMood: undefined,
+      });
       report(`Synced to ${a.name}. Scrub to review.`);
     } catch (e) {
       report(String(e));
