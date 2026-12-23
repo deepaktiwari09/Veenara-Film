@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Quality Inspector
+
+Quality → Quality Inspector runs stage reports for runtime validation, picture edits, captions, sound, unresolved feedback and local media. Filter by stage or severity and click findings to visit the relevant frame. Recheck after changes or copy the JSON report. Media presence checks do not certify decoding. Review technical results separately from creative approval.
+
 ## AI Editor
 
 Catalog → AI Editor assembles alternatives from V1. Try “Start with shot 2, cut to 12 seconds” locally or send a freeform brief to the configured Video Agent. Inspect shot order and trims before creating an independent timeline. Plans must retain every shot once, preserve locked source ranges and fit available handles. Review overlapping audio and overlays after rearrangement. Original timelines stay editable.

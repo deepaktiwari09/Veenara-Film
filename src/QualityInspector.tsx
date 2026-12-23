@@ -1,0 +1,123 @@
+import { useEffect, useState } from "react";
+import { inspect, inspectSources, type Report } from "./quality";
+import { total, type Timeline } from "./model";
+import { source } from "./media";
+export function QualityInspector({
+  t,
+  go,
+}: {
+  t: Timeline;
+  go: (f: number) => void;
+}) {
+  const [reports, set] = useState<Report[]>([]),
+    [stage, pick] = useState("All"),
+    [level, filter] = useState("All"),
+    [run, again] = useState(0),
+    [busy, lock] = useState(true),
+    [error, report] = useState("");
+  useEffect(() => {
+    let active = true;
+    lock(true);
+    report("");
+    async function scan() {
+      const result = inspect(t);
+      result.push(await inspectSources(t, source));
+      if (active) set(result);
+    }
+    void scan()
+      .catch((e) => {
+        if (active) report(String(e));
+      })
+      .finally(() => {
+        if (active) lock(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t, run]);
+  const rows = reports.flatMap((r) =>
+    r.findings.map((f) => ({ ...f, stage: r.stage })),
+  );
+  const visible = rows.filter(
+    (a) =>
+      (stage === "All" || a.stage === stage) &&
+      (level === "All" || level === a.severity),
+  );
+  return (
+    <div>
+      <p role="status">
+        {error ||
+          (busy
+            ? "Inspecting…"
+            : `${reports.length} stages · ${rows.filter((f) => f.severity === "Error").length} errors · ${rows.filter((f) => f.severity === "Review").length} review flags`)}
+      </p>
+      <button disabled={busy} onClick={() => again(run + 1)}>
+        Recheck
+      </button>
+      <button
+        disabled={busy || !!error}
+        onClick={() => {
+          filter("All");
+          pick("All");
+        }}
+      >
+        All stages
+      </button>
+      <select
+        aria-label="Severity"
+        value={level}
+        onChange={(e) => filter(e.target.value)}
+      >
+        <option>All</option>
+        <option>Error</option>
+        <option>Review</option>
+      </select>
+      <div>
+        {reports.map((r) => (
+          <button
+            key={r.stage}
+            aria-pressed={stage === r.stage}
+            onClick={() => pick(r.stage)}
+          >
+            {r.stage} · {r.findings.length}
+          </button>
+        ))}
+      </div>
+      {reports
+        .filter((r) => stage === "All" || stage === r.stage)
+        .map((r) => (
+          <p key={r.stage}>
+            {r.stage} — {r.summary}
+          </p>
+        ))}
+      {!busy && !error && !visible.length && (
+        <p>
+          No matching findings. Export decoding and creative approval are
+          separate checks.
+        </p>
+      )}
+      {visible.map((a, i) => (
+        <button
+          key={i}
+          className="finding"
+          onClick={() => go(Math.min(total(t.clips) - 1, a.frame))}
+        >
+          {a.severity} · {a.stage} · F{a.frame} · {a.message}
+        </button>
+      ))}
+      <details>
+        <summary>Copyable stage report</summary>
+        <textarea
+          aria-label="Quality report"
+          readOnly
+          rows={12}
+          value={JSON.stringify(
+            { timeline: t.name, frames: total(t.clips), reports },
+            null,
+            2,
+          )}
+        />
+      </details>
+    </div>
+  );
+}

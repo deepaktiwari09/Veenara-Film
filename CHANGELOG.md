@@ -1,3 +1,7 @@
+# v0.70.0 — Quality Inspector
+
+- Inspect stage reports, check local media, filter actionable findings, navigate to frames and recheck edits.
+
 # v0.69.0 — AI Editor
 
 - Assemble alternative cuts from local editing instructions or validated Video Agent plans. Preview pacing, order and trims before creating independent timelines.

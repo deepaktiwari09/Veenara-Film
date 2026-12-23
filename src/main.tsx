@@ -108,6 +108,7 @@ import { MasterStudio } from "./MasterStudio";
 import { AudioTimeline } from "./AudioTimeline";
 import { TimelinePro } from "./TimelinePro";
 import { AIEditor } from "./AIEditor";
+import { QualityInspector } from "./QualityInspector";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
 import { GradeFilter, ColorStudio } from "./ColorStudio";
@@ -818,6 +819,7 @@ function Studio({
               "Precision Editing",
               "Sequence Manager",
               "AI Editor",
+              "Quality Inspector",
               "Keyframe Studio",
               "Speed Studio",
               "Graphics Studio",
@@ -1940,6 +1942,9 @@ function Studio({
                 {tab === "Quality" && (
                   <>
                     <h4>Timeline preflight</h4>
+                    <button onClick={() => openModal("Quality Inspector")}>
+                      Quality Inspector
+                    </button>
                     {issues.map((a, i) => (
                       <button
                         className="finding"
@@ -2846,6 +2851,14 @@ function Studio({
               }
               save={(keys) => {
                 if (edit((_, __, ___, c) => (c.keys = keys))) D("");
+              }}
+            />
+          ) : modal === "Quality Inspector" ? (
+            <QualityInspector
+              t={t}
+              go={(f) => {
+                D("");
+                jump(f);
               }}
             />
           ) : modal === "AI Editor" ? (
