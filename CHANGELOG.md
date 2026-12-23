@@ -1,3 +1,8 @@
+# v0.33.0 — Idea Studio
+
+- Brainstorm offline with editable audience and creator personas, alternative angles and visible payoffs.
+- Store a searchable project idea board and select a brief for Video Agent. Include it in project packs and Bible protection.
+
 # v0.32.0 — Universal Framing
 
 - Preview and create independent vertical, horizontal, square, portrait, ultrawide and 4K timeline adaptations.

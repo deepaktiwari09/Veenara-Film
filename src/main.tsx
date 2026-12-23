@@ -89,6 +89,7 @@ import { Wardrobe } from "./Wardrobe";
 import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
+import { IdeaStudio } from "./IdeaStudio";
 import { ReframeStudio } from "./ReframeStudio";
 import { composite, exposureBase, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
@@ -760,6 +761,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !p.locks?.includes("Bible") ? ["Idea Studio"] : []),
         ...(!busy &&
         !p.locks?.includes("Sequence") &&
         !p.locks?.includes("Format")
@@ -1539,6 +1541,12 @@ function Studio({
                 {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
                 {tab === "Script" && (
                   <>
+                    <button
+                      disabled={!!busy || p.locks?.includes("Bible")}
+                      onClick={() => openModal("Idea Studio")}
+                    >
+                      Idea Studio
+                    </button>
                     <h4>Project bible</h4>
                     <textarea
                       rows={6}
@@ -2274,7 +2282,14 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Universal Framing" ? (
+          {modal === "Idea Studio" ? (
+            <IdeaStudio
+              project={p}
+              save={(plan) => {
+                if (edit((_, p) => (p.planning = plan))) D("");
+              }}
+            />
+          ) : modal === "Universal Framing" ? (
             <ReframeStudio
               timeline={t}
               index={index}

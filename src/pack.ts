@@ -1,5 +1,6 @@
 import { get, setMany } from "idb-keyval";
 import { z } from "zod";
+import { planningSchema } from "./planning";
 import {
   schema,
   groups,
@@ -65,6 +66,7 @@ const asset = snapshot
     ),
   );
 const project = z.object({
+  planning: planningSchema.optional(),
   profile: profileSchema.optional(),
   locks: z.array(protections).optional(),
   series: name.optional(),

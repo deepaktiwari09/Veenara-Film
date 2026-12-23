@@ -13,6 +13,7 @@ import {
   proposal,
 } from "./model";
 import type { z } from "zod";
+import { selectedIdea } from "./planning";
 
 export const fields: Record<keyof Profile, string> = {
   audience: "Audience",
@@ -39,6 +40,7 @@ export function context(l: Library, pi: number, ti: number, index: number) {
     creative: {
       preferences: effective(l.creator, p.profile),
       project: p.name,
+      idea: selectedIdea(p.planning),
       series: p.series,
       bible: p.bible,
       timeline: t.memory,
@@ -77,8 +79,8 @@ export function enforce(before: Project, after: Project) {
   if (
     locks.includes("Bible") &&
     different(
-      [before.bible, before.profile, before.series],
-      [after.bible, after.profile, after.series],
+      [before.bible, before.profile, before.series, before.planning],
+      [after.bible, after.profile, after.series, after.planning],
     )
   )
     deny("Bible");

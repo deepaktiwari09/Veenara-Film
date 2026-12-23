@@ -203,6 +203,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  planning?: import("./planning").Planning;
   profile?: Profile;
   series?: string;
   locks?: Protection[];
