@@ -1,3 +1,12 @@
+# v0.4.0 — Creative Intelligence
+
+- Set creator defaults and project overrides for audience, language, voice, visuals and rules.
+- Keep project, series, timeline and shot decisions in Memory. Project locks protect existing work across timelines.
+- Turn a goal into up to eight tasks. Review each step in Assisted mode or run automatically in Autonomous mode. Resume saved progress after a restart.
+- Reject locked, out-of-scope and no-op steps. Existing v0.3.0 libraries remain compatible.
+
+**Windows x64:** Configure a trusted CLI separately. Each plan step uses a separate request. FFmpeg and FFprobe are required for export.
+
 # v0.3.0 — Video Agent
 
 - Follow assistant output from OpenCode, Codex, Claude Code, Gemini CLI or a custom stdin executable. Output granularity depends on the CLI.

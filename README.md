@@ -20,6 +20,20 @@ The desktop app stores library states in `studio.sqlite` in the app data directo
 - At startup, Studio skips invalid JSON or invalid project structures, reports the recovered revision and preserves the original records until normal pruning. A pending save that differs from the database offers recovery or discard. Pending drafts are best effort, limited by webview storage. Large projects can still commit directly to SQLite. An unreadable database file requires a backup; close Studio before replacing it.
 - Imported media resides in webview IndexedDB. Use **Projects → Pack current project with media** to download a `.vagent` backup. Open a copy to restore it. Only project assets, timelines and their referenced imports travel with the file; global presets, CLI settings and external director sources stay local. Do not clear webview data without a backup.
 
+## Creative Intelligence
+
+Open **Memory → Creator** to set audience, language, tone, visual direction and standing rules for this library. **Project** overrides individual fields; leave a field blank to inherit. Use **Active preferences** to check the result. Creator defaults stay in the local library. Project overrides, the bible, series canon, timeline and shot memory, locks and plans travel with `.vagent` projects. Older libraries open with these fields unset.
+
+The configured CLI receives effective preferences and continuity context when you send a request. Ask it to remember a decision, for example “Remember for the series that Mira keeps her glasses.” The proposal field `remember` accepts an array of `{ "scope": "series", "decision": "Mira keeps her glasses" }` entries. Scopes are `project` (bible), `series`, `timeline` and `clip`.
+
+Written rules guide model output. **Project locks** enforce changes across all timelines, including manual edits. Character, Environment and other shot groups protect existing shots, including against removal. Sequence freezes shot order, additions, removals and timeline creation. Bible protects the project profile, bible and series canon. Script, Format and Catalog protect timeline scripts, aspect ratios and project assets respectively. Unlock in Memory before editing protected values.
+
+### Run a plan
+
+1. Select an anchor shot. In **Video Agent**, describe a goal and choose **Plan** for up to eight tasks. **Send** remains a single request.
+2. In Assisted mode, review and apply the plan, then choose **Run next step** and review each proposal. Autonomous mode starts immediately and waits for each accepted revision to save before continuing. Each step is a separate CLI request. Manual mode keeps agent requests disabled.
+3. A locked, out-of-scope or unchanged result leaves the step pending. Cancel stops the active request. After interruption or restart, select the plan shot and resume explicitly. **Clear plan** removes the checklist while keeping applied work. Review the resulting timeline: Studio checks for the requested type of change, not creative quality.
+
 ## Video Agent
 
 Open Settings and specify a trusted executable (on Windows use a real `.exe`, not a shell alias), adapter, and optional model ID. Authenticate externally. Test CLI version checks process launch, not model access. Prompts include project context, shot data and brief history. The selected CLI can send this context to its configured provider and operates with its own permissions. Studio validates its JSON responses, not the CLI's internal tool use.

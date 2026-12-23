@@ -70,6 +70,54 @@ export const groups = {
   Audio: ["volume"],
 } satisfies Record<string, (keyof Scene)[]>;
 export type Group = keyof typeof groups;
+export const profileSchema = z
+  .object({
+    audience: z.string(),
+    language: z.string(),
+    voice: z.string(),
+    visuals: z.string(),
+    rules: z.string(),
+  })
+  .partial();
+export type Profile = z.infer<typeof profileSchema>;
+export const protections = z.enum([
+  "Character",
+  "Environment",
+  "Prop",
+  "Performance",
+  "Camera",
+  "Story",
+  "Timing",
+  "Audio",
+  "Script",
+  "Sequence",
+  "Format",
+  "Bible",
+  "Catalog",
+]);
+export type Protection = z.infer<typeof protections>;
+export const taskSchema = z.strictObject({
+  action: z.enum([
+    "script",
+    "catalog",
+    "shots",
+    "edit",
+    "format",
+    "series",
+    "notes",
+    "memory",
+  ]),
+  instruction: z.string().trim().min(1).max(600),
+});
+export const planSchema = z
+  .object({
+    goal: z.string(),
+    anchor: z.uuid(),
+    tasks: z.array(taskSchema).min(1).max(8),
+    results: z.array(z.string()).max(8),
+  })
+  .refine((plan) => plan.results.length <= plan.tasks.length);
+export type Plan = z.infer<typeof planSchema>;
 export type Media = {
   key: string;
   name: string;
@@ -85,6 +133,7 @@ export type Asset = {
   range?: [number, number];
 };
 export type Clip = {
+  memory?: string;
   media?: Media;
   id: string;
   scene: Scene;
@@ -95,6 +144,8 @@ export type Clip = {
   notes: string[];
 };
 export type Timeline = {
+  memory?: string;
+  plan?: Plan;
   tracks?: Track[];
   name: string;
   ratio: keyof typeof sizes;
@@ -102,13 +153,20 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  profile?: Profile;
+  series?: string;
+  locks?: Protection[];
   name: string;
   bible: string;
   timelines: Timeline[];
   assets: Asset[];
   chat: string[];
 };
-export type Library = { projects: Project[]; global: Asset[] };
+export type Library = {
+  projects: Project[];
+  global: Asset[];
+  creator?: Profile;
+};
 export function clip(scene: Scene): Clip {
   return {
     id: id(),
@@ -237,6 +295,17 @@ const shot = z.strictObject({
 });
 export const proposal = z.strictObject({
   message: z.string(),
+  plan: z.array(taskSchema).min(1).max(8).optional(),
+  remember: z
+    .array(
+      z.strictObject({
+        scope: z.enum(["project", "series", "timeline", "clip"]),
+        decision: z.string().trim().min(1).max(1000),
+      }),
+    )
+    .min(1)
+    .max(10)
+    .optional(),
   tools: z
     .array(
       z.discriminatedUnion("tool", [
@@ -308,7 +377,22 @@ export function apply(
   note: string,
   project?: Project,
 ) {
+  if (p.plan) {
+    if (Object.keys(p).some((k) => k !== "message" && k !== "plan"))
+      throw Error("Plans cannot include immediate changes");
+    t.plan = { goal: note, anchor: c.id, tasks: p.plan, results: [] };
+    return;
+  }
   if (p.patch) revise(c, p.patch, note);
+  for (const { scope, decision } of p.remember ?? []) {
+    const append = (value = "") =>
+      [...new Set([...value.split("\n"), decision])].filter(Boolean).join("\n");
+    if (scope === "timeline") t.memory = append(t.memory);
+    else if (scope === "clip") c.memory = append(c.memory);
+    else if (!project) throw Error("Project required for memory");
+    else if (scope === "series") project.series = append(project.series);
+    else project.bible = append(project.bible);
+  }
   if (p.script !== undefined) t.script = p.script;
   for (const shot of p.shots ?? [])
     t.clips.push(clip(schema.parse({ ...c.scene, ...shot })));

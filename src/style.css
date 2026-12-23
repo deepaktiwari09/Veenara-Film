@@ -401,3 +401,28 @@ form input {
   max-height: 55vh;
   overflow: auto;
 }
+.memory {
+  display: block;
+  text-transform: none;
+}
+.memory textarea {
+  margin-top: 5px;
+}
+.protection {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.task-list {
+  padding-left: 21px;
+  line-height: 1.5;
+}
+.task-list li {
+  padding: 5px 0;
+}
+.task-list .done {
+  color: var(--lime);
+}
+.task-list small {
+  white-space: pre-wrap;
+}

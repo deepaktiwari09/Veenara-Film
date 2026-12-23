@@ -31,6 +31,7 @@ import {
   Volume2,
   VolumeX,
   Bookmark,
+  Brain,
 } from "lucide-react";
 import {
   Library,
@@ -46,7 +47,6 @@ import {
   length,
   split,
   revise,
-  apply,
   proposal,
   schema,
   groups,
@@ -57,12 +57,21 @@ import {
 import { draw, render, sound } from "./render";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
+import { Memory } from "./Memory";
+import {
+  context as creativeContext,
+  enforce,
+  execute,
+  taskRequest,
+  stepOutputs,
+} from "./creative";
 
 const desktop = isTauri();
 const tools = {
   Storyboard: Clapperboard,
   Catalog: Boxes,
   Script: BookOpen,
+  Memory: Brain,
   History,
   Quality: ShieldCheck,
 };
@@ -231,6 +240,11 @@ function Studio({
     [saving, saveState] = useState("Local project");
   const activeAgent = useRef<{ job: string; cancelled: boolean } | null>(null);
   const [output, streamText] = useState("");
+  const [continuation, continueWith] = useState<{
+    base: Library;
+    target: string;
+  } | null>(null);
+  const lastWrite = useRef(Promise.resolve(true));
   const [prompt, Q] = useState(""),
     [busy, B] = useState(""),
     [draft, R] = useState<{
@@ -239,6 +253,7 @@ function Studio({
       clip: string;
       note: string;
       summary: string;
+      step: boolean;
     } | null>(null);
   useEffect(() => {
     try {
@@ -285,7 +300,14 @@ function Studio({
     { c, index, local, offset } = locate(cs, frame),
     s = c.scene;
   const liveTarget = useRef("");
-  liveTarget.current = `${selection.current}/${c.id}/${prefs.mode}`;
+  liveTarget.current = JSON.stringify([
+    selection.current,
+    c.id,
+    prefs.mode,
+    prefs.adapter,
+    prefs.program,
+    prefs.model,
+  ]);
   const jump = (f: number) => {
     playing(false);
     F(Math.max(0, f));
@@ -312,6 +334,7 @@ function Studio({
         if (localStorage.getItem(draftKey) === data)
           localStorage.removeItem(draftKey);
         saveState("Saved locally");
+        return true;
       }
     } catch (e) {
       if (order === serial.current) {
@@ -320,11 +343,12 @@ function Studio({
       }
       if (label) throw e;
     }
+    return false;
   }
   function store(next: Library) {
     current.current = next;
     setLib(next);
-    void persist(next);
+    lastWrite.current = persist(next);
   }
   function edit(
     fn: (
@@ -340,6 +364,7 @@ function Studio({
         pr = l.projects[pi],
         tl = pr.timelines[ti];
       fn(l, pr, tl, tl.clips[index]);
+      enforce(lib.projects[pi], pr);
       past.current.push(lib);
       past.current = past.current.slice(-60);
       future.current = [];
@@ -558,16 +583,55 @@ function Studio({
       return;
     }
     if (
-      !edit((_, p, t, c) => {
-        apply(t, c, d.data, d.note, p);
-        p.chat.push(d.note, d.data.message);
-        c.notes.push(d.note);
-      })
+      !edit(
+        (_, p, t, c) => {
+          execute(p, ti, index, d.data, d.note, d.step);
+          p.chat.push(d.note, d.data.message);
+          c.notes.push(d.note);
+        },
+        d.step ? 0 : frame,
+      )
     )
       return;
     R(null);
     Q("");
+    if (d.data.plan || d.step) {
+      const base = current.current;
+      const timeline = base.projects[pi].timelines[ti];
+      const plan = timeline.plan!;
+      const anchor = timeline.clips.findIndex((a) => a.id === plan.anchor);
+      if (anchor >= 0) jump(total(timeline.clips.slice(0, anchor)));
+      if (plan.results.length === plan.tasks.length) {
+        S("Plan complete. Review the timeline and quality flags.");
+        return;
+      }
+      if (prefs.mode === "Autonomous") {
+        lastWrite.current.then((saved) => {
+          if (
+            saved &&
+            base === current.current &&
+            d.clip === liveTarget.current
+          )
+            continueWith({ base, target: d.clip });
+          else
+            S(
+              "Plan paused. Check the save status and selection before resuming.",
+            );
+        });
+      }
+    }
   }
+  useEffect(() => {
+    if (!continuation || busy) return;
+    continueWith(null);
+    if (
+      continuation.base === current.current &&
+      continuation.target === liveTarget.current &&
+      prefs.mode === "Autonomous"
+    )
+      ask(false, "step");
+    else S("Plan paused after a change to the project or selection.");
+  }, [continuation, busy]);
   function stopAgent() {
     const active = activeAgent.current;
     if (!active) return;
@@ -575,15 +639,30 @@ function Studio({
     streamText("Cancelling…");
     invoke("cancel_agent", { job: active.job }).catch((e) => S(String(e)));
   }
-  function ask(probe = false) {
+  function ask(probe = false, kind: "request" | "plan" | "step" = "request") {
     if (activeAgent.current || busy || !desktop) {
       if (!desktop) S("Open the desktop app for terminal agents.");
       return;
     }
-    if (!probe && (!prompt.trim() || prefs.mode === "Manual")) return;
+    const step = kind === "step",
+      planning = kind === "plan",
+      plan = t.plan;
+    if (!probe && ((!step && !prompt.trim()) || prefs.mode === "Manual"))
+      return;
+    if (
+      step &&
+      (!plan ||
+        plan.anchor !== c.id ||
+        plan.results.length >= plan.tasks.length)
+    )
+      return;
     jump(frame);
-    const note = `${s.title} · F${local}: ${prompt}`;
+    const note = step
+      ? `Step ${plan!.results.length + 1}: ${taskRequest(plan!).step.instruction}`
+      : `${s.title} · F${local}: ${prompt}`;
     const context = {
+      ...creativeContext(lib, pi, ti, index),
+      task: step ? taskRequest(plan!) : undefined,
       brief: p.bible,
       timeline: t.name,
       ratio: t.ratio,
@@ -612,40 +691,63 @@ function Studio({
       history: p.chat.slice(-6),
       note,
     };
-    const request = probe ? "" : `${instructions}\n${JSON.stringify(context)}`;
+    const directive = planning
+      ? "Return ONLY message and plan. Break the goal into 1–8 ordered tasks with one measurable output per task. Use script to change timeline text, catalog to create assets, shots to append shots, edit to revise or reorder shots, format to change ratio, series to create timelines, notes to add frame notes, memory to remember a decision. Refer to existing shots by index. Do not request changes to locked components."
+      : step
+        ? `Execute only task.step now. Return message and changes using only these fields or tools: ${stepOutputs[taskRequest(plan!).step.action].join(", ")}. Keep the selected anchor shot.`
+        : "Respond directly. Do not include plan.";
+    const request = probe
+      ? ""
+      : `${instructions}\n${directive} Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
     const target = liveTarget.current;
     const active = { job: id(), cancelled: false };
     activeAgent.current = active;
     if (!probe) R(null);
     streamText("Starting CLI…");
-    task(probe ? "Testing CLI…" : "Video Agent running…", async () => {
-      try {
-        const raw = await runAgent(prefs, request, active.job, (text) => {
-          if (!active.cancelled) streamText(text);
-        });
-        if (active.cancelled) return "Cancelled. No changes applied.";
-        if (probe)
-          return raw.trim() || "CLI exited without version information.";
-        if (current.current !== lib || liveTarget.current !== target)
-          throw Error(
-            "Selection, mode or project changed. Send again for the current shot.",
-          );
-        const data = new ResponseStream(prefs.adapter).finish(raw);
-        const d = {
-          data,
-          base: lib,
-          clip: target,
-          note,
-          summary: preview(p, ti, index, data, note),
-        };
-        if (prefs.mode === "Autonomous") accept(d);
-        else R(d);
-        return "";
-      } finally {
-        activeAgent.current = null;
-        streamText("");
-      }
-    });
+    task(
+      probe
+        ? "Testing CLI…"
+        : planning
+          ? "Planning…"
+          : step
+            ? `Step ${plan!.results.length + 1} of ${plan!.tasks.length}…`
+            : "Video Agent running…",
+      async () => {
+        try {
+          const raw = await runAgent(prefs, request, active.job, (text) => {
+            if (!active.cancelled) streamText(text);
+          });
+          if (active.cancelled) return "Cancelled. No changes applied.";
+          if (probe)
+            return raw.trim() || "CLI exited without version information.";
+          if (current.current !== lib || liveTarget.current !== target)
+            throw Error(
+              "Selection, mode or project changed. Send again for the current shot.",
+            );
+          const data = new ResponseStream(prefs.adapter).finish(raw);
+          if (planning !== !!data.plan)
+            throw Error(
+              planning
+                ? "Expected a task plan. No changes applied."
+                : "Unexpected plan. Use Plan to create one.",
+            );
+          const d = {
+            data,
+            base: lib,
+            clip: target,
+            note,
+            summary: preview(p, ti, index, data, note, step),
+            step,
+          };
+          if (prefs.mode === "Autonomous") accept(d);
+          else R(d);
+          return "";
+        } finally {
+          activeAgent.current = null;
+          streamText("");
+        }
+      },
+    );
   }
   const issues = check(t);
   const choose = (i: number) => jump(total(cs.slice(0, i)));
@@ -913,6 +1015,7 @@ function Studio({
                 {lib.global.map(card)}
               </>
             )}
+            {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
             {tab === "Script" && (
               <>
                 <h4>Project bible</h4>
@@ -920,12 +1023,14 @@ function Studio({
                   rows={6}
                   placeholder="Audience, style, series ideas…"
                   value={p.bible}
+                  disabled={p.locks?.includes("Bible")}
                   onChange={(e) => edit((_, p) => (p.bible = e.target.value))}
                 />
                 <h4>Timeline script</h4>
                 <textarea
                   rows={10}
                   value={t.script}
+                  disabled={p.locks?.includes("Script")}
                   onChange={(e) =>
                     edit((_, __, t) => (t.script = e.target.value))
                   }
@@ -1082,9 +1187,17 @@ function Studio({
               <h4>
                 {prefs.adapter} · {prefs.mode}
               </h4>
-              {p.chat.slice(-8).map((x, i) => (
-                <p key={i}>{x}</p>
-              ))}
+              {p.chat.length > 0 && (
+                <details>
+                  <summary>Recent conversation</summary>
+                  {p.chat.slice(-8).map((x, i) => (
+                    <p key={i}>{x}</p>
+                  ))}
+                </details>
+              )}
+              <button onClick={() => select("Memory")}>
+                Memory · {p.locks?.length ?? 0} project locks
+              </button>
               <p>
                 Selected · {s.title} / F{local}
               </p>
@@ -1115,6 +1228,18 @@ function Studio({
                   Save note
                 </button>
                 <button
+                  disabled={
+                    !!busy ||
+                    !prompt.trim() ||
+                    prefs.mode === "Manual" ||
+                    !!t.plan
+                  }
+                  title="Break a goal into ordered tasks"
+                  onClick={() => ask(false, "plan")}
+                >
+                  Plan
+                </button>
+                <button
                   className="accent"
                   onClick={() => ask()}
                   disabled={!!busy || !prompt.trim() || prefs.mode === "Manual"}
@@ -1122,6 +1247,69 @@ function Studio({
                   Send <ArrowUp />
                 </button>
               </div>
+              {t.plan && (
+                <>
+                  <h4>
+                    Plan · {t.plan.results.length}/{t.plan.tasks.length}
+                  </h4>
+                  <p>{t.plan.goal}</p>
+                  <progress
+                    aria-label="Completed plan tasks"
+                    max={t.plan.tasks.length}
+                    value={t.plan.results.length}
+                    style={{ width: "100%" }}
+                  />
+                  <ol className="task-list">
+                    {t.plan.tasks.map((task, i) => (
+                      <li
+                        key={i}
+                        className={i < t.plan!.results.length ? "done" : ""}
+                      >
+                        <strong>{task.action}</strong> · {task.instruction}
+                        <small>{t.plan!.results[i]}</small>
+                      </li>
+                    ))}
+                  </ol>
+                  {t.plan.results.length < t.plan.tasks.length &&
+                    (t.plan.anchor === c.id ? (
+                      <button
+                        className="accent"
+                        disabled={!!busy || !!draft || prefs.mode === "Manual"}
+                        onClick={() => ask(false, "step")}
+                      >
+                        {prefs.mode === "Autonomous"
+                          ? "Resume plan"
+                          : "Run next step"}
+                      </button>
+                    ) : (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => {
+                          const i = cs.findIndex(
+                            (a) => a.id === t.plan!.anchor,
+                          );
+                          if (i >= 0) choose(i);
+                          else
+                            S(
+                              "Anchor shot was removed. Clear the plan and replan.",
+                            );
+                        }}
+                      >
+                        Select plan shot
+                      </button>
+                    ))}
+                  <button
+                    disabled={!!busy}
+                    onClick={() =>
+                      edit((_, __, t) => {
+                        delete t.plan;
+                      })
+                    }
+                  >
+                    Clear plan
+                  </button>
+                </>
+              )}
               {activeAgent.current && (
                 <>
                   <progress
@@ -1159,7 +1347,8 @@ function Studio({
               {(Object.keys(groups) as Group[]).map((g) => {
                 if (c.media && g !== "Timing" && g !== "Audio" && g !== "Story")
                   return null;
-                const locked = c.locks.includes(g);
+                const inherited = p.locks?.includes(g);
+                const locked = c.locks.includes(g) || inherited;
                 return (
                   <details
                     key={g}
@@ -1168,7 +1357,14 @@ function Studio({
                     <summary>
                       {g}
                       <button
-                        title={locked ? "Unlock" : "Lock"}
+                        disabled={inherited}
+                        title={
+                          inherited
+                            ? "Unlock in Memory"
+                            : locked
+                              ? "Unlock"
+                              : "Lock"
+                        }
                         onClick={(e) => {
                           e.preventDefault();
                           edit((_, __, ___, c) => {
@@ -1237,7 +1433,11 @@ function Studio({
               </option>
             ))}
           </select>
-          <button title="New timeline" onClick={() => D("Timeline")}>
+          <button
+            title="New timeline"
+            disabled={p.locks?.includes("Sequence")}
+            onClick={() => D("Timeline")}
+          >
             <Plus />
           </button>
           <i />
@@ -1354,7 +1554,9 @@ function Studio({
         <Modal title={modal} close={() => D("")}>
           {modal === "Versions" ? (
             <Versions
-              save={(name) => persist(lib, name)}
+              save={async (name) => {
+                await persist(lib, name);
+              }}
               restore={(project) => {
                 if (
                   edit(
@@ -1561,20 +1763,23 @@ function Studio({
                     reset();
                     P(lib.projects.length);
                   } else {
-                    edit(
-                      (_, p) =>
-                        p.timelines.push(
-                          data.has("copy")
-                            ? { ...structuredClone(t), name }
-                            : {
-                                name,
-                                ratio: t.ratio,
-                                script: "",
-                                clips: [clip(defaults)],
-                              },
-                        ),
-                      0,
-                    );
+                    if (
+                      !edit(
+                        (_, p) =>
+                          p.timelines.push(
+                            data.has("copy")
+                              ? { ...structuredClone(t), name, plan: undefined }
+                              : {
+                                  name,
+                                  ratio: t.ratio,
+                                  script: "",
+                                  clips: [clip(defaults)],
+                                },
+                          ),
+                        0,
+                      )
+                    )
+                      return;
                     T(p.timelines.length);
                   }
                   D("");

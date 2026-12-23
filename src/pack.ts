@@ -1,6 +1,16 @@
 import { get, setMany } from "idb-keyval";
 import { z } from "zod";
-import { schema, groups, ratios, Project, id, Group } from "./model";
+import {
+  schema,
+  groups,
+  ratios,
+  Project,
+  id,
+  Group,
+  profileSchema,
+  planSchema,
+  protections,
+} from "./model";
 
 const name = z.string(),
   frame = z.int().nonnegative(),
@@ -21,6 +31,9 @@ function validRange(c: {
 }
 const group = z.enum(Object.keys(groups) as [Group]);
 const project = z.object({
+  profile: profileSchema.optional(),
+  locks: z.array(protections).optional(),
+  series: name.optional(),
   name,
   bible: name,
   chat: z.array(name),
@@ -44,6 +57,8 @@ const project = z.object({
       z.object({
         name,
         ratio: ratios,
+        memory: name.optional(),
+        plan: planSchema.optional(),
         script: name,
         tracks: z
           .array(z.object({ name, key: z.uuid(), at: frame, volume }))
@@ -53,6 +68,7 @@ const project = z.object({
             z
               .object({
                 ...range,
+                memory: name.optional(),
                 id: z.uuid(),
                 media: media.optional(),
                 locks: z.array(group),
@@ -69,6 +85,7 @@ const project = z.object({
     .min(1),
 });
 export const librarySchema = z.object({
+  creator: profileSchema.optional(),
   projects: z.array(project).min(1),
   global: project.shape.assets,
 });
