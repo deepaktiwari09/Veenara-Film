@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { capture, publish } from "./assets";
 export const id = () => crypto.randomUUID();
 export const sizes = {
   "16:9": [1920, 1080],
@@ -124,15 +125,32 @@ export type Media = {
   thumb: string;
   audio: boolean;
 };
-export type Track = { key: string; name: string; at: number; volume: number };
-export type Asset = {
+export type Origin = { asset: string; version: number; global: boolean };
+export type Track = {
+  key: string;
   name: string;
-  kind: Group | "Clip";
+  at: number;
+  volume: number;
+  origin?: Origin;
+};
+export type Snapshot = {
   scene: Scene;
   media?: Media;
   range?: [number, number];
+  sound?: { key: string; volume: number };
+};
+export type Asset = Snapshot & {
+  id?: string;
+  name: string;
+  kind: Group | "Clip" | "Sound";
+  tags?: string[];
+  description?: string;
+  favorite?: boolean;
+  archived?: boolean;
+  history?: Snapshot[];
 };
 export type Clip = {
+  origins?: Partial<Record<Group | "Clip", Origin>>;
   memory?: string;
   media?: Media;
   id: string;
@@ -320,7 +338,7 @@ export const proposal = z.strictObject({
         }),
         z.strictObject({ tool: z.literal("timeline.format"), ratio: ratios }),
         z.strictObject({
-          tool: z.literal("catalog.use"),
+          tool: z.enum(["catalog.use", "catalog.version"]),
           asset: z.int().nonnegative(),
           index: z.int().nonnegative(),
         }),
@@ -343,6 +361,8 @@ export const proposal = z.strictObject({
         kind: z.enum(["Character", "Environment", "Prop", "Clip"]),
         name: z.string().min(1),
         look: schema.partial(),
+        tags: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
+        description: z.string().max(1000).optional(),
       }),
     )
     .max(20)
@@ -427,7 +447,10 @@ export function apply(
   if (project) {
     for (const a of p.assets ?? [])
       project.assets.push({
+        id: id(),
         name: a.name,
+        ...(a.tags ? { tags: a.tags } : {}),
+        ...(a.description ? { description: a.description } : {}),
         kind: a.kind,
         scene: schema.parse({ ...c.scene, ...a.look }),
       });
@@ -455,23 +478,55 @@ export function apply(
       if (call.frame >= length(target)) throw Error("Note outside shot");
       target.notes.push(`F${target.start + call.frame} · ${call.text}`);
     }
-    if (call.tool === "catalog.use") {
+    if (call.tool === "catalog.use" || call.tool === "catalog.version") {
       const a = project?.assets[call.asset];
       if (!a) throw Error("Unknown catalog asset");
-      if (a.kind === "Clip")
-        t.clips.splice(call.index + 1, 0, {
-          ...clip(a.scene),
-          media: a.media,
-          start: a.range?.[0] ?? 0,
-          end: a.range?.[1] ?? a.scene.frames,
-        });
+      if (call.tool === "catalog.version") publish(a, capture(target, a.kind));
       else
-        revise(
-          target,
-          Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
+        placeAsset(
+          t,
+          call.index,
+          a,
+          false,
+          total(t.clips.slice(0, call.index)),
+          call.index + 1,
           note,
         );
     }
+  }
+}
+export function placeAsset(
+  t: Timeline,
+  index: number,
+  a: Asset,
+  global: boolean,
+  at: number,
+  insert: number,
+  note: string,
+) {
+  if (a.archived) throw Error("Unarchive the asset before using it");
+  const origin = a.id
+    ? { asset: a.id, version: (a.history?.length ?? 0) + 1, global }
+    : undefined;
+  if (a.kind === "Sound") {
+    if (!a.sound) throw Error("Missing audio source");
+    (t.tracks ??= []).push({ ...a.sound, name: a.name, at, origin });
+  } else if (a.kind === "Clip") {
+    t.clips.splice(insert, 0, {
+      ...clip(structuredClone(a.scene)),
+      media: a.media,
+      start: a.range?.[0] ?? 0,
+      end: a.range?.[1] ?? a.scene.frames,
+      origins: origin ? { Clip: origin } : undefined,
+    });
+  } else {
+    const target = t.clips[index];
+    revise(
+      target,
+      Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
+      note,
+    );
+    if (origin) (target.origins ??= {})[a.kind] = origin;
   }
 }
 export function check(t: Timeline) {

@@ -20,6 +20,16 @@ The desktop app stores library states in `studio.sqlite` in the app data directo
 - At startup, Studio skips invalid JSON or invalid project structures, reports the recovered revision and preserves the original records until normal pruning. A pending save that differs from the database offers recovery or discard. Pending drafts are best effort, limited by webview storage. Large projects can still commit directly to SQLite. An unreadable database file requires a backup; close Studio before replacing it.
 - Imported media resides in webview IndexedDB. Use **Projects → Pack current project with media** to download a `.vagent` backup. Open a copy to restore it. Only project assets, timelines and their referenced imports travel with the file; global presets, CLI settings and external director sources stay local. Do not clear webview data without a backup.
 
+## Asset Manager
+
+Open **Catalog** to manage the current project and global library. Choose a shot and preset type, then **Project** or **+ Global**. Character, Environment, Prop, Performance, Camera, Story, Timing and Audio capture inspector groups; **Clip** saves the whole shot with its source range. **Audio** is a volume preset. **Sound** stores a reusable imported audio source and level.
+
+- **Import & audio tracks** adds video as a clip and audio at the playhead. Both create project assets. Use **Save sound preset** to capture an existing track from an earlier project. Preview sounds by expanding their cards.
+- Search by name, type, description, media name or tags. Filter by library, type, Favorites, Unused or Archived. Open a card to edit its name, comma-separated tags and description. Archive hides an asset from active use and agent context; choose Archived to bring it back. Archiving preserves history and media.
+- **New version from selected shot** publishes a snapshot. For sounds, choose a timeline track instead. Restoring an earlier snapshot creates a new version. Name, tags, description and favorite status belong to the asset, not individual versions. Duplicate or copy between libraries for independent histories.
+- **Placed in** jumps to shots and tracks that used the asset, including the version placed. These are snapshots: changing a preset never rewrites existing shots. Usage tracks placements since v0.5.0, not visual matches or historical use before tracking was available. Global usage spans local projects.
+- Project packs include project asset versions and their media, even when archived. Global presets stay on this device; copy them into the project to transfer their histories. Existing v0.4.0 projects load in v0.5.0. Open projects containing Sound assets in v0.5.0 or newer.
+
 ## Creative Intelligence
 
 Open **Memory → Creator** to set audience, language, tone, visual direction and standing rules for this library. **Project** overrides individual fields; leave a field blank to inherit. Use **Active preferences** to check the result. Creator defaults stay in the local library. Project overrides, the bible, series canon, timeline and shot memory, locks and plans travel with `.vagent` projects. Older libraries open with these fields unset.
@@ -64,7 +74,7 @@ These are JSON operations executed by Studio after validation. They do not grant
 }
 ```
 
-`catalog.use` takes `asset` (project catalog index) and `index` (target shot). A saved clip inserts after the target; other presets update only the relevant unlocked properties. `clip.note` uses a frame relative to the trimmed shot. See `src/model.ts` for allowed values and `src/agent.ts` for event decoding.
+`catalog.use` takes `asset` (explicit project catalog index) and `index` (target shot). A saved clip inserts after the target; Sound starts at the target's first frame. Group presets update only the relevant unlocked properties. `catalog.version` takes the same indices to publish a new non-Sound snapshot from the target shot. New agent-created assets accept optional `tags` and `description`. `clip.note` uses a frame relative to the trimmed shot. See `src/model.ts` for allowed values and `src/agent.ts` for event decoding.
 
 Example requests:
 

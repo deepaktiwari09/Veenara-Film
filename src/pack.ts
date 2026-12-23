@@ -30,6 +30,40 @@ function validRange(c: {
   return c.start < c.end && c.end <= c.scene.frames;
 }
 const group = z.enum(Object.keys(groups) as [Group]);
+const origin = z.object({
+  asset: z.uuid(),
+  version: z.int().positive(),
+  global: z.boolean(),
+});
+const snapshot = z
+  .object({
+    scene: schema,
+    media: media.optional(),
+    range: z.tuple([frame, frame]).optional(),
+    sound: z.object({ key: z.uuid(), volume }).optional(),
+  })
+  .refine(
+    (a) =>
+      !a.range ||
+      validRange({ scene: a.scene, start: a.range[0], end: a.range[1] }),
+  );
+const asset = snapshot
+  .safeExtend({
+    id: z.uuid().default(id),
+    name,
+    kind: z.union([group, z.literal("Clip"), z.literal("Sound")]),
+    tags: z.array(name).optional(),
+    description: name.optional(),
+    favorite: z.boolean().optional(),
+    archived: z.boolean().optional(),
+    history: z.array(snapshot).optional(),
+  })
+  .refine((a) =>
+    [a, ...(a.history ?? [])].every(
+      (v) =>
+        (a.kind === "Sound") === !!v.sound && (!v.media || a.kind === "Clip"),
+    ),
+  );
 const project = z.object({
   profile: profileSchema.optional(),
   locks: z.array(protections).optional(),
@@ -37,21 +71,9 @@ const project = z.object({
   name,
   bible: name,
   chat: z.array(name),
-  assets: z.array(
-    z
-      .object({
-        name,
-        kind: z.union([group, z.literal("Clip")]),
-        scene: schema,
-        media: media.optional(),
-        range: z.tuple([frame, frame]).optional(),
-      })
-      .refine(
-        (a) =>
-          !a.range ||
-          validRange({ scene: a.scene, start: a.range[0], end: a.range[1] }),
-      ),
-  ),
+  assets: z
+    .array(asset)
+    .refine((list) => new Set(list.map((a) => a.id)).size === list.length),
   timelines: z
     .array(
       z.object({
@@ -61,13 +83,24 @@ const project = z.object({
         plan: planSchema.optional(),
         script: name,
         tracks: z
-          .array(z.object({ name, key: z.uuid(), at: frame, volume }))
+          .array(
+            z.object({
+              name,
+              key: z.uuid(),
+              at: frame,
+              volume,
+              origin: origin.optional(),
+            }),
+          )
           .optional(),
         clips: z
           .array(
             z
               .object({
                 ...range,
+                origins: z
+                  .partialRecord(z.union([group, z.literal("Clip")]), origin)
+                  .optional(),
                 memory: name.optional(),
                 id: z.uuid(),
                 media: media.optional(),
@@ -102,7 +135,11 @@ const header = z.object({
 });
 function refs(p: Project) {
   return [
-    ...p.assets.flatMap((a) => (a.media ? [a.media] : [])),
+    ...p.assets.flatMap((a) =>
+      [a, ...(a.history ?? [])].flatMap<{ key: string }>((v) =>
+        v.media ? [v.media] : v.sound ? [v.sound] : [],
+      ),
+    ),
     ...p.timelines.flatMap((t) => [
       ...(t.tracks ?? []),
       ...t.clips.flatMap((c) => (c.media ? [c.media] : [])),

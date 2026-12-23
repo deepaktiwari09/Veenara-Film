@@ -30,7 +30,6 @@ import {
   SkipBack,
   Volume2,
   VolumeX,
-  Bookmark,
   Brain,
 } from "lucide-react";
 import {
@@ -38,7 +37,7 @@ import {
   Scene,
   Timeline,
   Group,
-  Asset,
+  placeAsset,
   project,
   clip,
   defaults,
@@ -57,6 +56,8 @@ import {
 import { draw, render, sound } from "./render";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
+import { AssetManager } from "./AssetManager";
+import { version } from "./assets";
 import { Memory } from "./Memory";
 import {
   context as creativeContext,
@@ -399,48 +400,6 @@ function Studio({
       total(temp.slice(0, b)),
     );
   }
-  function saveAsset(kind: Group | "Clip", global = false) {
-    if (c.media && kind !== "Clip") {
-      S("Save an imported movie as a clip.");
-      return;
-    }
-    const asset = {
-      name:
-        kind === "Character"
-          ? s.actor
-          : kind === "Environment"
-            ? s.setting
-            : kind === "Prop"
-              ? s.prop
-              : s.title,
-      kind,
-      media: c.media,
-      range: [c.start, c.end] as [number, number],
-      scene: s,
-    };
-    edit((l, p) => {
-      (global ? l.global : p.assets).push(asset);
-    });
-    select("Catalog");
-  }
-  function useAsset(a: Asset) {
-    if (a.kind === "Clip")
-      edit(
-        (_, __, t) =>
-          t.clips.push({
-            ...clip(a.scene),
-            media: a.media,
-            start: a.range?.[0] ?? 0,
-            end: a.range?.[1] ?? a.scene.frames,
-          }),
-        n,
-      );
-    else
-      change(
-        Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
-        "Catalog: " + a.name,
-      );
-  }
   useEffect(() => {
     if (!play) return;
     let start = performance.now(),
@@ -530,26 +489,45 @@ function Studio({
       const track = movie ? null : await storeTrack(file, frame);
       if (current.current !== lib || selection.current !== target)
         throw Error("Timeline changed during import. Retry.");
-      edit(
-        (_, p, t) => {
-          if (movie) {
-            const scene = {
-              ...defaults,
-              title: file.name.slice(0, 80),
-              frames: movie.frames,
-              volume: 1,
-            };
-            p.assets.push({
-              name: file.name,
-              kind: "Clip",
-              scene,
-              media: movie.media,
-            });
-            t.clips.push({ ...clip(scene), media: movie.media });
-          } else if (track) (t.tracks ??= []).push(track);
-        },
-        movie ? n : frame,
-      );
+      if (
+        !edit(
+          (_, p, t) => {
+            const asset = id();
+            const origin = { asset, version: 1, global: false };
+            if (movie) {
+              const scene = {
+                ...defaults,
+                title: file.name.slice(0, 80),
+                frames: movie.frames,
+                volume: 1,
+              };
+              p.assets.push({
+                id: asset,
+                name: file.name,
+                kind: "Clip",
+                scene,
+                media: movie.media,
+              });
+              t.clips.push({
+                ...clip(scene),
+                media: movie.media,
+                origins: { Clip: origin },
+              });
+            } else if (track) {
+              p.assets.push({
+                id: asset,
+                name: track.name,
+                kind: "Sound",
+                scene: defaults,
+                sound: { key: track.key, volume: track.volume },
+              });
+              (t.tracks ??= []).push({ ...track, origin });
+            }
+          },
+          movie ? n : frame,
+        )
+      )
+        return;
       S(
         movie && !movie.media.audio
           ? "Imported without audio: silent or unsupported audio stream."
@@ -682,12 +660,21 @@ function Studio({
       quality: check(t),
       selected: s,
       locks: c.locks,
-      assets: p.assets.map((a, index) => ({
-        index,
-        kind: a.kind,
-        name: a.name,
-        look: a.scene,
-      })),
+      assets: p.assets.flatMap((a, index) =>
+        a.archived
+          ? []
+          : [
+              {
+                index,
+                kind: a.kind,
+                name: a.name,
+                version: version(a),
+                tags: a.tags,
+                description: a.description,
+                look: a.sound ? undefined : a.scene,
+              },
+            ],
+      ),
       history: p.chat.slice(-6),
       note,
     };
@@ -698,7 +685,7 @@ function Studio({
         : "Respond directly. Do not include plan.";
     const request = probe
       ? ""
-      : `${instructions}\n${directive} Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
+      : `${instructions}\n${directive} Use the explicit asset index, not its position. catalog.use places Sound at the target shot start. catalog.version saves the indexed shot as a new version of an existing non-Sound asset only when requested. Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
     const target = liveTarget.current;
     const active = { job: id(), cancelled: false };
     activeAgent.current = active;
@@ -751,17 +738,6 @@ function Studio({
   }
   const issues = check(t);
   const choose = (i: number) => jump(total(cs.slice(0, i)));
-  const card = (a: Asset, i: number) => (
-    <button className="shot" key={i} onClick={() => useAsset(a)}>
-      <Frame media={a.media} s={a.scene} f={Math.floor(a.scene.frames * 0.6)} />
-      <span>
-        {a.name}
-        <small>
-          {a.kind} · {a.kind === "Clip" ? "Append" : "Apply"}
-        </small>
-      </span>
-    </button>
-  );
   function field(k: keyof Scene) {
     const v = s[k],
       spec = schema.shape[k];
@@ -877,7 +853,7 @@ function Studio({
           <Download /> Export
         </button>
       </header>
-      <main>
+      <main className={tab === "Catalog" ? "catalog-open" : undefined}>
         <nav>
           {Object.entries(tools).map(([name, Icon]) => (
             <button
@@ -892,7 +868,7 @@ function Studio({
         </nav>
         <aside>
           <header>
-            <strong>{tab}</strong>
+            <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
             <div className="grow" />
             {tab === "Storyboard" && (
               <button
@@ -938,81 +914,121 @@ function Studio({
               ))}
             {tab === "Catalog" && (
               <>
-                <h4>Import video or audio</h4>
-                <input
-                  aria-label="Import media"
-                  type="file"
-                  style={{ width: "100%" }}
-                  accept="video/mp4,video/webm,audio/*"
-                  disabled={!!busy}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) ingest(file);
-                    e.target.value = "";
+                <details>
+                  <summary>
+                    Import & audio tracks · {t.tracks?.length ?? 0}
+                  </summary>
+                  <input
+                    aria-label="Import media"
+                    type="file"
+                    style={{ width: "100%" }}
+                    accept="video/mp4,video/webm,audio/*"
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) ingest(file);
+                      e.target.value = "";
+                    }}
+                  />
+                  <p>Video appends a shot. Audio starts at the playhead.</p>
+                  {t.tracks?.map((a, i) => (
+                    <details key={`${a.key}:${i}`} open>
+                      <summary>{a.name}</summary>
+                      <label>
+                        Frame
+                        <input
+                          type="number"
+                          min={0}
+                          value={a.at}
+                          onChange={(e) =>
+                            edit(
+                              (_, __, t) =>
+                                (t.tracks![i].at = Math.max(
+                                  0,
+                                  Math.floor(+e.target.value),
+                                )),
+                            )
+                          }
+                        />
+                      </label>
+                      <label>
+                        Level
+                        <input
+                          type="range"
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={a.volume}
+                          onChange={(e) =>
+                            edit(
+                              (_, __, t) =>
+                                (t.tracks![i].volume = +e.target.value),
+                            )
+                          }
+                        />
+                      </label>
+                      <button
+                        onClick={() =>
+                          edit((_, __, t) => t.tracks!.splice(i, 1))
+                        }
+                      >
+                        Remove track
+                      </button>
+                      <button
+                        disabled={p.locks?.includes("Catalog")}
+                        onClick={() =>
+                          edit((_, p) =>
+                            p.assets.push({
+                              id: id(),
+                              name: a.name,
+                              kind: "Sound",
+                              scene: defaults,
+                              sound: { key: a.key, volume: a.volume },
+                            }),
+                          )
+                        }
+                      >
+                        Save sound preset
+                      </button>
+                    </details>
+                  ))}
+                </details>
+                <AssetManager
+                  {...{ lib, pi, c, edit, t }}
+                  preview={(v) => (
+                    <Frame
+                      media={v.media}
+                      s={v.scene}
+                      f={
+                        v.range
+                          ? Math.floor((v.range[0] + v.range[1]) / 2)
+                          : Math.floor(v.scene.frames * 0.6)
+                      }
+                    />
+                  )}
+                  use={(a, global) =>
+                    edit(
+                      (_, __, t) =>
+                        placeAsset(
+                          t,
+                          index,
+                          a,
+                          global,
+                          frame,
+                          t.clips.length,
+                          `Catalog: ${a.name} v${version(a)}`,
+                        ),
+                      a.kind === "Clip" ? n : frame,
+                    )
+                  }
+                  visit={(u) => {
+                    P(u.pi);
+                    T(u.ti);
+                    jump(u.at);
+                    R(null);
+                    select("Storyboard");
                   }}
                 />
-                <p>Video appends a shot. Audio starts at the playhead.</p>
-                {t.tracks?.map((a, i) => (
-                  <details key={a.key} open>
-                    <summary>{a.name}</summary>
-                    <label>
-                      Frame
-                      <input
-                        type="number"
-                        min={0}
-                        value={a.at}
-                        onChange={(e) =>
-                          edit(
-                            (_, __, t) =>
-                              (t.tracks![i].at = Math.max(
-                                0,
-                                Math.floor(+e.target.value),
-                              )),
-                          )
-                        }
-                      />
-                    </label>
-                    <label>
-                      Level
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={a.volume}
-                        onChange={(e) =>
-                          edit(
-                            (_, __, t) =>
-                              (t.tracks![i].volume = +e.target.value),
-                          )
-                        }
-                      />
-                    </label>
-                    <button
-                      onClick={() => edit((_, __, t) => t.tracks!.splice(i, 1))}
-                    >
-                      Remove track
-                    </button>
-                  </details>
-                ))}
-                <h4>Save selected look</h4>
-                {(["Character", "Environment", "Prop", "Clip"] as const).map(
-                  (g) => (
-                    <div className="row" key={g}>
-                      <button onClick={() => saveAsset(g)}>
-                        <Bookmark />
-                        {g}
-                      </button>
-                      <button onClick={() => saveAsset(g, true)}>
-                        + Global
-                      </button>
-                    </div>
-                  ),
-                )}
-                <h4>Project · {p.assets.length}</h4>
-                {p.assets.map(card)}
-                <h4>Global · {lib.global.length}</h4>
-                {lib.global.map(card)}
               </>
             )}
             {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}

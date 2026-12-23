@@ -1,3 +1,12 @@
+# v0.5.0 — Asset Manager
+
+- Open Catalog to search, tag, favorite, duplicate and archive project or global assets.
+- Publish and restore versions without rewriting placed shots. Follow usage links to the timeline and frame.
+- Save inspector presets, trimmed clips and reusable sounds. Project packs include media from earlier asset versions.
+- Video Agent can publish project asset versions and place sounds. Archived assets are excluded from agent selection.
+
+**Windows x64:** Opens v0.4.0 projects. Usage tracking begins with new placements. Use v0.5.0 or newer for projects containing Sound assets. Export requires FFmpeg and FFprobe.
+
 # v0.4.0 — Creative Intelligence
 
 - Set creator defaults and project overrides for audience, language, voice, visuals and rules.

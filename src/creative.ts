@@ -123,7 +123,7 @@ export function taskRequest(plan: Plan) {
 type Action = Plan["tasks"][number]["action"];
 export const stepOutputs: Record<Action, string[]> = {
   script: ["script"],
-  catalog: ["assets"],
+  catalog: ["assets", "catalog.version"],
   shots: ["shots", "clip.append"],
   edit: ["patch", "edits", "clip.revise", "catalog.use"],
   format: ["timeline.format"],
@@ -169,15 +169,22 @@ export function execute(
       script: t.script !== prior.script,
       catalog: different(p.assets, before.assets),
       shots: t.clips.length > prior.clips.length,
-      edit: different(
-        t.clips.map(({ scene, start, end, id }) => ({ scene, start, end, id })),
-        prior.clips.map(({ scene, start, end, id }) => ({
-          scene,
-          start,
-          end,
-          id,
-        })),
-      ),
+      edit:
+        different(t.tracks, prior.tracks) ||
+        different(
+          t.clips.map(({ scene, start, end, id }) => ({
+            scene,
+            start,
+            end,
+            id,
+          })),
+          prior.clips.map(({ scene, start, end, id }) => ({
+            scene,
+            start,
+            end,
+            id,
+          })),
+        ),
       format: t.ratio !== prior.ratio,
       series: p.timelines.length > before.timelines.length,
       memory: different(
