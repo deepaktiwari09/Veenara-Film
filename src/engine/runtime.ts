@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { compositeSettings } from "./compositing";
 import { remap, sourceAt } from "./remap";
 import { curve } from "./curves";
 import { gag } from "./comedy";
@@ -33,7 +34,12 @@ export const videoLane = z
     mute: z.boolean(),
     locked: z.boolean(),
     items: z.array(
-      z.object({ at: frame, shot, opacity: z.number().min(0).max(1) }),
+      z.object({
+        at: frame,
+        shot,
+        opacity: z.number().min(0).max(1),
+        composite: compositeSettings.optional(),
+      }),
     ),
   })
   .refine((lane) => {

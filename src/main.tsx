@@ -119,6 +119,7 @@ import {
   nest,
 } from "./sequences";
 import { layers } from "./engine/runtime";
+import { maskAt } from "./engine/compositing";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
 import { ExtendStudio } from "./ExtendStudio";
@@ -808,6 +809,7 @@ function Studio({
         ...(!busy
           ? [
               "Timeline Pro",
+              "Compositing Studio",
               "Precision Editing",
               "Sequence Manager",
               "Keyframe Studio",
@@ -2019,35 +2021,44 @@ function Studio({
                     </Live>
                   )}
                 </div>
-                {layers(t.video, frame).map(({ i, shot, local, opacity }) => (
-                  <div
-                    key={i}
-                    data-lane={i + 2}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      pointerEvents: "none",
-                      ...styleAt(shot.keys, local, opacity),
-                    }}
-                  >
-                    {shot.media ? (
-                      <Movie
-                        key={shot.media.key}
-                        media={shot.media}
-                        frame={local}
-                        ratio={t.ratio}
-                        play={play && !shot.timeMap}
-                      />
-                    ) : (
-                      <Frame
-                        s={shot.scene}
-                        f={local}
-                        ratio={t.ratio}
-                        width={t.ratio === "9:16" ? 540 : 1120}
-                      />
-                    )}
-                  </div>
-                ))}
+                {layers(t.video, frame).map(
+                  ({ i, shot, local, opacity, composite: settings }) => (
+                    <div
+                      key={i}
+                      data-lane={i + 2}
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        pointerEvents: "none",
+                        ...styleAt(shot.keys, local, opacity),
+                        ...maskAt(
+                          settings,
+                          shot,
+                          local,
+                          sizes[t.ratio][0],
+                          sizes[t.ratio][1],
+                        ).style,
+                      }}
+                    >
+                      {shot.media ? (
+                        <Movie
+                          key={shot.media.key}
+                          media={shot.media}
+                          frame={local}
+                          ratio={t.ratio}
+                          play={play && !shot.timeMap}
+                        />
+                      ) : (
+                        <Frame
+                          s={shot.scene}
+                          f={local}
+                          ratio={t.ratio}
+                          width={t.ratio === "9:16" ? 540 : 1120}
+                        />
+                      )}
+                    </div>
+                  ),
+                )}
               </Stage>
               <header>
                 <button
@@ -2741,7 +2752,7 @@ function Studio({
                 if (edit((_, __, t) => (t.clips = clips), at)) D("");
               }}
             />
-          ) : modal === "Timeline Pro" ? (
+          ) : modal === "Timeline Pro" || modal === "Compositing Studio" ? (
             <TimelinePro
               t={t}
               frame={frame}

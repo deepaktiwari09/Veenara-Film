@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Compositing Studio
+
+In Timeline Pro, expand Compositing Studio on an overlay shot. Combine opacity and eight blend modes with ellipse, diamond or rectangular masks. Size and offset are percentages of the overlay. On generated overlays, track a mask to the evaluated actor or prop; imported movies use static masks. Apply tracks to preview the stack on the stage.
+
 ## Transition Editor
 
 Open Transition Editor in Commands, or Transition Studio under Camera. Choose an outgoing mode, duration, easing and wipe edge. Jump to the start or last frame and scrub the cut. Name a preset when applying. The transition preset picker recalls only transition settings from local and shared presets and leaves lens and camera movement intact. Generated shot pairs are required.

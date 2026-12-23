@@ -76,6 +76,7 @@ export function place(
   layer: HTMLCanvasElement,
   k: Key,
   alpha = 1,
+  mask?: (ctx: CanvasRenderingContext2D) => void,
 ) {
   const ctx = canvas.getContext("2d")!,
     w = canvas.width,
@@ -86,6 +87,7 @@ export function place(
   ctx.translate(w * (0.5 + k.x / 100), h * (0.5 + k.y / 100));
   ctx.rotate((k.rotation * Math.PI) / 180);
   ctx.scale(k.scale, k.scale);
+  mask?.(ctx);
   ctx.drawImage(layer, -w / 2, -h / 2, w, h);
   ctx.restore();
 }

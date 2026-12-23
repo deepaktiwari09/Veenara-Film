@@ -1,3 +1,7 @@
+# v0.64.0 — Compositing Studio
+
+- Combine stacked overlays with shape masks, transparency, eight blend modes and camera-aware actor or prop tracking in preview and export.
+
 # v0.63.0 — Transition Editor
 
 - Recall custom transition settings independently of the camera, select wipe direction and easing, and preview across retimed shots.

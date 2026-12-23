@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clearMask, compositeSettings, type Mask } from "./engine/compositing";
 import { videoLane, type VideoLane } from "./engine/runtime";
 import { total, type Timeline, type Track } from "./model";
 export function TimelinePro({
@@ -163,6 +164,10 @@ export function TimelinePro({
               ))}
             </div>
             {lane.items.map((a, j) => {
+              const mask = a.composite ?? clearMask;
+              function setMask(value: Partial<Mask>) {
+                patch({ composite: { ...mask, ...value } });
+              }
               function patch(value: Partial<typeof a>) {
                 update(i, {
                   items: lane.items.map((b, k) =>
@@ -199,6 +204,41 @@ export function TimelinePro({
                       onChange={(e) => patch({ opacity: +e.target.value })}
                     />
                   </label>
+                  <details>
+                    <summary>Compositing Studio</summary>
+                    {(["blend", "mask", "track"] as const).map((k) => (
+                      <label key={k}>
+                        {k}
+                        <select
+                          aria-label={k}
+                          disabled={k === "track" && !!a.shot.media}
+                          value={mask[k]}
+                          onChange={(e) => setMask({ [k]: e.target.value })}
+                        >
+                          {compositeSettings.shape[k].options.map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    {mask.mask !== "None" &&
+                      (["x", "y", "width", "height"] as const).map((k) => (
+                        <label key={k}>
+                          {k} · {mask[k]}%
+                          <input
+                            type="range"
+                            aria-label={k}
+                            min={compositeSettings.shape[k].minValue!}
+                            max={compositeSettings.shape[k].maxValue!}
+                            value={mask[k]}
+                            onChange={(e) => setMask({ [k]: +e.target.value })}
+                          />
+                        </label>
+                      ))}
+                    <button onClick={() => patch({ composite: undefined })}>
+                      Clear composite
+                    </button>
+                  </details>
                   <button
                     onClick={() =>
                       update(i, { items: lane.items.filter((_, k) => k !== j) })

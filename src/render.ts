@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { maskAt } from "./engine/compositing";
 import { sourceAt } from "./engine/remap";
 import { evaluate, place } from "./engine/curves";
 const cache = new FrameCache();
@@ -66,7 +67,7 @@ export async function render(
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           place(canvas, overlay, evaluate(c.keys, local));
         }
-        for (const { shot, local, opacity, i } of stack) {
+        for (const { shot, local, opacity, i, composite: settings } of stack) {
           if (shot.media) {
             const r = readers.get(i) ?? new Reader();
             readers.set(i, r);
@@ -75,7 +76,13 @@ export async function render(
             draw(overlay, exposureBase(shot.scene), local);
             composite(overlay, shot.scene, local);
           }
-          place(canvas, overlay, evaluate(shot.keys, local), opacity);
+          place(
+            canvas,
+            overlay,
+            evaluate(shot.keys, local),
+            opacity,
+            maskAt(settings, shot, local, canvas.width, canvas.height).apply,
+          );
         }
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
         if (!layered) cache.put(key, data);
