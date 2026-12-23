@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { render } from "./render";
+import { hardware } from "./hardware";
 import { ProxyFrames, type ProxyMode } from "./proxies";
 import type { Timeline } from "./model";
 export function useProxy(t: Timeline, frame: number, play: boolean) {
@@ -29,7 +30,7 @@ export function useProxy(t: Timeline, frame: number, play: boolean) {
   async function build() {
     if (active.current) return;
     const controller = new AbortController(),
-      cache = new ProxyFrames();
+      cache = new ProxyFrames(hardware().proxy * 1024 * 1024);
     active.current = controller;
     status("Preparing…");
     report("");

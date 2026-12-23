@@ -82,7 +82,9 @@ fn clean(app: tauri::AppHandle, job: String) -> ResultS<()> {
     fs::remove_dir_all(folder(&app, &job)?).map_err(err)
 }
 #[tauri::command]
-async fn finish(app: tauri::AppHandle, job: String, frames: u32, proxy:Option<bool>, mastered:Option<bool>) -> ResultS<String> {
+async fn finish(app: tauri::AppHandle, job: String, frames: u32, proxy:Option<bool>, mastered:Option<bool>, threads:Option<usize>) -> ResultS<String> {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let limit = threads.unwrap_or(cores).clamp(1, cores.min(24)).to_string();
     let dir = folder(&app, &job)?;
     let dest = app
         .path()
@@ -115,6 +117,7 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32, proxy:Option<bo
                     "scale=out_color_matrix=bt709,format=yuv420p",
                     "-c:v",
                     "libx264",
+                    "-threads:v", &limit,
                     "-bsf:v","h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
                     "-crf",
                     "16",

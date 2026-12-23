@@ -66,6 +66,7 @@ import {
 import { draw, render, sound } from "./render";
 import { cache as smartCache } from "./smartCache";
 import { useProxy } from "./useProxy";
+import { HardwarePanel } from "./HardwarePanel";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
@@ -3619,6 +3620,9 @@ function Studio({
             />
           ) : modal === "Settings" ? (
             <>
+              <HardwarePanel
+                activate={(renderer) => settings({ ...prefs, renderer })}
+              />
               <label>
                 Display name
                 <input

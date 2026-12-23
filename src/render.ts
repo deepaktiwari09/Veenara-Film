@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { compositionKey } from "./regeneration";
 import { cache } from "./smartCache";
+import { hardware } from "./hardware";
 import { layers } from "./engine/runtime";
 import { correct } from "./engine/grade";
 import { paintCaptions } from "./engine/captions";
@@ -45,8 +46,14 @@ export async function render(
   overlay.height = canvas.height;
   const device = await renderer(canvas, backend);
   let reused = 0;
+  const { threads, slice } = hardware();
+  let lastYield = performance.now();
   try {
     for (let frame = 0; frame < n; frame++) {
+      if (performance.now() - lastYield >= slice) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        lastYield = performance.now();
+      }
       if (control) await control.checkpoint();
       signal.throwIfAborted();
       const { c, local: output, index } = locate(t.clips, frame),
@@ -132,6 +139,7 @@ export async function render(
       frames: n,
       proxy,
       mastered: !!t.master,
+      threads,
     });
     if (proxy) return path;
     return `${reused} frames reused · ${path}`;

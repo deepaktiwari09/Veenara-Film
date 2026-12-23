@@ -1,3 +1,7 @@
+# v0.82.0 — Hardware Optimization
+
+- Probe and activate the renderer, tune CPU scheduling and native encoder concurrency, and scale memory budgets for previews and caching.
+
 # v0.81.0 — Proxy Engine
 
 - Generate low-resolution timeline proxies, scrub by exact frame and automatically switch back to originals for editing.

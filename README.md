@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Hardware Optimization
+
+Settings → Hardware optimization shows reported processors and memory when available. Responsive, Balanced and Throughput set encoder thread limits, cooperative render intervals and cache and preview budgets. Native encoding caps threads at available parallelism. Detect and activate renderer checks a real Skia frame and selects WebGL when available, otherwise CPU or Canvas. These settings affect new jobs. WebGL can use software drivers.
+
 ## Proxy Engine
 
 Catalog → Build preview proxy prepares a 320 px composite of every timeline frame, including imports, overlays and text. Auto uses the proxy during playback and playhead dragging and restores the editable stage after settling. Force Proxy for inspection or Original for direct interaction. Changing timelines or editing invalidates the preview. The 96 MiB proxy budget is separate from export caching; an incomplete build falls back to originals. MP4 export always uses original sources.

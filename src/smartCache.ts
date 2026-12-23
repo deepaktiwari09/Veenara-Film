@@ -1,6 +1,7 @@
 import { createStore, get, set, clear } from "idb-keyval";
 import { FrameCache } from "./regeneration";
-const memory = new FrameCache();
+import { hardware } from "./hardware";
+let memory = new FrameCache(hardware().memory * 1024 * 1024);
 const disk = createStore("vas-render-v1", "frames");
 // Direct-mapped slots bound persistent data even across concurrent project windows.
 async function slot(key: string) {
@@ -11,6 +12,9 @@ async function slot(key: string) {
   return new DataView(hash).getUint16(0) % 2048;
 }
 export const cache = {
+  resize(mib: number) {
+    memory = new FrameCache(mib * 1024 * 1024);
+  },
   get count() {
     return memory.size;
   },
