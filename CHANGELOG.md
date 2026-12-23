@@ -1,3 +1,7 @@
+# v0.47.0 — Batch Production
+
+- Queue clip prompts, planned episodes and alternate takes. Stop, recover from errors and commit completed work together.
+
 # v0.46.0 — Intelligent Regeneration
 
 - Regenerate selected components while preserving locked work. Reuse unchanged generated frames across exports with transition-aware invalidation.

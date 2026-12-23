@@ -99,6 +99,7 @@ import { ClipGenerator } from "./ClipGenerator";
 import { Variations } from "./Variations";
 import { FeedbackStudio } from "./FeedbackStudio";
 import { ComponentLocks } from "./ComponentLocks";
+import { BatchStudio } from "./BatchStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
 import { request as revisionRequest } from "./feedback";
@@ -779,7 +780,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy ? ["Component Locks"] : []),
+        ...(!busy ? ["Component Locks", "Batch Production"] : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
@@ -1427,6 +1428,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("Batch Production")}
+                  >
+                    Batch Production
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy || p.locks?.includes("Sequence")}
@@ -2426,6 +2435,20 @@ function Studio({
                     (_, __, t) => extend(t, index, extra),
                     offset + length(c),
                   )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Batch Production" ? (
+            <BatchStudio
+              project={p}
+              ti={ti}
+              save={(result) => {
+                if (
+                  edit((_, target) => {
+                    target.timelines = result.timelines;
+                    target.planning = result.planning;
+                  })
                 )
                   D("");
               }}

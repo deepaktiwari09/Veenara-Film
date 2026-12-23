@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Batch Production
+
+In Storyboard, queue one clip prompt per line, unlinked named episodes or three alternate takes for each existing generated shot. Review up to 200 jobs. Run processes them serially on a draft. Stop between jobs, remove failures and resume without repeating completed jobs. Apply commits completed work in one undoable edit; closing discards the draft.
+
 ## Intelligent Regeneration
 
 In Clip Variations, select only the components to regenerate. Unchecked and locked groups retain the current cut’s settings. MP4 export reuses unchanged generated frames from a bounded 128 MiB in-memory cache in this window. Keys include framing, renderer, source position, blur boundaries and active transitions. Imported video and the audio mix are processed afresh. The export status reports reuse.
