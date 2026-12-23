@@ -14,6 +14,7 @@ import {
 } from "./model";
 import type { z } from "zod";
 import { selectedIdea } from "./planning";
+import { verify } from "./research";
 
 export const fields: Record<keyof Profile, string> = {
   audience: "Audience",
@@ -41,6 +42,12 @@ export function context(l: Library, pi: number, ti: number, index: number) {
       preferences: effective(l.creator, p.profile),
       project: p.name,
       idea: selectedIdea(p.planning),
+      claims: p.planning?.research?.claims
+        .slice(0, 30)
+        .map((c) => ({
+          claim: c.text,
+          status: verify(c, p.planning!.research!.sources),
+        })),
       series: p.series,
       bible: p.bible,
       timeline: t.memory,

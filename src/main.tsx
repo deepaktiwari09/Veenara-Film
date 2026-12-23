@@ -90,6 +90,7 @@ import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
 import { IdeaStudio } from "./IdeaStudio";
+import { ResearchStudio } from "./ResearchStudio";
 import { ReframeStudio } from "./ReframeStudio";
 import { composite, exposureBase, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
@@ -761,7 +762,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy && !p.locks?.includes("Bible") ? ["Idea Studio"] : []),
+        ...(!busy && !p.locks?.includes("Bible")
+          ? ["Idea Studio", "Research Studio"]
+          : []),
         ...(!busy &&
         !p.locks?.includes("Sequence") &&
         !p.locks?.includes("Format")
@@ -1547,6 +1550,12 @@ function Studio({
                     >
                       Idea Studio
                     </button>
+                    <button
+                      disabled={!!busy || p.locks?.includes("Bible")}
+                      onClick={() => openModal("Research Studio")}
+                    >
+                      Research Studio
+                    </button>
                     <h4>Project bible</h4>
                     <textarea
                       rows={6}
@@ -2282,7 +2291,21 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Idea Studio" ? (
+          {modal === "Research Studio" ? (
+            <ResearchStudio
+              initial={p.planning?.research}
+              script={t.script}
+              save={(research) => {
+                if (
+                  edit(
+                    (_, p) =>
+                      (p.planning = { ideas: [], ...p.planning, research }),
+                  )
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Idea Studio" ? (
             <IdeaStudio
               project={p}
               save={(plan) => {

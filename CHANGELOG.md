@@ -1,3 +1,8 @@
+# v0.34.0 — Research Studio
+
+- Collect sources, extract script claims, rank excerpts by term overlap and link evidence.
+- Flag missing quotes and disagreements, track creator verification and keep claim status available to Video Agent.
+
 # v0.33.0 — Idea Studio
 
 - Brainstorm offline with editable audience and creator personas, alternative angles and visible payoffs.
