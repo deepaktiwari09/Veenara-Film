@@ -97,6 +97,8 @@ import { BoardStudio } from "./BoardStudio";
 import { AnimaticStudio } from "./AnimaticStudio";
 import { ClipGenerator } from "./ClipGenerator";
 import { Variations } from "./Variations";
+import { FeedbackStudio } from "./FeedbackStudio";
+import { request as revisionRequest } from "./feedback";
 import { useTake as applyTake } from "./takes";
 import { PrecisionTiming } from "./PrecisionTiming";
 import { resize as resizeShot } from "./timing";
@@ -774,6 +776,7 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
         ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
           ? ["Precision Timing"]
@@ -1697,6 +1700,18 @@ function Studio({
                       </button>
                     ))}
                     <h4>Frame notes</h4>
+                    <button
+                      disabled={!!busy}
+                      onClick={() => openModal("Creative Feedback")}
+                    >
+                      Creative Feedback
+                    </button>
+                    {c.feedback?.map((f, i) => (
+                      <p key={i}>
+                        {f.resolved ? "✓ " : ""}F{f.frame} · {f.target} ·{" "}
+                        {f.comment}
+                      </p>
+                    ))}
                     {c.notes.map((v, i) => (
                       <p key={i}>{v}</p>
                     ))}
@@ -2377,7 +2392,32 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Clip Variations" ? (
+          {modal === "Creative Feedback" ? (
+            <FeedbackStudio
+              clip={c}
+              at={local}
+              ratio={t.ratio}
+              save={(list, revision) => {
+                if (
+                  edit(
+                    (_, __, ___, c) => (c.feedback = list),
+                    revision ? offset + revision.frame - c.start : frame,
+                  )
+                ) {
+                  D("");
+                  if (revision) {
+                    Q((old) =>
+                      [old, revisionRequest(revision)]
+                        .filter(Boolean)
+                        .join("\n"),
+                    );
+                    if (!visible.inspector) toggleDock("inspector");
+                    A(true);
+                  }
+                }
+              }}
+            />
+          ) : modal === "Clip Variations" ? (
             <Variations
               clip={c}
               locks={p.locks ?? []}

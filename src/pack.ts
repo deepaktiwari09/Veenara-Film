@@ -3,6 +3,7 @@ import { z } from "zod";
 import { planningSchema } from "./planning";
 import { draftSchema } from "./writing";
 import { boardsSchema } from "./boards";
+import { feedbackSchema } from "./feedback";
 import {
   schema,
   groups,
@@ -122,6 +123,7 @@ const project = z.object({
                 media: media.optional(),
                 locks: z.array(group),
                 notes: z.array(name),
+                feedback: z.array(feedbackSchema).optional(),
                 versions: z.array(
                   z.object({ ...range, note: name }).refine(validRange),
                 ),

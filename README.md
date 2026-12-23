@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Creative Feedback
+
+In History, open Creative Feedback. Scrub to a source frame, choose an object and drag a region or use percentage sliders. Add comments and save, resolve or reopen them. Draft agent revision saves the feedback and opens an editable Video Agent request at that frame. The region guides the request; it is not a pixel mask. Notes outside a later trim remain in history.
+
 ## Clip Variations
 
 Open History → Clip Variations for generated shots. Compare three local directing treatments at the same source frame, generate another set or keep a candidate and branch from it. Save takes stores the selected candidate and kept branches without changing the cut. Apply take records the previous version. New treatments respect project and clip locks.

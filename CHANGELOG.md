@@ -1,3 +1,7 @@
+# v0.43.0 — Creative Feedback
+
+- Attach review comments to objects and frame regions, track resolution and prepare targeted Video Agent revisions.
+
 # v0.42.0 — Clip Variations
 
 - Generate alternative performances, weather and camera treatments. Compare synchronized frames, branch from saved takes and apply with revision history.
