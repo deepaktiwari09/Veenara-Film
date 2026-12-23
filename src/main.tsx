@@ -67,6 +67,8 @@ import { draw, render, sound } from "./render";
 import { cache as smartCache } from "./smartCache";
 import { useProxy } from "./useProxy";
 import { HardwarePanel } from "./HardwarePanel";
+import { LongForm } from "./LongForm";
+import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
 import "./style.css";
@@ -1341,6 +1343,7 @@ function Studio({
     );
   }
   const issues = check(t);
+  const visibleShots = windowed(cs, index);
   const choose = (i: number) => jump(total(cs.slice(0, i)));
   function field(k: keyof Scene) {
     if (k === "world") return null;
@@ -1616,7 +1619,7 @@ function Studio({
                   </button>
                 )}
                 {tab === "Storyboard" &&
-                  cs.map((a, i) => (
+                  visibleShots.items.map(({ a, i }) => (
                     <button
                       key={a.id}
                       className={"shot " + (index === i ? "selected" : "")}
@@ -2853,7 +2856,15 @@ function Studio({
                 }}
               />
               <div className="strip">
-                {cs.map((a, i) => (
+                {!!visibleShots.before && (
+                  <button
+                    style={{ width: `${(100 * visibleShots.before) / n}%` }}
+                    onClick={() => choose(visibleShots.first - 1)}
+                  >
+                    Earlier · {visibleShots.first}
+                  </button>
+                )}
+                {visibleShots.items.map(({ a, i }) => (
                   <button
                     draggable
                     onDragStart={() => (drag.current = i)}
@@ -2871,9 +2882,25 @@ function Studio({
                     </span>
                   </button>
                 ))}
+                {!!visibleShots.after && (
+                  <button
+                    style={{ width: `${(100 * visibleShots.after) / n}%` }}
+                    onClick={() => choose(visibleShots.last + 1)}
+                  >
+                    Later · {cs.length - visibleShots.last - 1}
+                  </button>
+                )}
               </div>
               <div className="strip audio">
-                {cs.map((a, i) => (
+                {!!visibleShots.before && (
+                  <button
+                    style={{ width: `${(100 * visibleShots.before) / n}%` }}
+                    onClick={() => choose(visibleShots.first - 1)}
+                  >
+                    Earlier
+                  </button>
+                )}
+                {visibleShots.items.map(({ a, i }) => (
                   <button
                     key={a.id}
                     style={{ width: `${(100 * length(a)) / n}%` }}
@@ -2884,6 +2911,14 @@ function Studio({
                     {Math.round(a.scene.volume * 100)}%
                   </button>
                 ))}
+                {!!visibleShots.after && (
+                  <button
+                    style={{ width: `${(100 * visibleShots.after) / n}%` }}
+                    onClick={() => choose(visibleShots.last + 1)}
+                  >
+                    Later
+                  </button>
+                )}
               </div>
               <b style={{ left: `${(frame / n) * 100}%` }} />
             </TimelineView>
@@ -3732,6 +3767,11 @@ function Studio({
                 Export timeline MP4
               </button>
               <h4>Render Manager</h4>
+              <LongForm
+                all={p.timelines}
+                queue={queue}
+                backend={prefs.renderer}
+              />
               <p>
                 Smart Cache · {smartCache.count} frames in memory · local disk
                 reuse

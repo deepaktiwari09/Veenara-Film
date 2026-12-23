@@ -47,6 +47,7 @@ fn output(o: std::process::Output) -> ResultS<String> {
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 mod agents;
+mod chapters;
 fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
     if job.len() != 36 || !job.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
         return Err("Invalid job".into());
@@ -288,6 +289,7 @@ fn main() {
             save_stem,
             clean,
             finish,
+            chapters::join_chapters,
             lab
         ])
         .run(tauri::generate_context!())

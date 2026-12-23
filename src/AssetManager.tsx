@@ -73,6 +73,7 @@ export function AssetManager({
     [scope, show] = useState("Both"),
     [view, select] = useState("Active");
   const [selected, open] = useState("");
+  const [page, turn] = useState(0);
   const [saveKind, choose] = useState<(typeof kinds)[number]>("Character");
   const source = c.media ? "Clip" : saveKind;
   const uses = useMemo(() => usage(lib, pi), [lib, pi]);
@@ -94,6 +95,7 @@ export function AssetManager({
       matches(a, q),
   );
   function reveal(global: boolean, a: Asset) {
+    turn(0);
     query("");
     filter("All");
     select("Active");
@@ -119,6 +121,10 @@ export function AssetManager({
       global,
     );
   }
+  const current = Math.max(
+    0,
+    Math.min(page, Math.ceil(visible.length / 40) - 1),
+  );
   return (
     <div className="assets">
       <h4>Save from selected shot</h4>
@@ -197,179 +203,202 @@ export function AssetManager({
             : "Save a preset or import media to start your library."}
         </p>
       )}
-      {visible.reverse().map(({ a, i, key, global }) => {
-        const update = (fn: (item: Asset) => void) =>
-          edit((l, p) => fn((global ? l.global : p.assets)[i]));
-        const readOnly = !global && locked;
-        const used = uses.get(key) ?? [];
-        return (
-          <div className="asset" key={key}>
-            <div className="asset-actions">
-              <button
-                className={`shot ${selected === key ? "selected" : ""}`}
-                aria-expanded={selected === key}
-                onClick={() => open(selected === key ? "" : key)}
-              >
-                {a.sound ? <Music /> : preview(a)}
-                <span>
-                  {a.name}
-                  <small>
-                    {global ? "Global" : "Project"} · {a.kind} · v{version(a)}
-                  </small>
-                  <small>
-                    {used.length} uses {a.tags?.join(" · ")}
-                  </small>
-                </span>
-              </button>
-              <button
-                disabled={readOnly}
-                aria-label={`Favorite ${a.name}`}
-                aria-pressed={!!a.favorite}
-                onClick={() => update((b) => (b.favorite = !b.favorite))}
-              >
-                <Star fill={a.favorite ? "var(--lime)" : "none"} />
-              </button>
-            </div>
-            {!a.archived && (
-              <button className="asset-use" onClick={() => use(a, global)}>
-                {a.sound
-                  ? "Add at playhead"
-                  : a.kind === "Clip"
-                    ? "Append clip"
-                    : `Apply ${a.kind}`}
-              </button>
-            )}
-            {selected === key && (
-              <>
-                {a.sound && <Listen key={a.sound.key} source={a.sound.key} />}
-                <form
-                  key={JSON.stringify([a.name, a.tags, a.description])}
-                  aria-label="Asset details"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const data = new FormData(e.currentTarget);
-                    update((b) => {
-                      b.name = String(data.get("name")).trim();
-                      b.tags = [
-                        ...new Set(
-                          String(data.get("tags"))
-                            .split(",")
-                            .map((x) => x.trim())
-                            .filter(Boolean),
-                        ),
-                      ];
-                      b.description = String(data.get("description")).trim();
-                    });
-                  }}
+      {visible.length > 40 && (
+        <div>
+          <button disabled={!current} onClick={() => turn(current - 1)}>
+            Previous assets
+          </button>{" "}
+          {current + 1}/{Math.ceil(visible.length / 40)}{" "}
+          <button
+            disabled={(current + 1) * 40 >= visible.length}
+            onClick={() => turn(current + 1)}
+          >
+            Next assets
+          </button>
+        </div>
+      )}
+      {visible
+        .reverse()
+        .slice(current * 40, current * 40 + 40)
+        .map(({ a, i, key, global }) => {
+          const update = (fn: (item: Asset) => void) =>
+            edit((l, p) => fn((global ? l.global : p.assets)[i]));
+          const readOnly = !global && locked;
+          const used = uses.get(key) ?? [];
+          return (
+            <div className="asset" key={key}>
+              <div className="asset-actions">
+                <button
+                  className={`shot ${selected === key ? "selected" : ""}`}
+                  aria-expanded={selected === key}
+                  onClick={() => open(selected === key ? "" : key)}
                 >
-                  <fieldset disabled={readOnly}>
-                    <legend>Asset details</legend>
-                    <label>
-                      Name *
-                      <input
-                        name="name"
-                        required
-                        pattern=".*\S.*"
-                        defaultValue={a.name}
-                      />
-                    </label>
-                    <label>
-                      Tags (comma-separated)
-                      <input name="tags" defaultValue={a.tags?.join(", ")} />
-                    </label>
-                    <label>
-                      Description
-                      <textarea
-                        name="description"
-                        defaultValue={a.description}
-                      />
-                    </label>
-                    <button type="submit">Save details</button>
-                  </fieldset>
-                </form>
-                <div className="asset-actions">
-                  <button
-                    disabled={readOnly}
-                    onClick={() => add(fork(a, a.name + " copy"), global)}
+                  {a.sound ? <Music /> : preview(a)}
+                  <span>
+                    {a.name}
+                    <small>
+                      {global ? "Global" : "Project"} · {a.kind} · v{version(a)}
+                    </small>
+                    <small>
+                      {used.length} uses {a.tags?.join(" · ")}
+                    </small>
+                  </span>
+                </button>
+                <button
+                  disabled={readOnly}
+                  aria-label={`Favorite ${a.name}`}
+                  aria-pressed={!!a.favorite}
+                  onClick={() => update((b) => (b.favorite = !b.favorite))}
+                >
+                  <Star fill={a.favorite ? "var(--lime)" : "none"} />
+                </button>
+              </div>
+              {!a.archived && (
+                <button className="asset-use" onClick={() => use(a, global)}>
+                  {a.sound
+                    ? "Add at playhead"
+                    : a.kind === "Clip"
+                      ? "Append clip"
+                      : `Apply ${a.kind}`}
+                </button>
+              )}
+              {selected === key && (
+                <>
+                  {a.sound && <Listen key={a.sound.key} source={a.sound.key} />}
+                  <form
+                    key={JSON.stringify([a.name, a.tags, a.description])}
+                    aria-label="Asset details"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      update((b) => {
+                        b.name = String(data.get("name")).trim();
+                        b.tags = [
+                          ...new Set(
+                            String(data.get("tags"))
+                              .split(",")
+                              .map((x) => x.trim())
+                              .filter(Boolean),
+                          ),
+                        ];
+                        b.description = String(data.get("description")).trim();
+                      });
+                    }}
                   >
-                    Duplicate
-                  </button>
-                  <button
-                    disabled={global && locked}
-                    onClick={() => add(fork(a, a.name), !global)}
-                  >
-                    Copy to {global ? "project" : "global"}
-                  </button>
-                  <button
-                    disabled={readOnly}
-                    onClick={() => update((b) => (b.archived = !b.archived))}
-                  >
-                    {a.archived ? "Unarchive" : "Archive"}
-                  </button>
-                </div>
-                <h4>Versions · v{version(a)} current</h4>
-                {a.kind === "Sound" ? (
-                  t.tracks?.map((track, j) => (
+                    <fieldset disabled={readOnly}>
+                      <legend>Asset details</legend>
+                      <label>
+                        Name *
+                        <input
+                          name="name"
+                          required
+                          pattern=".*\S.*"
+                          defaultValue={a.name}
+                        />
+                      </label>
+                      <label>
+                        Tags (comma-separated)
+                        <input name="tags" defaultValue={a.tags?.join(", ")} />
+                      </label>
+                      <label>
+                        Description
+                        <textarea
+                          name="description"
+                          defaultValue={a.description}
+                        />
+                      </label>
+                      <button type="submit">Save details</button>
+                    </fieldset>
+                  </form>
+                  <div className="asset-actions">
                     <button
-                      key={j}
-                      disabled={readOnly || a.archived}
+                      disabled={readOnly}
+                      onClick={() => add(fork(a, a.name + " copy"), global)}
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      disabled={global && locked}
+                      onClick={() => add(fork(a, a.name), !global)}
+                    >
+                      Copy to {global ? "project" : "global"}
+                    </button>
+                    <button
+                      disabled={readOnly}
+                      onClick={() => update((b) => (b.archived = !b.archived))}
+                    >
+                      {a.archived ? "Unarchive" : "Archive"}
+                    </button>
+                  </div>
+                  <h4>Versions · v{version(a)} current</h4>
+                  {a.kind === "Sound" ? (
+                    t.tracks?.map((track, j) => (
+                      <button
+                        key={j}
+                        disabled={readOnly || a.archived}
+                        onClick={() =>
+                          update((b) =>
+                            publish(b, {
+                              scene: defaults,
+                              sound: { key: track.key, volume: track.volume },
+                            }),
+                          )
+                        }
+                      >
+                        Save from track {j + 1} · {track.name}
+                      </button>
+                    ))
+                  ) : (
+                    <button
+                      disabled={
+                        readOnly ||
+                        a.archived ||
+                        (!!c.media && a.kind !== "Clip")
+                      }
                       onClick={() =>
-                        update((b) =>
-                          publish(b, {
-                            scene: defaults,
-                            sound: { key: track.key, volume: track.volume },
-                          }),
-                        )
+                        update((b) => publish(b, capture(c, b.kind)))
                       }
                     >
-                      Save from track {j + 1} · {track.name}
+                      New version from selected shot
                     </button>
-                  ))
-                ) : (
-                  <button
-                    disabled={
-                      readOnly || a.archived || (!!c.media && a.kind !== "Clip")
-                    }
-                    onClick={() =>
-                      update((b) => publish(b, capture(c, b.kind)))
-                    }
-                  >
-                    New version from selected shot
-                  </button>
-                )}
-                {a.history
-                  ?.map((v, j) => (
-                    <div key={j}>
-                      {v.sound ? (
-                        <Listen source={v.sound.key} />
-                      ) : (
-                        <div className="shot">
-                          {preview(v)}
-                          <span>{v.scene.title}</span>
-                        </div>
-                      )}
-                      <button
-                        disabled={readOnly || a.archived}
-                        onClick={() => update((b) => publish(b, v))}
-                      >
-                        Restore v{j + 1} as new version
-                      </button>
-                    </div>
-                  ))
-                  .reverse()}
-                <h4>Placed in · {used.length}</h4>
-                {used.map((u, j) => (
-                  <button className="finding" key={j} onClick={() => visit(u)}>
-                    v{u.version} · {lib.projects[u.pi].name} /{" "}
-                    {lib.projects[u.pi].timelines[u.ti].name} · F{u.at} ·{" "}
-                    {u.title}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-        );
-      })}
+                  )}
+                  {a.history
+                    ?.map((v, j) => (
+                      <div key={j}>
+                        {v.sound ? (
+                          <Listen source={v.sound.key} />
+                        ) : (
+                          <div className="shot">
+                            {preview(v)}
+                            <span>{v.scene.title}</span>
+                          </div>
+                        )}
+                        <button
+                          disabled={readOnly || a.archived}
+                          onClick={() => update((b) => publish(b, v))}
+                        >
+                          Restore v{j + 1} as new version
+                        </button>
+                      </div>
+                    ))
+                    .reverse()}
+                  <h4>Placed in · {used.length}</h4>
+                  {used.map((u, j) => (
+                    <button
+                      className="finding"
+                      key={j}
+                      onClick={() => visit(u)}
+                    >
+                      v{u.version} · {lib.projects[u.pi].name} /{" "}
+                      {lib.projects[u.pi].timelines[u.ti].name} · F{u.at} ·{" "}
+                      {u.title}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          );
+        })}
     </div>
   );
 }

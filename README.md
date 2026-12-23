@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Large Project Support
+
+Export → Long-form master assembles 2–64 same-format timelines in playback order, up to ten minutes per chapter. Keep chapters editable and render them serially into individual MP4s plus a joined master with decoded frame checks. Pause and cancel between chapter encodes. The storyboard and tracks mount a moving 65-shot window around the playhead; scrub anywhere or use Earlier/Later. Asset searches span all results with 40 cards per page.
+
 ## Hardware Optimization
 
 Settings → Hardware optimization shows reported processors and memory when available. Responsive, Balanced and Throughput set encoder thread limits, cooperative render intervals and cache and preview budgets. Native encoding caps threads at available parallelism. Detect and activate renderer checks a real Skia frame and selects WebGL when available, otherwise CPU or Canvas. These settings affect new jobs. WebGL can use software drivers.

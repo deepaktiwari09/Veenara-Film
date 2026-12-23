@@ -1,3 +1,7 @@
+# v0.83.0 — Large Project Support
+
+- Assemble long-form chapter masters, virtualize timeline shots and page large asset catalogs.
+
 # v0.82.0 — Hardware Optimization
 
 - Probe and activate the renderer, tune CPU scheduling and native encoder concurrency, and scale memory budgets for previews and caching.
