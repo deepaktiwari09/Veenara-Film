@@ -1,3 +1,7 @@
+# v0.41.0 — Precision Timing
+
+- Match clip length to frames, seconds, narration, cue boundaries and timeline gaps. Keep trim starts and previous versions.
+
 # v0.40.0 — Clip Generator
 
 - Preview and insert scenes from local natural-language cues, quoted dialogue and reusable project assets. Track the versions used.

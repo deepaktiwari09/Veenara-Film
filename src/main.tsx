@@ -96,6 +96,8 @@ import { StoryStudio } from "./StoryStudio";
 import { BoardStudio } from "./BoardStudio";
 import { AnimaticStudio } from "./AnimaticStudio";
 import { ClipGenerator } from "./ClipGenerator";
+import { PrecisionTiming } from "./PrecisionTiming";
+import { resize as resizeShot } from "./timing";
 import { SeriesStudio } from "./SeriesStudio";
 import { launchEpisode } from "./series";
 import { ResearchStudio } from "./ResearchStudio";
@@ -770,6 +772,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy && !p.locks?.includes("Timing") && !c.locks.includes("Timing")
+          ? ["Precision Timing"]
+          : []),
         ...(!busy && !p.locks?.includes("Sequence")
           ? [
               "Storyboard Studio",
@@ -2074,6 +2079,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Timing" && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("Precision Timing")}
+                            >
+                              Precision Timing
+                            </button>
+                          )}
                           {g === "Camera" && !c.media && (
                             <button
                               disabled={!!busy}
@@ -2355,7 +2368,16 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Clip Generator" ? (
+          {modal === "Precision Timing" ? (
+            <PrecisionTiming
+              timeline={t}
+              index={index}
+              apply={(frames) => {
+                if (edit((_, __, t) => resizeShot(t, index, frames), offset))
+                  D("");
+              }}
+            />
+          ) : modal === "Clip Generator" ? (
             <ClipGenerator
               timeline={t}
               assets={p.assets}
