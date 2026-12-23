@@ -1,3 +1,12 @@
+# v0.6.1 — Project dashboard and independent windows
+
+- Start on a searchable project dashboard. Open a preview, create a project manually or import a `.vagent` copy.
+- Describe an idea to Video Agent to generate a brief, script, editable storyboard and reusable assets.
+- Keep several project windows open, each with independent playback, layouts, undo, autosave recovery and agent cancellation. Home returns to the dashboard.
+- Merge project saves with the latest library and reject conflicting shared edits.
+
+**Windows x64:** Opens existing v0.6.0 libraries. Agent setup requires a configured CLI. FFmpeg and FFprobe are required for MP4 export.
+
 # v0.6.0 — Studio Experience
 
 - Switch between Edit, Write, Assets and Review. Resize or hide panels and save each workspace locally.

@@ -15,14 +15,19 @@ import {
   type Space,
 } from "./layout";
 import { sizes, type Timeline } from "./model";
+import { isTauri } from "@tauri-apps/api/core";
 
 export const clock = (f: number) =>
   [Math.floor(f / 1800), Math.floor(f / 30) % 60, f % 30]
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
-export function useWorkspace() {
+export function useWorkspace(project: number | null) {
+  const key =
+    project === null ? "studio.workspaces" : `studio.workspaces.${project}`;
   const [state, set] = useState(() =>
-    loadLayouts(localStorage.getItem("studio.workspaces")),
+    loadLayouts(
+      localStorage.getItem(key) ?? localStorage.getItem("studio.workspaces"),
+    ),
   );
   const [size, resize] = useState(() => [innerWidth, innerHeight]);
   const [focus, setFocus] = useState(false);
@@ -34,12 +39,13 @@ export function useWorkspace() {
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem("studio.workspaces", JSON.stringify(state));
+      if (project !== null || !isTauri())
+        localStorage.setItem(key, JSON.stringify(state));
       mark(true);
     } catch {
       mark(false);
     }
-  }, [state]);
+  }, [state, key, project]);
   const { active, layouts } = state;
   const layout = layouts[active];
   function update(changes: Partial<Layout>) {

@@ -76,6 +76,9 @@ import {
 } from "./Workspace";
 import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
+import { Dashboard } from "./Dashboard";
+import { fromIdea, setupRequest, resumeKey } from "./setup";
+import type { Project } from "./model";
 import { version } from "./assets";
 import { Memory } from "./Memory";
 import {
@@ -222,6 +225,10 @@ function Modal({
 }
 import {
   startup,
+  slot,
+  refreshKey,
+  appendProject,
+  latestLibrary,
   preferences,
   draftKey,
   Writer,
@@ -241,6 +248,15 @@ function Studio({
     preferences(localStorage.getItem("studioSettings")),
   );
   const [resume] = useState(() => {
+    if (slot !== null) {
+      const params = new URLSearchParams(location.search);
+      const timeline = Number(params.get("timeline"));
+      return [
+        slot,
+        initial.projects[slot].timelines[timeline] ? timeline : 0,
+        Number(params.get("frame")) || 0,
+      ];
+    }
     const [a, b] =
       prefs.resume === "On"
         ? (localStorage.lastTimeline ?? "").split("/").map(Number)
@@ -248,12 +264,15 @@ function Studio({
     return initial.projects[a]?.timelines[b] ? [a, b] : [0, 0];
   });
   const [lib, setLib] = useState(initial),
+    [home, showHome] = useState(slot === null),
+    [dashboardId, refreshDashboard] = useState(0),
+    [setup, review] = useState<Project | null>(null),
     [pi, P] = useState(resume[0]),
     [ti, T] = useState(resume[1]),
-    [pos, F] = useState(0),
+    [pos, F] = useState(resume[2] ?? 0),
     [play, playing] = useState(false),
     [mute, M] = useState(prefs.muted === "On");
-  const workspace = useWorkspace();
+  const workspace = useWorkspace(slot);
   const { layout, visible, panel, update, focus, setFocus } = workspace;
   const { tab, agent } = layout;
   const [magnification, magnify] = useState(1);
@@ -285,13 +304,6 @@ function Studio({
       summary: string;
       step: boolean;
     } | null>(null);
-  useEffect(() => {
-    try {
-      localStorage.lastTimeline = `${pi}/${ti}`;
-    } catch {
-      S("Could not remember the selected timeline.");
-    }
-  }, [pi, ti]);
   function settings(next: typeof prefs) {
     try {
       if (next.adapter !== prefs.adapter) {
@@ -322,6 +334,31 @@ function Studio({
     drag = useRef(-1),
     current = useRef(lib);
   current.current = lib;
+  useEffect(() => {
+    if (!home || !desktop) return;
+    let sequence = 0;
+    async function refresh() {
+      const request = ++sequence;
+      try {
+        const { library } = await latestLibrary();
+        if (library && request === sequence) setLib(library);
+      } catch (e) {
+        S(String(e));
+      }
+    }
+    function sync(e: StorageEvent) {
+      if (e.key === refreshKey) void refresh();
+      if (e.key?.startsWith("studio.resume.")) setLib((l) => ({ ...l }));
+      if (e.key === "studioSettings") config(preferences(e.newValue));
+    }
+    window.addEventListener("storage", sync);
+    window.addEventListener("focus", refresh);
+    return () => {
+      sequence++;
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [home]);
   const p = lib.projects[pi] ?? lib.projects[0],
     t = p.timelines[ti] ?? p.timelines[0],
     cs = t.clips,
@@ -331,6 +368,7 @@ function Studio({
     s = c.scene;
   const liveTarget = useRef("");
   liveTarget.current = JSON.stringify([
+    home,
     selection.current,
     c.id,
     prefs.mode,
@@ -342,8 +380,134 @@ function Studio({
     playing(false);
     F(Math.max(0, f));
   };
+  function rememberPosition() {
+    try {
+      localStorage.lastTimeline = `${pi}/${ti}`;
+      localStorage.setItem(
+        resumeKey(p, pi),
+        JSON.stringify({ timeline: ti, frame, opened: Date.now() }),
+      );
+    } catch {
+      S("Could not remember the selected timeline.");
+    }
+  }
+  useEffect(() => {
+    if (!home && !play) rememberPosition();
+  }, [home, pi, ti, frame, play, p.name]);
+  function dashboard() {
+    jump(frame);
+    rememberPosition();
+    if (desktop) {
+      invoke("open_window", {
+        project: null,
+        name: "",
+        timeline: 0,
+        frame: 0,
+      }).catch((e) => S(String(e)));
+      return;
+    }
+    continueWith(null);
+    showHome(true);
+  }
+  function enter(i: number, timeline = 0, at = 0) {
+    if (desktop) {
+      D("");
+      if (i === slot) {
+        T(timeline);
+        jump(at);
+        return;
+      }
+      invoke("open_window", {
+        project: i,
+        name: lib.projects[i].name,
+        timeline,
+        frame: at,
+      }).catch((e) => S(String(e)));
+      return;
+    }
+    if (i !== pi || timeline !== ti) {
+      R(null);
+      Q("");
+    }
+    P(i);
+    T(timeline);
+    jump(at);
+    setFocus(false);
+    magnify(1);
+    review(null);
+    D("");
+    showHome(false);
+  }
+  const creating = useRef(false);
+  async function createProject(next: Project) {
+    if (desktop) {
+      if (creating.current) return;
+      creating.current = true;
+      D("");
+      B("Creating project…");
+      try {
+        const updated = await appendProject(next, +prefs.retention);
+        if (home) {
+          setLib(updated);
+          review(null);
+          refreshDashboard((v) => v + 1);
+        }
+        await invoke("open_window", {
+          project: updated.projects.length - 1,
+          name: next.name,
+          timeline: 0,
+          frame: 0,
+        });
+      } catch (e) {
+        S(String(e));
+      } finally {
+        creating.current = false;
+        B("");
+      }
+      return;
+    }
+    if (lib !== current.current) {
+      S("Library changed. Please try again.");
+      return;
+    }
+    if (edit((l) => l.projects.push(next), 0)) enter(lib.projects.length);
+  }
+  function generateProject(idea: string) {
+    if (!desktop) {
+      S("Open the desktop app to use Video Agent.");
+      return;
+    }
+    if (busy || activeAgent.current || prefs.mode === "Manual") return;
+    const active = { job: id(), cancelled: false };
+    activeAgent.current = active;
+    review(null);
+    streamText("Starting Video Agent…");
+    task("Setting up your project…", async () => {
+      try {
+        const raw = await runAgent(
+          prefs,
+          setupRequest(idea, lib.creator),
+          active.job,
+          (text) => {
+            if (!active.cancelled) streamText(text);
+          },
+        );
+        if (active.cancelled) return "Cancelled. No project created.";
+        const next = fromIdea(
+          new ResponseStream(prefs.adapter).json(raw),
+          idea,
+        );
+        if (prefs.mode === "Autonomous") await createProject(next);
+        else review(next);
+        return "";
+      } finally {
+        activeAgent.current = null;
+        streamText("");
+      }
+    });
+  }
   function reset() {
-    P(0);
+    P(slot ?? 0);
     T(0);
     jump(0);
     R(null);
@@ -512,6 +676,7 @@ function Studio({
   }
   function commands(): Command[] {
     return [
+      { label: "Home · Project dashboard", run: dashboard },
       ...spaces.map((name) => ({
         label: `Workspace · ${name}`,
         run: () => switchSpace(name),
@@ -572,6 +737,7 @@ function Studio({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (home) return;
       if (e.defaultPrevented || e.isComposing || modal || e.altKey) return;
       const k = e.key.toLowerCase(),
         mod = e.ctrlKey || e.metaKey;
@@ -943,851 +1109,920 @@ function Studio({
       className={`studio${focus ? " focus" : ""}`}
       style={{ gridTemplateRows: `60px minmax(0,1fr) ${panel.bottom}px` }}
     >
-      <header className="top">
-        <img src={new URL("../icon.svg", import.meta.url).href} width="34" />
-        <strong>Video Agent Studio</strong>
-        <i />
-        <button
-          className="project-name"
-          title={p.name}
-          onClick={() => D("Projects")}
-        >
-          <FolderOpen />
-          <span>{p.name}</span>
-        </button>
-        <button
-          title="Save now (Ctrl/Cmd+S)"
-          onClick={() => persist(current.current)}
-        >
-          <small>{saving}</small>
-        </button>
-        {desktop && (
-          <button
-            title="Project versions"
-            onClick={() => {
-              jump(frame);
-              D("Versions");
-            }}
-          >
-            <History />
-            Versions
-          </button>
-        )}
-        <div className="grow" />
-        <select
-          aria-label="Workspace"
-          value={workspace.active}
-          onChange={(e) => switchSpace(e.target.value as Space)}
-        >
-          {spaces.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <button title="Reset current workspace" onClick={resetSpace}>
-          <RotateCcw />
-        </button>
-        <button
-          title="Commands (Ctrl/Cmd+K)"
-          className="command-button"
-          onClick={() => openModal("Commands")}
-        >
-          <Search />
-          <span>Commands</span>
-          <kbd>⌘/Ctrl K</kbd>
-        </button>
-        <button
-          title="Toggle left panel"
-          aria-pressed={visible.library}
-          onClick={() => toggleDock("library")}
-        >
-          <PanelLeft />
-        </button>
-        <button
-          title="Toggle right panel"
-          aria-pressed={visible.inspector}
-          onClick={() => toggleDock("inspector")}
-        >
-          <PanelRight />
-        </button>
-        {!workspace.saved && <small>Layout unsaved</small>}
-        <button
-          title="Undo"
-          disabled={!past.current.length}
-          onClick={() => undo(true)}
-        >
-          <Undo2 />
-        </button>
-        <button
-          title="Redo"
-          disabled={!future.current.length}
-          onClick={() => undo(false)}
-        >
-          <Redo2 />
-        </button>
-        <button title="Agent settings" onClick={() => D("Settings")}>
-          <Settings />
-        </button>
-        <button
-          className="accent"
-          disabled={!!busy}
-          onClick={() => D("Export")}
-        >
-          <Download /> Export
-        </button>
-      </header>
-      <main
-        style={{
-          gridTemplateColumns: `${focus ? 0 : 76}px ${panel.left}px minmax(0,1fr) ${panel.right}px`,
-        }}
-      >
-        <nav>
-          {Object.entries(tools).map(([name, Icon]) => (
+      {home ? (
+        <Dashboard
+          key={dashboardId}
+          projects={lib.projects}
+          legacy={resume}
+          resume={prefs.resume === "On"}
+          busy={busy}
+          output={output}
+          mode={prefs.mode}
+          adapter={prefs.adapter}
+          proposal={setup}
+          clear={() => review(null)}
+          create={createProject}
+          open={enter}
+          modal={D}
+          generate={generateProject}
+        />
+      ) : (
+        <>
+          <header className="top">
             <button
-              key={name}
-              className={tab === name && visible.library ? "active" : ""}
-              onClick={() =>
-                tab === name && visible.library
-                  ? toggleDock("library")
-                  : select(name as keyof typeof tools)
-              }
+              className="home-link"
+              title="Home · All projects"
+              aria-label="Home"
+              onClick={dashboard}
             >
-              <Icon />
-              {name}
+              <img
+                src={new URL("../icon.svg", import.meta.url).href}
+                width="32"
+                alt=""
+              />
+              Home
             </button>
-          ))}
-        </nav>
-        <aside inert={!visible.library}>
-          {visible.library && workspace.handle("left")}
-          <header>
-            <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
-            <div className="grow" />
-            {tab === "Storyboard" && (
+            <strong>Video Agent Studio</strong>
+            <i />
+            <button
+              className="project-name"
+              title={p.name}
+              onClick={() => D("Projects")}
+            >
+              <FolderOpen />
+              <span>{p.name}</span>
+            </button>
+            <button
+              title="Save now (Ctrl/Cmd+S)"
+              onClick={() => persist(current.current)}
+            >
+              <small>{saving}</small>
+            </button>
+            {desktop && (
               <button
-                title="New clip"
-                onClick={() =>
-                  edit(
-                    (_, __, t) =>
-                      t.clips.push(
-                        clip({ ...defaults, title: `Shot ${cs.length + 1}` }),
-                      ),
-                    n,
-                  )
-                }
+                title="Project versions"
+                onClick={() => {
+                  jump(frame);
+                  D("Versions");
+                }}
               >
-                <Plus />
+                <History />
+                Versions
               </button>
             )}
+            <div className="grow" />
+            <select
+              aria-label="Workspace"
+              value={workspace.active}
+              onChange={(e) => switchSpace(e.target.value as Space)}
+            >
+              {spaces.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            <button title="Reset current workspace" onClick={resetSpace}>
+              <RotateCcw />
+            </button>
+            <button
+              title="Commands (Ctrl/Cmd+K)"
+              className="command-button"
+              onClick={() => openModal("Commands")}
+            >
+              <Search />
+              <span>Commands</span>
+              <kbd>⌘/Ctrl K</kbd>
+            </button>
+            <button
+              title="Toggle left panel"
+              aria-pressed={visible.library}
+              onClick={() => toggleDock("library")}
+            >
+              <PanelLeft />
+            </button>
+            <button
+              title="Toggle right panel"
+              aria-pressed={visible.inspector}
+              onClick={() => toggleDock("inspector")}
+            >
+              <PanelRight />
+            </button>
+            {!workspace.saved && <small>Layout unsaved</small>}
+            <button
+              title="Undo"
+              disabled={!past.current.length}
+              onClick={() => undo(true)}
+            >
+              <Undo2 />
+            </button>
+            <button
+              title="Redo"
+              disabled={!future.current.length}
+              onClick={() => undo(false)}
+            >
+              <Redo2 />
+            </button>
+            <button title="Agent settings" onClick={() => D("Settings")}>
+              <Settings />
+            </button>
+            <button
+              className="accent"
+              disabled={!!busy}
+              onClick={() => D("Export")}
+            >
+              <Download /> Export
+            </button>
           </header>
-          <section key={tab + pi + ":" + ti}>
-            {tab === "Storyboard" &&
-              cs.map((a, i) => (
+          <main
+            style={{
+              gridTemplateColumns: `${focus ? 0 : 76}px ${panel.left}px minmax(0,1fr) ${panel.right}px`,
+            }}
+          >
+            <nav>
+              {Object.entries(tools).map(([name, Icon]) => (
                 <button
-                  key={a.id}
-                  className={"shot " + (index === i ? "selected" : "")}
-                  onClick={() => choose(i)}
-                  draggable
-                  onDragStart={() => (drag.current = i)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => move(drag.current, i)}
+                  key={name}
+                  className={tab === name && visible.library ? "active" : ""}
+                  onClick={() =>
+                    tab === name && visible.library
+                      ? toggleDock("library")
+                      : select(name as keyof typeof tools)
+                  }
                 >
-                  <Frame
-                    media={a.media}
-                    s={a.scene}
-                    f={Math.floor((a.start + a.end) / 2)}
-                  />
-                  <span>
-                    {i + 1}. {a.scene.title}
-                    <small>
-                      {length(a)}f · {(length(a) / 30).toFixed(2)}s
-                    </small>
-                  </span>
+                  <Icon />
+                  {name}
                 </button>
               ))}
-            {tab === "Catalog" && (
-              <>
-                <details>
-                  <summary>
-                    Import & audio tracks · {t.tracks?.length ?? 0}
-                  </summary>
-                  <input
-                    aria-label="Import media"
-                    type="file"
-                    style={{ width: "100%" }}
-                    accept="video/mp4,video/webm,audio/*"
-                    disabled={!!busy}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) ingest(file);
-                      e.target.value = "";
-                    }}
-                  />
-                  <p>Video appends a shot. Audio starts at the playhead.</p>
-                  {t.tracks?.map((a, i) => (
-                    <details key={`${a.key}:${i}`} open>
-                      <summary>{a.name}</summary>
-                      <label>
-                        Frame
-                        <input
-                          type="number"
-                          min={0}
-                          value={a.at}
-                          onChange={(e) =>
-                            edit(
-                              (_, __, t) =>
-                                (t.tracks![i].at = Math.max(
-                                  0,
-                                  Math.floor(+e.target.value),
-                                )),
-                            )
-                          }
-                        />
-                      </label>
-                      <label>
-                        Level
-                        <input
-                          type="range"
-                          min={0}
-                          max={1}
-                          step={0.01}
-                          value={a.volume}
-                          onChange={(e) =>
-                            edit(
-                              (_, __, t) =>
-                                (t.tracks![i].volume = +e.target.value),
-                            )
-                          }
-                        />
-                      </label>
-                      <button
-                        onClick={() =>
-                          edit((_, __, t) => t.tracks!.splice(i, 1))
-                        }
-                      >
-                        Remove track
-                      </button>
-                      <button
-                        disabled={p.locks?.includes("Catalog")}
-                        onClick={() =>
-                          edit((_, p) =>
-                            p.assets.push({
-                              id: id(),
-                              name: a.name,
-                              kind: "Sound",
-                              scene: defaults,
-                              sound: { key: a.key, volume: a.volume },
-                            }),
-                          )
-                        }
-                      >
-                        Save sound preset
-                      </button>
-                    </details>
-                  ))}
-                </details>
-                <AssetManager
-                  {...{ lib, pi, c, edit, t }}
-                  preview={(v) => (
-                    <Frame
-                      media={v.media}
-                      s={v.scene}
-                      f={
-                        v.range
-                          ? Math.floor((v.range[0] + v.range[1]) / 2)
-                          : Math.floor(v.scene.frames * 0.6)
-                      }
-                    />
-                  )}
-                  use={(a, global) =>
-                    edit(
-                      (_, __, t) =>
-                        placeAsset(
-                          t,
-                          index,
-                          a,
-                          global,
-                          frame,
-                          t.clips.length,
-                          `Catalog: ${a.name} v${version(a)}`,
-                        ),
-                      a.kind === "Clip" ? n : frame,
-                    )
-                  }
-                  visit={(u) => {
-                    P(u.pi);
-                    T(u.ti);
-                    jump(u.at);
-                    R(null);
-                    select("Storyboard");
-                  }}
-                />
-              </>
-            )}
-            {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
-            {tab === "Script" && (
-              <>
-                <h4>Project bible</h4>
-                <textarea
-                  rows={6}
-                  placeholder="Audience, style, series ideas…"
-                  value={p.bible}
-                  disabled={p.locks?.includes("Bible")}
-                  onChange={(e) => edit((_, p) => (p.bible = e.target.value))}
-                />
-                <h4>Timeline script</h4>
-                <textarea
-                  rows={10}
-                  value={t.script}
-                  disabled={p.locks?.includes("Script")}
-                  onChange={(e) =>
-                    edit((_, __, t) => (t.script = e.target.value))
-                  }
-                />
-                <button
-                  onClick={() =>
-                    edit((_, __, t) => {
-                      const lines = t.script
-                        .split("\n")
-                        .filter((x) => x.trim());
-                      if (lines.length)
-                        t.clips.push(
-                          ...lines.map((line, i) =>
+            </nav>
+            <aside inert={!visible.library}>
+              {visible.library && workspace.handle("left")}
+              <header>
+                <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
+                <div className="grow" />
+                {tab === "Storyboard" && (
+                  <button
+                    title="New clip"
+                    onClick={() =>
+                      edit(
+                        (_, __, t) =>
+                          t.clips.push(
                             clip({
-                              ...s,
-                              title: `Beat ${i + 1}`,
-                              script: line,
+                              ...defaults,
+                              title: `Shot ${cs.length + 1}`,
                             }),
                           ),
-                        );
-                    }, n)
-                  }
-                >
-                  Append lines as shots
-                </button>
-              </>
-            )}
-            {tab === "History" && (
-              <>
-                <h4>Restore a take</h4>
-                {c.versions.map((v, i) => (
-                  <button
-                    key={i}
-                    className="shot"
-                    onClick={() =>
-                      edit((_, __, ___, c) =>
-                        revise(c, v.scene, "Restore", [v.start, v.end]),
+                        n,
                       )
                     }
                   >
-                    <Frame s={v.scene} f={v.start} />
-                    <span>
-                      v{i + 1}
-                      <small>Before {v.note}</small>
-                    </span>
+                    <Plus />
                   </button>
-                ))}
-                <h4>Frame notes</h4>
-                {c.notes.map((v, i) => (
-                  <p key={i}>{v}</p>
-                ))}
-              </>
-            )}
-            {tab === "Quality" && (
-              <>
-                <h4>Timeline preflight</h4>
-                {issues.map((a, i) => (
-                  <button
-                    className="finding"
-                    key={i}
-                    onClick={() => jump(a.frame)}
-                  >
-                    {clock(a.frame)} · {a.message}
-                  </button>
-                ))}
-                <p>
-                  {issues.length} flags · {n} frames
-                </p>
-                <p>
-                  Review poses, captions, cuts and mix at playback speed. Export
-                  checks frame count and decoding. Full director QA is available
-                  on Lab renders.
-                </p>
-              </>
-            )}
-          </section>
-        </aside>
-        <article>
-          <header>
-            <span className="dot" />{" "}
-            <span className="shot-name" title={s.title}>
-              {s.title}
-            </span>
-            <div className="grow" />
-            <select
-              aria-label="Preview guides"
-              value={layout.guides}
-              onChange={(e) =>
-                update({ guides: e.target.value as Layout["guides"] })
-              }
-            >
-              <option value="Off">Guides</option>
-              <option>Thirds</option>
-              <option>Safe area</option>
-              <option>Both</option>
-            </select>
-            <select
-              aria-label="Preview zoom"
-              value={magnification}
-              onChange={(e) => magnify(+e.target.value)}
-            >
-              {[1, 1.5, 2, 3].map((v) => (
-                <option key={v} value={v}>
-                  {v === 1 ? "Fit" : `${v * 100}%`}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Aspect ratio"
-              value={t.ratio}
-              onChange={(e) =>
-                edit(
-                  (_, __, t) => (t.ratio = e.target.value as Timeline["ratio"]),
-                )
-              }
-            >
-              {Object.keys(sizes).map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </select>
-            <button
-              title="Focus mode (F)"
-              aria-pressed={focus}
-              onClick={fullscreen}
-            >
-              {focus ? <Minimize2 /> : <Maximize2 />}
-            </button>
-          </header>
-          <Stage ratio={t.ratio} zoom={magnification} guides={layout.guides}>
-            {c.media ? (
-              <Movie
-                key={c.media.key}
-                media={c.media}
-                frame={local}
-                ratio={t.ratio}
-                play={play}
-              />
-            ) : (
-              <Frame
-                s={s}
-                f={local}
-                ratio={t.ratio}
-                width={t.ratio === "9:16" ? 540 : 1120}
-              />
-            )}
-          </Stage>
-          <header>
-            <button
-              title="Go to frame (G)"
-              onClick={() => openModal("Go to frame")}
-            >
-              <code>
-                {clock(frame)} <small>/ {clock(n)}</small>
-              </code>
-            </button>
-            <div className="grow" />
-            <button title="Start" onClick={() => jump(0)}>
-              <SkipBack />
-            </button>
-            <button title="Back one frame" onClick={() => jump(frame - 1)}>
-              <ChevronLeft />
-            </button>
-            <button className="accent" title="Play / pause" onClick={toggle}>
-              {play ? <Pause /> : <Play />}
-            </button>
-            <button
-              title="Advance one frame"
-              onClick={() => jump(Math.min(n - 1, frame + 1))}
-            >
-              <ChevronRight />
-            </button>
-            <div className="grow" />
-            <button title="Mute preview" onClick={() => M(!mute)}>
-              {mute ? <VolumeX /> : <Volume2 />}
-            </button>
-          </header>
-        </article>
-        <aside className="right" inert={!visible.inspector}>
-          {visible.inspector && workspace.handle("right")}
-          <header>
-            <button className={!agent ? "active" : ""} onClick={() => A(false)}>
-              <SlidersHorizontal />
-              Inspector
-            </button>
-            <button className={agent ? "active" : ""} onClick={() => A(true)}>
-              <Sparkles />
-              Video Agent
-            </button>
-          </header>
-          {agent ? (
-            <section>
-              <h4>
-                {prefs.adapter} · {prefs.mode}
-              </h4>
-              {p.chat.length > 0 && (
-                <details>
-                  <summary>Recent conversation</summary>
-                  {p.chat.slice(-8).map((x, i) => (
-                    <p key={i}>{x}</p>
+                )}
+              </header>
+              <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" &&
+                  cs.map((a, i) => (
+                    <button
+                      key={a.id}
+                      className={"shot " + (index === i ? "selected" : "")}
+                      onClick={() => choose(i)}
+                      draggable
+                      onDragStart={() => (drag.current = i)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => move(drag.current, i)}
+                    >
+                      <Frame
+                        media={a.media}
+                        s={a.scene}
+                        f={Math.floor((a.start + a.end) / 2)}
+                      />
+                      <span>
+                        {i + 1}. {a.scene.title}
+                        <small>
+                          {length(a)}f · {(length(a) / 30).toFixed(2)}s
+                        </small>
+                      </span>
+                    </button>
                   ))}
-                </details>
-              )}
-              <button onClick={() => select("Memory")}>
-                Memory · {p.locks?.length ?? 0} project locks
-              </button>
-              <p>
-                Selected · {s.title} / F{local}
-              </p>
-              <textarea
-                rows={5}
-                placeholder="Describe a character, a revision or the next scene…"
-                disabled={!!activeAgent.current}
-                aria-label="Video Agent request"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    ask();
+                {tab === "Catalog" && (
+                  <>
+                    <details>
+                      <summary>
+                        Import & audio tracks · {t.tracks?.length ?? 0}
+                      </summary>
+                      <input
+                        aria-label="Import media"
+                        type="file"
+                        style={{ width: "100%" }}
+                        accept="video/mp4,video/webm,audio/*"
+                        disabled={!!busy}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) ingest(file);
+                          e.target.value = "";
+                        }}
+                      />
+                      <p>Video appends a shot. Audio starts at the playhead.</p>
+                      {t.tracks?.map((a, i) => (
+                        <details key={`${a.key}:${i}`} open>
+                          <summary>{a.name}</summary>
+                          <label>
+                            Frame
+                            <input
+                              type="number"
+                              min={0}
+                              value={a.at}
+                              onChange={(e) =>
+                                edit(
+                                  (_, __, t) =>
+                                    (t.tracks![i].at = Math.max(
+                                      0,
+                                      Math.floor(+e.target.value),
+                                    )),
+                                )
+                              }
+                            />
+                          </label>
+                          <label>
+                            Level
+                            <input
+                              type="range"
+                              min={0}
+                              max={1}
+                              step={0.01}
+                              value={a.volume}
+                              onChange={(e) =>
+                                edit(
+                                  (_, __, t) =>
+                                    (t.tracks![i].volume = +e.target.value),
+                                )
+                              }
+                            />
+                          </label>
+                          <button
+                            onClick={() =>
+                              edit((_, __, t) => t.tracks!.splice(i, 1))
+                            }
+                          >
+                            Remove track
+                          </button>
+                          <button
+                            disabled={p.locks?.includes("Catalog")}
+                            onClick={() =>
+                              edit((_, p) =>
+                                p.assets.push({
+                                  id: id(),
+                                  name: a.name,
+                                  kind: "Sound",
+                                  scene: defaults,
+                                  sound: { key: a.key, volume: a.volume },
+                                }),
+                              )
+                            }
+                          >
+                            Save sound preset
+                          </button>
+                        </details>
+                      ))}
+                    </details>
+                    <AssetManager
+                      {...{ lib, pi, c, edit, t }}
+                      preview={(v) => (
+                        <Frame
+                          media={v.media}
+                          s={v.scene}
+                          f={
+                            v.range
+                              ? Math.floor((v.range[0] + v.range[1]) / 2)
+                              : Math.floor(v.scene.frames * 0.6)
+                          }
+                        />
+                      )}
+                      use={(a, global) =>
+                        edit(
+                          (_, __, t) =>
+                            placeAsset(
+                              t,
+                              index,
+                              a,
+                              global,
+                              frame,
+                              t.clips.length,
+                              `Catalog: ${a.name} v${version(a)}`,
+                            ),
+                          a.kind === "Clip" ? n : frame,
+                        )
+                      }
+                      visit={(u) => {
+                        if (desktop && u.pi !== pi) {
+                          enter(u.pi, u.ti, u.at);
+                          return;
+                        }
+                        P(u.pi);
+                        T(u.ti);
+                        jump(u.at);
+                        R(null);
+                        select("Storyboard");
+                      }}
+                    />
+                  </>
+                )}
+                {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
+                {tab === "Script" && (
+                  <>
+                    <h4>Project bible</h4>
+                    <textarea
+                      rows={6}
+                      placeholder="Audience, style, series ideas…"
+                      value={p.bible}
+                      disabled={p.locks?.includes("Bible")}
+                      onChange={(e) =>
+                        edit((_, p) => (p.bible = e.target.value))
+                      }
+                    />
+                    <h4>Timeline script</h4>
+                    <textarea
+                      rows={10}
+                      value={t.script}
+                      disabled={p.locks?.includes("Script")}
+                      onChange={(e) =>
+                        edit((_, __, t) => (t.script = e.target.value))
+                      }
+                    />
+                    <button
+                      onClick={() =>
+                        edit((_, __, t) => {
+                          const lines = t.script
+                            .split("\n")
+                            .filter((x) => x.trim());
+                          if (lines.length)
+                            t.clips.push(
+                              ...lines.map((line, i) =>
+                                clip({
+                                  ...s,
+                                  title: `Beat ${i + 1}`,
+                                  script: line,
+                                }),
+                              ),
+                            );
+                        }, n)
+                      }
+                    >
+                      Append lines as shots
+                    </button>
+                  </>
+                )}
+                {tab === "History" && (
+                  <>
+                    <h4>Restore a take</h4>
+                    {c.versions.map((v, i) => (
+                      <button
+                        key={i}
+                        className="shot"
+                        onClick={() =>
+                          edit((_, __, ___, c) =>
+                            revise(c, v.scene, "Restore", [v.start, v.end]),
+                          )
+                        }
+                      >
+                        <Frame s={v.scene} f={v.start} />
+                        <span>
+                          v{i + 1}
+                          <small>Before {v.note}</small>
+                        </span>
+                      </button>
+                    ))}
+                    <h4>Frame notes</h4>
+                    {c.notes.map((v, i) => (
+                      <p key={i}>{v}</p>
+                    ))}
+                  </>
+                )}
+                {tab === "Quality" && (
+                  <>
+                    <h4>Timeline preflight</h4>
+                    {issues.map((a, i) => (
+                      <button
+                        className="finding"
+                        key={i}
+                        onClick={() => jump(a.frame)}
+                      >
+                        {clock(a.frame)} · {a.message}
+                      </button>
+                    ))}
+                    <p>
+                      {issues.length} flags · {n} frames
+                    </p>
+                    <p>
+                      Review poses, captions, cuts and mix at playback speed.
+                      Export checks frame count and decoding. Full director QA
+                      is available on Lab renders.
+                    </p>
+                  </>
+                )}
+              </section>
+            </aside>
+            <article>
+              <header>
+                <span className="dot" />{" "}
+                <span className="shot-name" title={s.title}>
+                  {s.title}
+                </span>
+                <div className="grow" />
+                <select
+                  aria-label="Preview guides"
+                  value={layout.guides}
+                  onChange={(e) =>
+                    update({ guides: e.target.value as Layout["guides"] })
                   }
-                }}
-                value={prompt}
-                onChange={(e) => Q(e.target.value)}
-              />
-              <div className="row">
-                <button
-                  onClick={() => {
-                    edit((_, __, ___, c) =>
-                      c.notes.push(`F${local} · ${prompt}`),
-                    );
-                    Q("");
-                  }}
-                  disabled={!prompt || !!busy}
                 >
-                  Save note
+                  <option value="Off">Guides</option>
+                  <option>Thirds</option>
+                  <option>Safe area</option>
+                  <option>Both</option>
+                </select>
+                <select
+                  aria-label="Preview zoom"
+                  value={magnification}
+                  onChange={(e) => magnify(+e.target.value)}
+                >
+                  {[1, 1.5, 2, 3].map((v) => (
+                    <option key={v} value={v}>
+                      {v === 1 ? "Fit" : `${v * 100}%`}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Aspect ratio"
+                  value={t.ratio}
+                  onChange={(e) =>
+                    edit(
+                      (_, __, t) =>
+                        (t.ratio = e.target.value as Timeline["ratio"]),
+                    )
+                  }
+                >
+                  {Object.keys(sizes).map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
+                <button
+                  title="Focus mode (F)"
+                  aria-pressed={focus}
+                  onClick={fullscreen}
+                >
+                  {focus ? <Minimize2 /> : <Maximize2 />}
                 </button>
+              </header>
+              <Stage
+                ratio={t.ratio}
+                zoom={magnification}
+                guides={layout.guides}
+              >
+                {c.media ? (
+                  <Movie
+                    key={c.media.key}
+                    media={c.media}
+                    frame={local}
+                    ratio={t.ratio}
+                    play={play}
+                  />
+                ) : (
+                  <Frame
+                    s={s}
+                    f={local}
+                    ratio={t.ratio}
+                    width={t.ratio === "9:16" ? 540 : 1120}
+                  />
+                )}
+              </Stage>
+              <header>
                 <button
-                  disabled={
-                    !!busy ||
-                    !prompt.trim() ||
-                    prefs.mode === "Manual" ||
-                    !!t.plan
-                  }
-                  title="Break a goal into ordered tasks"
-                  onClick={() => ask(false, "plan")}
+                  title="Go to frame (G)"
+                  onClick={() => openModal("Go to frame")}
                 >
-                  Plan
+                  <code>
+                    {clock(frame)} <small>/ {clock(n)}</small>
+                  </code>
+                </button>
+                <div className="grow" />
+                <button title="Start" onClick={() => jump(0)}>
+                  <SkipBack />
+                </button>
+                <button title="Back one frame" onClick={() => jump(frame - 1)}>
+                  <ChevronLeft />
                 </button>
                 <button
                   className="accent"
-                  onClick={() => ask()}
-                  disabled={!!busy || !prompt.trim() || prefs.mode === "Manual"}
+                  title="Play / pause"
+                  onClick={toggle}
                 >
-                  Send <ArrowUp />
+                  {play ? <Pause /> : <Play />}
                 </button>
-              </div>
-              {t.plan && (
-                <>
+                <button
+                  title="Advance one frame"
+                  onClick={() => jump(Math.min(n - 1, frame + 1))}
+                >
+                  <ChevronRight />
+                </button>
+                <div className="grow" />
+                <button title="Mute preview" onClick={() => M(!mute)}>
+                  {mute ? <VolumeX /> : <Volume2 />}
+                </button>
+              </header>
+            </article>
+            <aside className="right" inert={!visible.inspector}>
+              {visible.inspector && workspace.handle("right")}
+              <header>
+                <button
+                  className={!agent ? "active" : ""}
+                  onClick={() => A(false)}
+                >
+                  <SlidersHorizontal />
+                  Inspector
+                </button>
+                <button
+                  className={agent ? "active" : ""}
+                  onClick={() => A(true)}
+                >
+                  <Sparkles />
+                  Video Agent
+                </button>
+              </header>
+              {agent ? (
+                <section>
                   <h4>
-                    Plan · {t.plan.results.length}/{t.plan.tasks.length}
+                    {prefs.adapter} · {prefs.mode}
                   </h4>
-                  <p>{t.plan.goal}</p>
-                  <progress
-                    aria-label="Completed plan tasks"
-                    max={t.plan.tasks.length}
-                    value={t.plan.results.length}
-                    style={{ width: "100%" }}
+                  {p.chat.length > 0 && (
+                    <details>
+                      <summary>Recent conversation</summary>
+                      {p.chat.slice(-8).map((x, i) => (
+                        <p key={i}>{x}</p>
+                      ))}
+                    </details>
+                  )}
+                  <button onClick={() => select("Memory")}>
+                    Memory · {p.locks?.length ?? 0} project locks
+                  </button>
+                  <p>
+                    Selected · {s.title} / F{local}
+                  </p>
+                  <textarea
+                    rows={5}
+                    placeholder="Describe a character, a revision or the next scene…"
+                    disabled={!!activeAgent.current}
+                    aria-label="Video Agent request"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        ask();
+                      }
+                    }}
+                    value={prompt}
+                    onChange={(e) => Q(e.target.value)}
                   />
-                  <ol className="task-list">
-                    {t.plan.tasks.map((task, i) => (
-                      <li
-                        key={i}
-                        className={i < t.plan!.results.length ? "done" : ""}
-                      >
-                        <strong>{task.action}</strong> · {task.instruction}
-                        <small>{t.plan!.results[i]}</small>
-                      </li>
-                    ))}
-                  </ol>
-                  {t.plan.results.length < t.plan.tasks.length &&
-                    (t.plan.anchor === c.id ? (
-                      <button
-                        className="accent"
-                        disabled={!!busy || !!draft || prefs.mode === "Manual"}
-                        onClick={() => ask(false, "step")}
-                      >
-                        {prefs.mode === "Autonomous"
-                          ? "Resume plan"
-                          : "Run next step"}
-                      </button>
-                    ) : (
+                  <div className="row">
+                    <button
+                      onClick={() => {
+                        edit((_, __, ___, c) =>
+                          c.notes.push(`F${local} · ${prompt}`),
+                        );
+                        Q("");
+                      }}
+                      disabled={!prompt || !!busy}
+                    >
+                      Save note
+                    </button>
+                    <button
+                      disabled={
+                        !!busy ||
+                        !prompt.trim() ||
+                        prefs.mode === "Manual" ||
+                        !!t.plan
+                      }
+                      title="Break a goal into ordered tasks"
+                      onClick={() => ask(false, "plan")}
+                    >
+                      Plan
+                    </button>
+                    <button
+                      className="accent"
+                      onClick={() => ask()}
+                      disabled={
+                        !!busy || !prompt.trim() || prefs.mode === "Manual"
+                      }
+                    >
+                      Send <ArrowUp />
+                    </button>
+                  </div>
+                  {t.plan && (
+                    <>
+                      <h4>
+                        Plan · {t.plan.results.length}/{t.plan.tasks.length}
+                      </h4>
+                      <p>{t.plan.goal}</p>
+                      <progress
+                        aria-label="Completed plan tasks"
+                        max={t.plan.tasks.length}
+                        value={t.plan.results.length}
+                        style={{ width: "100%" }}
+                      />
+                      <ol className="task-list">
+                        {t.plan.tasks.map((task, i) => (
+                          <li
+                            key={i}
+                            className={i < t.plan!.results.length ? "done" : ""}
+                          >
+                            <strong>{task.action}</strong> · {task.instruction}
+                            <small>{t.plan!.results[i]}</small>
+                          </li>
+                        ))}
+                      </ol>
+                      {t.plan.results.length < t.plan.tasks.length &&
+                        (t.plan.anchor === c.id ? (
+                          <button
+                            className="accent"
+                            disabled={
+                              !!busy || !!draft || prefs.mode === "Manual"
+                            }
+                            onClick={() => ask(false, "step")}
+                          >
+                            {prefs.mode === "Autonomous"
+                              ? "Resume plan"
+                              : "Run next step"}
+                          </button>
+                        ) : (
+                          <button
+                            disabled={!!busy}
+                            onClick={() => {
+                              const i = cs.findIndex(
+                                (a) => a.id === t.plan!.anchor,
+                              );
+                              if (i >= 0) choose(i);
+                              else
+                                S(
+                                  "Anchor shot was removed. Clear the plan and replan.",
+                                );
+                            }}
+                          >
+                            Select plan shot
+                          </button>
+                        ))}
                       <button
                         disabled={!!busy}
-                        onClick={() => {
-                          const i = cs.findIndex(
-                            (a) => a.id === t.plan!.anchor,
-                          );
-                          if (i >= 0) choose(i);
-                          else
-                            S(
-                              "Anchor shot was removed. Clear the plan and replan.",
-                            );
-                        }}
-                      >
-                        Select plan shot
-                      </button>
-                    ))}
-                  <button
-                    disabled={!!busy}
-                    onClick={() =>
-                      edit((_, __, t) => {
-                        delete t.plan;
-                      })
-                    }
-                  >
-                    Clear plan
-                  </button>
-                </>
-              )}
-              {activeAgent.current && (
-                <>
-                  <progress
-                    aria-label="Waiting for Video Agent"
-                    style={{ width: "100%", accentColor: "var(--lime)" }}
-                  />
-                  <pre style={{ maxHeight: 200, overflow: "auto" }}>
-                    {output}
-                  </pre>
-                  <button onClick={stopAgent}>Cancel request</button>
-                </>
-              )}
-              <small role="status">
-                {draft ? `Proposal ready · ${draft.summary}` : ""}
-              </small>
-              {draft && (
-                <>
-                  <p>{draft.data.message}</p>
-                  <pre>
-                    {JSON.stringify(
-                      { ...draft.data, message: undefined },
-                      null,
-                      2,
-                    )}
-                  </pre>
-                  <button className="accent" onClick={() => accept(draft)}>
-                    Apply proposal
-                  </button>
-                  <button onClick={() => R(null)}>Discard</button>
-                </>
-              )}
-            </section>
-          ) : (
-            <section key={c.id}>
-              {(Object.keys(groups) as Group[]).map((g) => {
-                if (c.media && g !== "Timing" && g !== "Audio" && g !== "Story")
-                  return null;
-                const inherited = p.locks?.includes(g);
-                const locked = c.locks.includes(g) || inherited;
-                return (
-                  <details
-                    key={g}
-                    open={["Story", "Timing", "Character"].includes(g)}
-                  >
-                    <summary>
-                      {g}
-                      <button
-                        disabled={inherited}
-                        title={
-                          inherited
-                            ? "Unlock in Memory"
-                            : locked
-                              ? "Unlock"
-                              : "Lock"
+                        onClick={() =>
+                          edit((_, __, t) => {
+                            delete t.plan;
+                          })
                         }
-                        onClick={(e) => {
-                          e.preventDefault();
-                          edit((_, __, ___, c) => {
-                            c.locks = locked
-                              ? c.locks.filter((k) => k !== g)
-                              : [...c.locks, g];
-                          });
-                        }}
                       >
-                        {locked ? <Lock /> : <Unlock />}
+                        Clear plan
                       </button>
-                    </summary>
-                    <fieldset disabled={locked}>
-                      {groups[g]
-                        .filter(
-                          (k) => !c.media || k === "volume" || k === "title",
-                        )
-                        .map(field)}
-                      {g === "Timing" &&
-                        (["start", "end"] as const).map((k) => (
-                          <label key={k + c[k]}>
-                            {k === "start" ? "Trim in" : "Out excl."}
-                            <input
-                              type="number"
-                              defaultValue={c[k]}
-                              onBlur={(e) => {
-                                const v = +e.target.value;
-                                if (v !== c[k])
-                                  edit(
-                                    (_, __, ___, c) =>
-                                      revise(
-                                        c,
-                                        {},
-                                        "Trim",
-                                        k === "start"
-                                          ? [v, c.end]
-                                          : [c.start, v],
-                                      ),
-                                    offset,
-                                  );
-                              }}
-                            />
-                          </label>
-                        ))}
-                    </fieldset>
-                  </details>
-                );
-              })}
-            </section>
-          )}
-        </aside>
-      </main>
-      <footer className={visible.compact ? "compact" : ""}>
-        {!visible.compact && workspace.handle("bottom")}
-        <header>
-          <select
-            aria-label="Timeline"
-            value={ti}
-            onChange={(e) => {
-              T(+e.target.value);
-              jump(0);
-            }}
-          >
-            {p.timelines.map((v, i) => (
-              <option key={i} value={i}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-          <button
-            title="New timeline"
-            disabled={p.locks?.includes("Sequence")}
-            onClick={() => D("Timeline")}
-          >
-            <Plus />
-          </button>
-          <i />
-          <button
-            title="Move left"
-            disabled={!index}
-            onClick={() => move(index, index - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            title="Move right"
-            disabled={index === cs.length - 1}
-            onClick={() => move(index, index + 1)}
-          >
-            <ChevronRight />
-          </button>
-          <button title="Split at playhead" onClick={cut}>
-            <Scissors />
-            Split
-          </button>
-          <button title="Duplicate" onClick={duplicate}>
-            <Copy />
-          </button>
-          <button
-            title="Remove"
-            disabled={cs.length === 1}
-            onClick={() => edit((_, __, t) => t.clips.splice(index, 1), offset)}
-          >
-            <Trash2 />
-          </button>
-          <div className="grow" />
-          <small>
-            {cs.length} shots · {n} frames · 30 FPS
-          </small>
-          <button
-            title="Zoom out timeline"
-            disabled={layout.zoom === 1}
-            onClick={() => scaleTimeline(0.5)}
-          >
-            <ZoomOut />
-          </button>
-          <button title="Fit timeline" onClick={() => update({ zoom: 1 })}>
-            {layout.zoom === 1 ? "Fit" : `${layout.zoom}×`}
-          </button>
-          <button
-            title="Zoom in timeline"
-            disabled={layout.zoom === 32}
-            onClick={() => scaleTimeline(2)}
-          >
-            <ZoomIn />
-          </button>
-          <button
-            title="Toggle compact timeline"
-            onClick={() => toggleDock("compact")}
-          >
-            {visible.compact ? <ChevronsUp /> : <ChevronsDown />}
-          </button>
-        </header>
-        <TimelineView frame={frame} n={n} zoom={layout.zoom}>
-          <input
-            aria-label="Playhead"
-            type="range"
-            min={0}
-            max={n - 1}
-            value={frame}
-            onChange={(e) => jump(+e.target.value)}
-          />
-          <div className="strip">
-            {cs.map((a, i) => (
-              <button
-                draggable
-                onDragStart={() => (drag.current = i)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => move(drag.current, i)}
-                key={a.id}
-                style={{ width: `${(100 * length(a)) / n}%` }}
-                className={index === i ? "chosen" : ""}
-                onClick={() => choose(i)}
+                    </>
+                  )}
+                  {activeAgent.current && (
+                    <>
+                      <progress
+                        aria-label="Waiting for Video Agent"
+                        style={{ width: "100%", accentColor: "var(--lime)" }}
+                      />
+                      <pre style={{ maxHeight: 200, overflow: "auto" }}>
+                        {output}
+                      </pre>
+                      <button onClick={stopAgent}>Cancel request</button>
+                    </>
+                  )}
+                  <small role="status">
+                    {draft ? `Proposal ready · ${draft.summary}` : ""}
+                  </small>
+                  {draft && (
+                    <>
+                      <p>{draft.data.message}</p>
+                      <pre>
+                        {JSON.stringify(
+                          { ...draft.data, message: undefined },
+                          null,
+                          2,
+                        )}
+                      </pre>
+                      <button className="accent" onClick={() => accept(draft)}>
+                        Apply proposal
+                      </button>
+                      <button onClick={() => R(null)}>Discard</button>
+                    </>
+                  )}
+                </section>
+              ) : (
+                <section key={c.id}>
+                  {(Object.keys(groups) as Group[]).map((g) => {
+                    if (
+                      c.media &&
+                      g !== "Timing" &&
+                      g !== "Audio" &&
+                      g !== "Story"
+                    )
+                      return null;
+                    const inherited = p.locks?.includes(g);
+                    const locked = c.locks.includes(g) || inherited;
+                    return (
+                      <details
+                        key={g}
+                        open={["Story", "Timing", "Character"].includes(g)}
+                      >
+                        <summary>
+                          {g}
+                          <button
+                            disabled={inherited}
+                            title={
+                              inherited
+                                ? "Unlock in Memory"
+                                : locked
+                                  ? "Unlock"
+                                  : "Lock"
+                            }
+                            onClick={(e) => {
+                              e.preventDefault();
+                              edit((_, __, ___, c) => {
+                                c.locks = locked
+                                  ? c.locks.filter((k) => k !== g)
+                                  : [...c.locks, g];
+                              });
+                            }}
+                          >
+                            {locked ? <Lock /> : <Unlock />}
+                          </button>
+                        </summary>
+                        <fieldset disabled={locked}>
+                          {groups[g]
+                            .filter(
+                              (k) =>
+                                !c.media || k === "volume" || k === "title",
+                            )
+                            .map(field)}
+                          {g === "Timing" &&
+                            (["start", "end"] as const).map((k) => (
+                              <label key={k + c[k]}>
+                                {k === "start" ? "Trim in" : "Out excl."}
+                                <input
+                                  type="number"
+                                  defaultValue={c[k]}
+                                  onBlur={(e) => {
+                                    const v = +e.target.value;
+                                    if (v !== c[k])
+                                      edit(
+                                        (_, __, ___, c) =>
+                                          revise(
+                                            c,
+                                            {},
+                                            "Trim",
+                                            k === "start"
+                                              ? [v, c.end]
+                                              : [c.start, v],
+                                          ),
+                                        offset,
+                                      );
+                                  }}
+                                />
+                              </label>
+                            ))}
+                        </fieldset>
+                      </details>
+                    );
+                  })}
+                </section>
+              )}
+            </aside>
+          </main>
+          <footer className={visible.compact ? "compact" : ""}>
+            {!visible.compact && workspace.handle("bottom")}
+            <header>
+              <select
+                aria-label="Timeline"
+                value={ti}
+                onChange={(e) => {
+                  T(+e.target.value);
+                  jump(0);
+                }}
               >
-                <Frame media={a.media} s={a.scene} f={a.start} />
-                <span>
-                  {a.scene.title}
-                  <small>{(length(a) / 30).toFixed(2)}s</small>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="strip audio">
-            {cs.map((a, i) => (
+                {p.timelines.map((v, i) => (
+                  <option key={i} value={i}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
               <button
-                key={a.id}
-                style={{ width: `${(100 * length(a)) / n}%` }}
-                onClick={() => choose(i)}
+                title="New timeline"
+                disabled={p.locks?.includes("Sequence")}
+                onClick={() => D("Timeline")}
               >
-                <Volume2 />
-                {a.media ? "Source" : a.scene.setting} ·{" "}
-                {Math.round(a.scene.volume * 100)}%
+                <Plus />
               </button>
-            ))}
-          </div>
-          <b style={{ left: `${(frame / n) * 100}%` }} />
-        </TimelineView>
-      </footer>
+              <i />
+              <button
+                title="Move left"
+                disabled={!index}
+                onClick={() => move(index, index - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                title="Move right"
+                disabled={index === cs.length - 1}
+                onClick={() => move(index, index + 1)}
+              >
+                <ChevronRight />
+              </button>
+              <button title="Split at playhead" onClick={cut}>
+                <Scissors />
+                Split
+              </button>
+              <button title="Duplicate" onClick={duplicate}>
+                <Copy />
+              </button>
+              <button
+                title="Remove"
+                disabled={cs.length === 1}
+                onClick={() =>
+                  edit((_, __, t) => t.clips.splice(index, 1), offset)
+                }
+              >
+                <Trash2 />
+              </button>
+              <div className="grow" />
+              <small>
+                {cs.length} shots · {n} frames · 30 FPS
+              </small>
+              <button
+                title="Zoom out timeline"
+                disabled={layout.zoom === 1}
+                onClick={() => scaleTimeline(0.5)}
+              >
+                <ZoomOut />
+              </button>
+              <button title="Fit timeline" onClick={() => update({ zoom: 1 })}>
+                {layout.zoom === 1 ? "Fit" : `${layout.zoom}×`}
+              </button>
+              <button
+                title="Zoom in timeline"
+                disabled={layout.zoom === 32}
+                onClick={() => scaleTimeline(2)}
+              >
+                <ZoomIn />
+              </button>
+              <button
+                title="Toggle compact timeline"
+                onClick={() => toggleDock("compact")}
+              >
+                {visible.compact ? <ChevronsUp /> : <ChevronsDown />}
+              </button>
+            </header>
+            <TimelineView frame={frame} n={n} zoom={layout.zoom}>
+              <input
+                aria-label="Playhead"
+                type="range"
+                min={0}
+                max={n - 1}
+                value={frame}
+                onChange={(e) => jump(+e.target.value)}
+              />
+              <div className="strip">
+                {cs.map((a, i) => (
+                  <button
+                    draggable
+                    onDragStart={() => (drag.current = i)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => move(drag.current, i)}
+                    key={a.id}
+                    style={{ width: `${(100 * length(a)) / n}%` }}
+                    className={index === i ? "chosen" : ""}
+                    onClick={() => choose(i)}
+                  >
+                    <Frame media={a.media} s={a.scene} f={a.start} />
+                    <span>
+                      {a.scene.title}
+                      <small>{(length(a) / 30).toFixed(2)}s</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="strip audio">
+                {cs.map((a, i) => (
+                  <button
+                    key={a.id}
+                    style={{ width: `${(100 * length(a)) / n}%` }}
+                    onClick={() => choose(i)}
+                  >
+                    <Volume2 />
+                    {a.media ? "Source" : a.scene.setting} ·{" "}
+                    {Math.round(a.scene.volume * 100)}%
+                  </button>
+                ))}
+              </div>
+              <b style={{ left: `${(frame / n) * 100}%` }} />
+            </TimelineView>
+          </footer>
+        </>
+      )}
       {(status || busy) && (
         <div className="notice" role="status">
           {busy || status}
@@ -1806,7 +2041,50 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Commands" ? (
+          {modal === "New project" ? (
+            <form
+              className="new-project"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                const name = String(form.get("name")).trim();
+                if (!name) return;
+                const next = project(name);
+                next.timelines[0].ratio = form.get(
+                  "ratio",
+                ) as Timeline["ratio"];
+                next.timelines[0].clips[0].scene = {
+                  ...defaults,
+                  title: "Shot 01",
+                  prompt: "",
+                };
+                createProject(next);
+              }}
+            >
+              <label>
+                Project name
+                <input
+                  data-initial
+                  name="name"
+                  required
+                  pattern=".*\S.*"
+                  maxLength={100}
+                  placeholder="Untitled project"
+                />
+              </label>
+              <label>
+                Aspect ratio
+                <select name="ratio">
+                  {Object.keys(sizes).map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="accent">
+                Create project
+              </button>
+            </form>
+          ) : modal === "Commands" ? (
             <Commands items={commands()} close={() => D("")} />
           ) : modal === "Go to frame" ? (
             <form
@@ -1848,25 +2126,28 @@ function Studio({
               save={async (name) => {
                 await persist(lib, name);
               }}
-              restore={(project) => {
-                if (
-                  edit(
-                    (l) =>
-                      l.projects.push({
-                        ...project,
-                        name: project.name + " (restored)",
-                      }),
-                    0,
-                  )
-                ) {
-                  reset();
-                  P(lib.projects.length);
-                  D("");
-                }
-              }}
+              restore={(project) =>
+                createProject({
+                  ...project,
+                  name: project.name + " (restored)",
+                })
+              }
             />
           ) : modal === "Settings" ? (
             <>
+              <label>
+                Display name
+                <input
+                  maxLength={40}
+                  defaultValue={
+                    localStorage.getItem("studio.creatorName") ?? ""
+                  }
+                  placeholder="Optional"
+                  onChange={(e) =>
+                    localStorage.setItem("studio.creatorName", e.target.value)
+                  }
+                />
+              </label>
               <p>
                 Use a trusted CLI executable with existing authentication.
                 Prompts and scene context are passed on stdin. Program and model
@@ -1981,26 +2262,28 @@ function Studio({
             </>
           ) : (
             <>
-              {modal === "Projects" && (
+              {(modal === "Projects" || modal === "Open copy") && (
                 <>
-                  <button
-                    disabled={!!busy}
-                    onClick={async () => {
-                      D("");
-                      try {
-                        const url = URL.createObjectURL(await pack(p));
-                        const link = document.createElement("a");
-                        link.href = url;
-                        link.download = p.name + ".vagent";
-                        link.click();
-                        setTimeout(() => URL.revokeObjectURL(url), 60000);
-                      } catch (e) {
-                        S(String(e));
-                      }
-                    }}
-                  >
-                    Pack current project with media
-                  </button>
+                  {modal === "Projects" && (
+                    <button
+                      disabled={!!busy}
+                      onClick={async () => {
+                        D("");
+                        try {
+                          const url = URL.createObjectURL(await pack(p));
+                          const link = document.createElement("a");
+                          link.href = url;
+                          link.download = p.name + ".vagent";
+                          link.click();
+                          setTimeout(() => URL.revokeObjectURL(url), 60000);
+                        } catch (e) {
+                          S(String(e));
+                        }
+                      }}
+                    >
+                      Pack current project with media
+                    </button>
+                  )}
                   <label>
                     Open copy
                     <input
@@ -2016,9 +2299,7 @@ function Studio({
                           const restored = await unpack(file);
                           if (current.current !== lib)
                             throw Error("Library changed, try again");
-                          edit((l) => l.projects.push(restored), 0);
-                          reset();
-                          P(lib.projects.length);
+                          await createProject(restored);
                         } catch (e) {
                           S(String(e));
                         } finally {
@@ -2035,62 +2316,66 @@ function Studio({
                     className="finding"
                     key={i}
                     onClick={() => {
-                      reset();
-                      P(i);
-                      D("");
+                      enter(i);
                     }}
                   >
                     {x.name} · {x.timelines.length} timelines
                   </button>
                 ))}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const data = new FormData(e.currentTarget),
-                    name = String(data.get("name")).trim();
-                  if (!name) return;
-                  if (modal === "Projects") {
-                    edit((l) => l.projects.push(project(name)), 0);
-                    reset();
-                    P(lib.projects.length);
-                  } else {
-                    if (
-                      !edit(
-                        (_, p) =>
-                          p.timelines.push(
-                            data.has("copy")
-                              ? { ...structuredClone(t), name, plan: undefined }
-                              : {
-                                  name,
-                                  ratio: t.ratio,
-                                  script: "",
-                                  clips: [clip(defaults)],
-                                },
-                          ),
-                        0,
+              {modal !== "Open copy" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget),
+                      name = String(data.get("name")).trim();
+                    if (!name) return;
+                    if (modal === "Projects") {
+                      void createProject(project(name));
+                    } else {
+                      if (
+                        !edit(
+                          (_, p) =>
+                            p.timelines.push(
+                              data.has("copy")
+                                ? {
+                                    ...structuredClone(t),
+                                    name,
+                                    plan: undefined,
+                                  }
+                                : {
+                                    name,
+                                    ratio: t.ratio,
+                                    script: "",
+                                    clips: [clip(defaults)],
+                                  },
+                            ),
+                          0,
+                        )
                       )
-                    )
-                      return;
-                    T(p.timelines.length);
-                  }
-                  D("");
-                }}
-              >
-                <input
-                  name="name"
-                  required
-                  placeholder={
-                    modal === "Projects" ? "New project name" : "Timeline name"
-                  }
-                />
-                {modal === "Timeline" && (
-                  <label>
-                    Copy current edit
-                    <input name="copy" type="checkbox" />
-                  </label>
-                )}
-                <button className="accent">Create</button>
-              </form>
+                        return;
+                      T(p.timelines.length);
+                    }
+                    D("");
+                  }}
+                >
+                  <input
+                    name="name"
+                    required
+                    placeholder={
+                      modal === "Projects"
+                        ? "New project name"
+                        : "Timeline name"
+                    }
+                  />
+                  {modal === "Timeline" && (
+                    <label>
+                      Copy current edit
+                      <input name="copy" type="checkbox" />
+                    </label>
+                  )}
+                  <button className="accent">Create</button>
+                </form>
+              )}
             </>
           )}
         </Modal>
@@ -2103,12 +2388,30 @@ async function boot() {
   const { library, writer, message, pending } = await startup();
   const open = (initial: Library, notice = message) =>
     root.render(<Studio initial={initial} writer={writer} message={notice} />);
-  if (!pending) return open(library ?? fresh());
-  const recover = () =>
+  if (slot !== null && !library?.projects[slot])
+    throw Error(
+      "Project not found. Open the dashboard to select another project.",
+    );
+  const seed = library ?? fresh();
+  if (!library && desktop && !pending)
+    await writer.write(JSON.stringify(seed), null, 100);
+  if (!pending) return open(seed);
+  const recover = async () => {
+    if (slot === null && desktop) {
+      try {
+        await writer.write(JSON.stringify(pending), null, 100);
+        localStorage.removeItem(draftKey);
+        open(pending, "Recovered pending edits.");
+      } catch (e) {
+        root.render(<p>{String(e)}</p>);
+      }
+      return;
+    }
     open(
       pending,
       "Recovered pending edits. Save now or continue editing to commit a revision.",
     );
+  };
   root.render(
     <Modal title="Recover interrupted save" close={recover}>
       <p>
@@ -2119,9 +2422,11 @@ async function boot() {
         Recover edits
       </button>
       <button
-        onClick={() => {
+        onClick={async () => {
           localStorage.removeItem(draftKey);
-          open(library ?? fresh());
+          if (!library && desktop)
+            await writer.write(JSON.stringify(seed), null, 100);
+          open(seed);
         }}
       >
         Discard pending edits

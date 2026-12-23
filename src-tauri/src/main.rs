@@ -209,15 +209,52 @@ async fn lab(
     .await
     .map_err(err)?
 }
+#[tauri::command]
+async fn open_window(
+    app: tauri::AppHandle,
+    project: Option<usize>,
+    name: String,
+    timeline: usize,
+    frame: usize,
+) -> ResultS<()> {
+    let label = project
+        .map(|i| format!("project-{i}"))
+        .unwrap_or_else(|| "main".into());
+    if let Some(window) = app.get_webview_window(&label) {
+        window.unminimize().map_err(err)?;
+        return window.set_focus().map_err(err);
+    }
+    let title = if project.is_some() {
+        format!(
+            "{} — Video Agent Studio",
+            name.chars()
+                .filter(|c| !c.is_control())
+                .take(100)
+                .collect::<String>()
+        )
+    } else {
+        "Video Agent Studio".into()
+    };
+    let url =
+        tauri::WebviewUrl::App(format!("index.html?timeline={timeline}&frame={frame}").into());
+    tauri::WebviewWindowBuilder::new(&app, label, url)
+        .title(title)
+        .inner_size(1440., 930.)
+        .min_inner_size(1040., 740.)
+        .build()
+        .map_err(err)?;
+    Ok(())
+}
 fn main() {
     tauri::Builder::default()
         .manage(agents::Jobs::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
-                window.state::<agents::Jobs>().stop_all()
+                window.state::<agents::Jobs>().stop_window(window.label())
             }
         })
         .invoke_handler(tauri::generate_handler![
+            open_window,
             storage::history,
             storage::read_revision,
             storage::save,

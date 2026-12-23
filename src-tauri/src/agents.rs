@@ -15,20 +15,22 @@ use tauri::ipc::Channel;
 
 type Stop = Arc<AtomicBool>;
 #[derive(Default)]
-pub struct Jobs(Mutex<HashMap<String, Stop>>);
+pub struct Jobs(Mutex<HashMap<String, (String, Stop)>>);
 impl Jobs {
-    pub fn stop_all(&self) {
+    pub fn stop_window(&self, label: &str) {
         if let Ok(jobs) = self.0.lock() {
-            for token in jobs.values() {
+            if let Some((_, token)) = jobs.get(label) {
                 token.store(true, Ordering::Release)
             }
         }
     }
 }
 #[tauri::command]
-pub fn cancel_agent(jobs: tauri::State<Jobs>, job: String) -> ResultS<()> {
-    if let Some(token) = jobs.0.lock().map_err(err)?.get(&job) {
-        token.store(true, Ordering::Release)
+pub fn cancel_agent(window: tauri::Window, jobs: tauri::State<Jobs>, job: String) -> ResultS<()> {
+    if let Some((id, token)) = jobs.0.lock().map_err(err)?.get(window.label()) {
+        if *id == job {
+            token.store(true, Ordering::Release)
+        }
     }
     Ok(())
 }
@@ -223,6 +225,7 @@ fn run(
 #[tauri::command]
 pub async fn agent(
     app: tauri::AppHandle,
+    window: tauri::Window,
     jobs: tauri::State<'_, Jobs>,
     job: String,
     program: String,
@@ -231,7 +234,8 @@ pub async fn agent(
     prompt: String,
     stream: Channel<Vec<u8>>,
 ) -> ResultS<String> {
-    let dir = home(&app)?.join("agent");
+    let label = window.label().to_owned();
+    let dir = home(&app)?.join("agent").join(&label);
     std::fs::create_dir_all(&dir).map_err(err)?;
     let mut c = launcher(program.trim());
     c.current_dir(dir);
@@ -239,16 +243,16 @@ pub async fn agent(
     let stop = Stop::default();
     {
         let mut active = jobs.0.lock().map_err(err)?;
-        if !active.is_empty() {
+        if active.contains_key(&label) {
             return Err("An agent is already running".into());
         }
-        active.insert(job.clone(), stop.clone());
+        active.insert(label.clone(), (job, stop.clone()));
     }
     let result = tauri::async_runtime::spawn_blocking(move || {
         run(c, prompt, stop, |bytes| stream.send(bytes).is_ok())
     })
     .await;
-    jobs.0.lock().map_err(err)?.remove(&job);
+    jobs.0.lock().map_err(err)?.remove(&label);
     result.map_err(err)?
 }
 

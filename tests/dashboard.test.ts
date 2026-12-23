@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fromIdea, setupRequest, destination } from "../src/setup";
+import { mergeWindow, parseLibrary } from "../src/storage";
+import { project, defaults, id, type Library } from "../src/model";
+import { ResponseStream } from "../src/agent";
+
+const setup = {
+  name: "Outpost",
+  brief: "Watch the horizon",
+  timeline: "First Light",
+  ratio: "9:16",
+  shots: [
+    { title: "Open", script: "Look up.", actor: "Sam", frames: 30 },
+    {
+      title: "Close",
+      script: "There!",
+      actor: "Sam",
+      frames: 90,
+      prop: "Crystal",
+    },
+  ],
+};
+test("Dashboard setup builds editable shots, a script and reusable cast without an extra demo shot", () => {
+  const raw = new ResponseStream("stdin").json(JSON.stringify(setup));
+  const p = fromIdea(raw, "A four-second short");
+  assert.equal(p.timelines[0].ratio, "9:16");
+  assert.deepEqual(
+    p.timelines[0].clips.map((c) => c.end),
+    [30, 90],
+  );
+  assert.equal(p.timelines[0].script, "Look up.\nThere!");
+  assert.equal(p.assets.filter((a) => a.kind === "Character").length, 1);
+  assert.equal(p.assets[0].scene.actor, "Sam");
+  assert.match(setupRequest("A short", { language: "Hindi" }), /Hindi/);
+  assert.deepEqual(
+    parseLibrary(JSON.stringify({ projects: [p], global: [] })).projects[0],
+    p,
+  );
+});
+test("Invalid setup, unrelated tools and overlong edits fail before creation", () => {
+  for (const invalid of [
+    { shots: [] },
+    { tools: [{}] },
+    { shots: setup.shots.map((s) => ({ ...s, frames: 18000 })) },
+    { shots: [{ ...setup.shots[0], actor: 23 }] },
+  ])
+    assert.throws(() => fromIdea({ ...setup, ...invalid }, "idea"));
+});
+test("A resumed playhead is bounded by the selected timeline after a trim", () => {
+  const p = fromIdea(setup, "idea");
+  p.timelines.push(project("two").timelines[0]);
+  assert.equal(destination(p, '{"frame":999,"timeline":1}').frame, 239);
+  assert.deepEqual(destination(p, '{"timeline":45,"frame":50}'), {
+    frame: 0,
+    timeline: 0,
+    opened: 0,
+  });
+  assert.equal(destination(p, "bad", 1).timeline, 1);
+});
+test("Interleaved edits, undo and creation preserve changes outside the owning window", () => {
+  const base: Library = { projects: [project("A"), project("B")], global: [] };
+  const a = structuredClone(base),
+    b = structuredClone(base);
+  a.projects[0].bible = "A edit";
+  b.projects[1].bible = "B edit";
+  const latest = mergeWindow(base, a, base, 0);
+  latest.projects.push(project("C"));
+  const saved = mergeWindow(base, b, latest, 1);
+  assert.deepEqual(
+    saved.projects.map((p) => p.bible),
+    ["A edit", "B edit", ""],
+  );
+  const undo = mergeWindow(a, base, saved, 0);
+  assert.deepEqual(
+    undo.projects.map((p) => p.bible),
+    ["", "B edit", ""],
+  );
+  assert.equal(undo.projects[2].name, "C");
+  assert.throws(() => mergeWindow(base, base, saved, 0), /another session/);
+});
+test("Shared assets merge independently but conflicting changes fail, even for legacy libraries", () => {
+  const raw = JSON.stringify({
+    projects: [project("A"), project("B")],
+    global: [{ name: "Hero", kind: "Character", scene: defaults }],
+  });
+  const base = parseLibrary(raw),
+    a = parseLibrary(raw),
+    b = parseLibrary(raw);
+  a.global[0].name = "New";
+  b.global.push({
+    name: "Sidekick",
+    kind: "Character",
+    scene: defaults,
+    id: id(),
+  });
+  assert.deepEqual(
+    mergeWindow(base, b, a, 1).global.map((a) => a.name),
+    ["New", "Sidekick"],
+  );
+  b.global[0].name = "Conflict";
+  assert.throws(() => mergeWindow(base, b, a, 1), /global asset/);
+});

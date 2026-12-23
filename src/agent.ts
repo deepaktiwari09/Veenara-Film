@@ -110,6 +110,12 @@ export class ResponseStream {
     );
   }
   finish(raw?: string): Proposal {
+    const parsed = proposal.safeParse(this.json(raw));
+    if (!parsed.success)
+      throw Error("Invalid proposal: " + parsed.error.message.slice(0, 600));
+    return parsed.data;
+  }
+  json(raw?: string): unknown {
     this.ingest((raw ?? this.decoder.decode()) + "\n");
     if (this.failure) throw Error(this.failure);
     const text = (this.final || this.text)
@@ -127,10 +133,7 @@ export class ResponseStream {
         "Incomplete or invalid JSON. No changes applied. Retry with a shorter request.",
       );
     }
-    const parsed = proposal.safeParse(value);
-    if (!parsed.success)
-      throw Error("Invalid proposal: " + parsed.error.message.slice(0, 600));
-    return parsed.data;
+    return value;
   }
 }
 

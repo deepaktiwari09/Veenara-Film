@@ -5,11 +5,23 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 ## Try the studio
 
 1. Install FFmpeg and FFprobe (including libx264 and AAC) on PATH and restart Studio. The Windows installer uses WebView2. The installer does not bundle model runtimes, FFmpeg, the C++ skill or a compiler.
-2. Open the included **Midnight Science** storyboard. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
+2. On the dashboard, click the included **Midnight Science** preview. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
 3. Click the project name to start another project. Use the plus next to the timeline name to start a new episode or duplicate the current edit. Choose an aspect ratio in the viewer. Save characters, environments, props and whole clips to a project or global catalog. These are snapshots; edits won't silently change other clips.
 4. Use **Script** for the project bible and episode text. Append lines as shots to build a rough cut. Edit caption text per shot; caption timing is evenly distributed, not word-aligned. In **Catalog**, import MP4 or WebM for a new shot, or add audio at the playhead. Imported tracks have start-frame and volume controls. Codec support depends on the webview; check notices for unsupported audio.
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
 6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
+
+## Dashboard and independent project windows
+
+The desktop app starts on Home. Choose **New project** for a name and format, **Open .vagent** to import a copy, or click a preview to resume. Search by name and sort by recent activity or title. Set an optional display name in Settings to personalize the greeting. Turn off **Resume timeline** to start each project at its first frame.
+
+Every project has a separate editor window. Click Home in an editor to bring the dashboard back, even if you closed it. Selecting an already open project focuses its window. Each editor has its own playhead, workspace, undo stack, pending draft and agent request. Closing a window cancels its running agent. You can keep editing in the others.
+
+Autosaves merge the active project into the latest library, retaining other windows' edits. Global assets and creator defaults are shared. Reopen an editor to refresh its copy of these resources. Conflicting changes to the same shared asset or creator defaults are rejected; undo the conflicting change or pack your local project before reopening. Named checkpoints capture the entire library.
+
+### Start from an idea
+
+Choose a prompt example or write your own. Press Enter to send, Shift+Enter for a line break. The configured CLI receives the idea, creator defaults and a new-project schema. The result includes a project title, brief, format, timeline, script and up to 50 editable shots. Studio creates reusable character, environment and prop presets from their first appearances. **Assisted** shows the setup for approval; **Autonomous** opens a validated project immediately. Manual mode requires no CLI. Invalid or cancelled responses create no project.
 
 ## Studio Experience
 

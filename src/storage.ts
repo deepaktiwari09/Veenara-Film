@@ -1,7 +1,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { librarySchema } from "./pack";
-import type { Library } from "./model";
+import type { Library, Project } from "./model";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type Revision = {
   id: number;
@@ -29,7 +30,25 @@ export function preferences(raw: string | null) {
   }
 }
 export function parseLibrary(raw: string): Library {
-  return librarySchema.parse(JSON.parse(raw));
+  const data = JSON.parse(raw);
+  const library = librarySchema.parse(data);
+  // Before v0.5 assets had no IDs. Every window must see the same identity
+  // until the first upgraded revision persists them.
+  function identify(
+    list: Library["global"],
+    source: Library["global"],
+    scope: number,
+  ) {
+    list.forEach((item, i) => {
+      if (!source[i].id)
+        item.id = `${scope.toString(16).padStart(8, "0")}-0000-4000-8000-${i.toString(16).padStart(12, "0")}`;
+    });
+  }
+  identify(library.global, data.global, 0);
+  library.projects.forEach((p, i) =>
+    identify(p.assets, data.projects[i].assets, i + 1),
+  );
+  return library;
 }
 export async function history(): Promise<Revision[]> {
   return isTauri() ? invoke("history") : [];
@@ -79,18 +98,123 @@ export class Writer {
     return result;
   }
 }
-export const draftKey = "studio.pending.v2";
+const label = isTauri() ? getCurrentWindow().label : "main";
+export const slot = label.startsWith("project-")
+  ? Number(label.slice(8))
+  : null;
+export const draftKey = "studio.pending.v2" + (slot === null ? "" : `.${slot}`);
+export const refreshKey = "studio.library.revision";
+const equal = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+// Projects are append-only slots. A window owns one slot, never a stale copy
+// of its siblings. Shared edits are compared against the last local commit.
+export function mergeWindow(
+  base: Library,
+  local: Library,
+  latest: Library,
+  index: number,
+): Library {
+  const before = base.projects[index],
+    next = local.projects[index],
+    remote = latest.projects[index];
+  if (
+    !before ||
+    !next ||
+    !remote ||
+    (!equal(remote, before) && !equal(remote, next))
+  )
+    throw Error(
+      "This project changed in another session. Pack your edits and reopen the project.",
+    );
+  const merged = { ...latest, projects: [...latest.projects] };
+  merged.projects[index] = next;
+  if (!equal(base.creator, local.creator)) {
+    if (
+      !equal(base.creator, latest.creator) &&
+      !equal(local.creator, latest.creator)
+    )
+      throw Error(
+        "Creator defaults changed elsewhere. Undo your local defaults change before saving.",
+      );
+    merged.creator = local.creator;
+  }
+  if (!equal(base.global, local.global)) {
+    const assets = new Map(latest.global.map((a) => [a.id, a]));
+    const prior = new Map(base.global.map((a) => [a.id, a]));
+    const incoming = new Map(local.global.map((a) => [a.id, a]));
+    for (const key of new Set([...prior.keys(), ...incoming.keys()])) {
+      const was = prior.get(key),
+        now = incoming.get(key);
+      if (equal(was, now)) continue;
+      if (!equal(assets.get(key), was) && !equal(assets.get(key), now))
+        throw Error(
+          "This global asset changed elsewhere. Undo your local asset change before saving.",
+        );
+      if (now) assets.set(key, now);
+      else assets.delete(key);
+    }
+    merged.global = [...assets.values()];
+  }
+  return merged;
+}
+async function locked<T>(fn: () => Promise<T>) {
+  return navigator.locks ? navigator.locks.request("studio-library", fn) : fn();
+}
+async function saveLatest(
+  expected: number,
+  library: Library,
+  label: string | null,
+  keep: number,
+) {
+  const revision = await invoke<number>("save", {
+    expected,
+    data: JSON.stringify(library),
+    label,
+    keep,
+  });
+  try {
+    localStorage.setItem(refreshKey, String(revision));
+  } catch {
+    /* focus also refreshes the launcher */
+  }
+  return revision;
+}
+export async function latestLibrary() {
+  const rows = await history();
+  return { head: rows[0]?.id ?? 0, library: (await recover(rows))?.library };
+}
+export function appendProject(project: Project, keep: number) {
+  return locked(async () => {
+    const { head, library } = await latestLibrary();
+    if (!library) throw Error("Open the dashboard to initialize your library.");
+    library.projects.push(project);
+    await saveLatest(head, library, null, keep);
+    return library;
+  });
+}
 export async function startup() {
   const rows = await history();
   const current = await recover(rows);
   const browser = !isTauri() && localStorage.getItem("studio");
   const library =
     current?.library ?? (browser ? parseLibrary(browser) : undefined);
+  let base = library;
   const writer = new Writer(
     rows[0]?.id ?? 0,
     async (expected, data, label, keep) => {
       if (isTauri())
-        return invoke<number>("save", { expected, data, label, keep });
+        return locked(async () => {
+          const local = parseLibrary(data);
+          if (slot === null || !base)
+            return saveLatest(expected, local, label, keep);
+          const { head, library: latest } = await latestLibrary();
+          if (!latest) throw Error("Missing library");
+          const merged = mergeWindow(base, local, latest, slot);
+          const revision = await saveLatest(head, merged, label, keep);
+          base = local;
+          return revision;
+        });
       localStorage.studio = data;
       return expected + 1;
     },
@@ -104,6 +228,14 @@ export async function startup() {
   if (raw) {
     try {
       pending = parseLibrary(raw);
+      if (slot !== null && library) {
+        const project = pending.projects[slot];
+        if (!project) throw Error("Missing pending project");
+        pending = {
+          ...library,
+          projects: library.projects.map((p, i) => (i === slot ? project : p)),
+        };
+      }
     } catch {
       return {
         library,

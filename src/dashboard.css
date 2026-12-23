@@ -1,0 +1,296 @@
+.dashboard {
+  grid-row: 1/-1;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 0%, #1a2220, transparent), #0e1012;
+  color: #f5f6f6;
+  scrollbar-width: thin;
+}
+.dashboard > header {
+  padding-inline: 3.4%;
+  height: 66px;
+  border: 0;
+}
+.dashboard > header strong {
+  font-size: 16px;
+}
+.dashboard > header button {
+  color: #c6cbd1;
+}
+.dashboard main {
+  display: block;
+  max-width: 1320px;
+  width: 88%;
+  margin: clamp(14px, 4vh, 60px) auto 65px;
+}
+.dashboard h1 {
+  text-align: center;
+  font-size: clamp(30px, 2.9vw, 44px);
+  font-weight: 550;
+  letter-spacing: -1.35px;
+  margin: 0 0 29px;
+  overflow-wrap: anywhere;
+}
+.idea,
+.idea-progress,
+.idea-review {
+  margin: auto;
+  width: min(100%, 730px);
+}
+.idea {
+  flex-wrap: nowrap;
+  background: #f0f3f2;
+  border-radius: 26px;
+  color: #191c21;
+  padding: 9px 10px 9px 22px;
+  box-shadow: 0 9px 36px #0003;
+  gap: 15px;
+}
+.idea:focus-within {
+  outline: 2px solid var(--lime);
+  outline-offset: 4px;
+}
+.idea > svg {
+  width: 22px;
+  flex: none;
+}
+.idea textarea {
+  height: 48px;
+  min-height: 48px;
+  max-height: 200px;
+  line-height: 24px;
+  font-size: 16px;
+  padding: 0;
+  align-content: center;
+  outline: none;
+  border: none;
+  background: none;
+  resize: vertical;
+  flex: 1;
+}
+.idea textarea::placeholder {
+  color: #555c60;
+}
+.idea button {
+  width: 54px;
+  height: 54px;
+  border-radius: 19px;
+  background: #1b2220;
+  color: var(--lime);
+  flex: none;
+}
+.idea button:disabled {
+  color: #282d30;
+  background: #dfe3e1;
+  opacity: 1;
+}
+.idea button svg {
+  width: 22px;
+  height: 22px;
+}
+.agent-info {
+  display: flex;
+  margin: 10px auto 0;
+  color: #adb7b1;
+  font-size: 12px;
+}
+.idea-review,
+.idea-progress {
+  margin-top: 12px;
+  border: var(--line);
+  background: var(--panel);
+  padding: 18px;
+  border-radius: 18px;
+}
+.idea-review h2 {
+  margin: 0;
+}
+.idea-review details {
+  max-height: 240px;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+.idea-progress progress {
+  width: 100%;
+  accent-color: var(--lime);
+}
+.starts,
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.starts {
+  margin-block: clamp(24px, 4vh, 53px) clamp(34px, 6vh, 70px);
+}
+.starts button,
+.project-grid button {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: 23px;
+  align-items: start;
+  flex-direction: column;
+  justify-content: end;
+  text-align: left;
+  padding: clamp(16px, 1.6vw, 26px);
+  gap: 5px;
+  background: #1c1e22;
+  color: white;
+  border: 1px solid #ffffff12;
+}
+.starts button {
+  aspect-ratio: 3.05;
+}
+.starts button > svg,
+.project-card canvas,
+.project-card img,
+.starts button:before,
+.project-card:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  display: block;
+}
+.starts button:before,
+.project-card:before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(65deg, #090b13e6, transparent 87%);
+}
+.starts span {
+  color: #e6e8ed;
+  font-size: 12px;
+}
+.starts strong,
+.project-grid strong,
+.new-card {
+  font-size: clamp(17px, 1.5vw, 23px);
+  font-weight: 550;
+  letter-spacing: -0.5px;
+}
+.starts strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dashboard :is(.starts, .project-grid) button:is(:hover, :focus-visible) {
+  border-color: var(--lime);
+  color: white;
+  outline: none;
+  box-shadow: 0 0 0 2px #b3f97c40;
+}
+.project-tools,
+.project-tools h2,
+.project-tools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.project-tools {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.project-tools h2 {
+  font-size: 19px;
+  font-weight: 550;
+}
+.project-tools h2 svg {
+  width: 18px;
+  color: var(--lime);
+}
+.project-tools small {
+  font-size: 13px;
+  border-radius: 18px;
+  background: #24282c;
+  padding: 3px 9px;
+}
+.project-tools label,
+.project-tools select {
+  background: #1b1e21;
+  border: 1px solid #303339;
+  border-radius: 13px;
+  padding: 9px 13px;
+  font-size: 13px;
+}
+.project-tools label svg {
+  width: 16px;
+  height: 16px;
+}
+.project-tools input {
+  background: none;
+  border: none;
+  padding: 0;
+  width: 155px;
+}
+.project-tools select {
+  height: 36px;
+}
+.project-grid button {
+  aspect-ratio: 16/9;
+}
+.project-grid .new-card {
+  background: linear-gradient(145deg, #191b1e, #292c2e);
+  flex-direction: row;
+  justify-content: start;
+  align-items: end;
+  line-height: 34px;
+  gap: 12px;
+}
+.new-card svg {
+  height: 34px;
+  width: 34px;
+  border-radius: 10px;
+  padding: 6px;
+  background: #ffffff22;
+}
+.project-card:before {
+  background: linear-gradient(0deg, #080b12f7, transparent 68%);
+}
+.project-card strong,
+.project-card small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-card small {
+  font-size: 13px;
+  color: #d6dbe1;
+}
+.project-card span {
+  position: absolute;
+  right: 16px;
+  top: 15px;
+  background: #0e1012a8;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.new-project {
+  display: block;
+}
+.new-project label {
+  margin-bottom: 15px;
+}
+.home-link {
+  padding: 4px;
+  color: var(--lime);
+}
+.notice {
+  z-index: 4;
+}
+@media (max-width: 1250px) {
+  .studio .top strong {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .command-button span {
+    display: none;
+  }
+}
