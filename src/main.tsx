@@ -101,6 +101,7 @@ import { FeedbackStudio } from "./FeedbackStudio";
 import { ComponentLocks } from "./ComponentLocks";
 import { BatchStudio } from "./BatchStudio";
 import { VoiceStudio } from "./VoiceStudio";
+import { SpeechStudio } from "./SpeechStudio";
 import { ExtendStudio } from "./ExtendStudio";
 import { extend } from "./timing";
 import { request as revisionRequest } from "./feedback";
@@ -781,7 +782,9 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
-        ...(!busy && !p.locks?.includes("Audio") ? ["Voice Studio"] : []),
+        ...(!busy && !p.locks?.includes("Audio")
+          ? ["Voice Studio", ...(t.cues?.length ? ["Voice Generation"] : [])]
+          : []),
         ...(!busy ? ["Component Locks", "Batch Production"] : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
@@ -1646,6 +1649,14 @@ function Studio({
                     />
                     <h4>Timeline script</h4>
                     <button
+                      disabled={
+                        !!busy || p.locks?.includes("Audio") || !t.cues?.length
+                      }
+                      onClick={() => openModal("Voice Generation")}
+                    >
+                      Voice Generation
+                    </button>
+                    <button
                       disabled={!!busy || p.locks?.includes("Audio")}
                       onClick={() => openModal("Voice Studio")}
                     >
@@ -2445,6 +2456,14 @@ function Studio({
                   )
                 )
                   D("");
+              }}
+            />
+          ) : modal === "Voice Generation" && t.cues?.length ? (
+            <SpeechStudio
+              voices={p.voices ?? []}
+              cues={t.cues}
+              save={(track) => {
+                if (edit((_, __, t) => (t.tracks ??= []).push(track))) D("");
               }}
             />
           ) : modal === "Voice Studio" ? (

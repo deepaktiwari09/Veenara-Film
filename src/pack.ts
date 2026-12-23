@@ -99,6 +99,7 @@ const projectData = z.object({
               name,
               key: z.uuid(),
               at: frame,
+              cueId: z.uuid().optional(),
               volume,
               origin: origin.optional(),
             }),

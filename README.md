@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Voice Generation
+
+Save cues in Voice Studio, then open Voice Generation. Generate one cue, audition and add a separate recording at its start frame. System uses Windows System.Speech with the installed voice name or automatic language selection and rate control. Local speech API posts JSON to `http://127.0.0.1:PORT/v1/audio/speech` using model, input, voice, language, speed, instructions and response_format=wav. Use a compatible local service. Drama 3 submits an approved `OpenCodeDrama3Vulkan` job and reads PreviewAudio from ComfyUI. Supply the matching job ID, text and seed; this adapter has no role selector or reference cloning. No models are bundled. Native testing covered Windows speech; Drama 3 graph construction was tested without new model inference.
+
 ## Voice Studio
 
 Open Script → Voice Studio. Create voice profiles with language, performance direction and optional audition samples from timeline audio. Assign narrator and character defaults across the project. Build timeline cues from the script, adjust start frames and override individual voices, spoken lines or direction. Actions advance estimated timing without becoming speech. The Audio lock covers casting and cues. Project packs carry samples.

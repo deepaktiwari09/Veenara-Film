@@ -1,3 +1,7 @@
+# v0.49.0 — Voice Generation
+
+- Generate and audition timed cue recordings with Windows speech, configurable local TTS or the approval-bound Drama 3 ComfyUI bridge.
+
 # v0.48.0 — Voice Studio
 
 - Catalog and audition voice profiles, cast recurring roles and manage timed multilingual narration and dialogue cues.
