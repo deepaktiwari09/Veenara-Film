@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Blender Integration
+
+Storyboard → Blender Integration launches a separate background Blender process. Supply the executable path and optionally a local `.blend`. Blank source creates editable 3D blocking geometry with baked actor, prop and orthographic camera animation. Existing projects use their own active scene and camera. Save a separate project or render up to 1,800 frames at 30 fps, 640 px long edge. Import the MP4 or transfer the opening orthographic XY, roll and span to a generated shot. Studio uses 100 stage units per Blender unit. Outputs include the blend, exchange JSON and any rendered frames under Documents → Video Agent Studio.
+
 ## Engine SDK
 
 Settings → Engine SDK lists registered adapters. [API 1](ENGINE-SDK.md) covers typed rendering, generation and media import with isolated inputs, validation and job controls.

@@ -70,6 +70,7 @@ import { HardwarePanel } from "./HardwarePanel";
 import { LongForm } from "./LongForm";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
+import { BlenderStudio } from "./BlenderStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
 import { instructions, preview, ResponseStream, runAgent } from "./agent";
@@ -876,7 +877,12 @@ function Studio({
             ]
           : []),
         ...(!busy
-          ? ["Component Locks", "Batch Production", "Production Automation"]
+          ? [
+              "Component Locks",
+              "Batch Production",
+              "Production Automation",
+              "Blender Integration",
+            ]
           : []),
         ...(!busy ? ["Creative Feedback"] : []),
         ...(!busy && !c.media ? ["Clip Variations"] : []),
@@ -1589,6 +1595,14 @@ function Studio({
                 )}
               </header>
               <section key={tab + pi + ":" + ti}>
+                {tab === "Storyboard" && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => openModal("Blender Integration")}
+                  >
+                    Blender Integration
+                  </button>
+                )}
                 {tab === "Storyboard" && (
                   <button
                     disabled={!!busy || p.locks?.includes("Sequence")}
@@ -3201,6 +3215,19 @@ function Studio({
                   })
                 )
                   D("");
+              }}
+            />
+          ) : modal === "Blender Integration" ? (
+            <BlenderStudio
+              c={c}
+              ratio={t.ratio}
+              apply={(patch) => {
+                if (edit((_, __, ___, c) => revise(c, patch, "Blender camera")))
+                  D("");
+              }}
+              importVideo={(file) => {
+                D("");
+                void ingest(file);
               }}
             />
           ) : modal === "Production Automation" ? (

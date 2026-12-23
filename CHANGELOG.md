@@ -1,3 +1,7 @@
+# v0.87.0 — Blender Integration
+
+- Create editable Blender blocking scenes, exchange orthographic cameras, render local projects and import MP4 shots.
+
 # v0.86.0 — Engine SDK
 
 - Route shot generation, queued MP4 rendering and media ingestion through versioned TypeScript adapter contracts.
