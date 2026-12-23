@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { skeleton } from "./rig";
+import { motionAt } from "./motion";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = f / Math.max(1, s.frames - 1),
@@ -19,16 +20,19 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     107 - 100 * lift + (s.action === "Wave" ? Math.sin(t * 9) * 20 : 0);
   let px =
     (136 + (s.action === "Wave" ? Math.sin(t * 7) * 16 : 0)) * (s.reach ?? 1);
+  const motion = motionAt(s, f, px, hand);
+  px = motion.px;
+  hand = motion.hand;
   const bones = s.ik ? skeleton(s, px, hand) : null;
   if (bones) {
     px = bones.right.wrist.x;
     hand = bones.right.wrist.y;
   }
   const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
-  const x = s.x + pan - 32,
-    y = (s.y ?? 0) + Math.sin(t * 3) * 2;
-  const scale = s.actorScale ?? 1;
-  return { z, pan, lift, hand, px, py, x, y, scale, bones };
+  const x = s.x + pan - 32 + motion.dx,
+    y = (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
+  const scale = (s.actorScale ?? 1) * (motion.moving ? 0.74 : 1);
+  return { z, pan, lift, hand, px, py, x, y, scale, bones, motion };
 }
 export type Target = "Actor" | "Prop";
 export function bounds(
@@ -38,14 +42,17 @@ export function bounds(
   h: number,
   target: Target,
 ) {
-  const { z, scale, x, y, px, py } = pose(s, f, w, h);
+  const { z, scale, x, y, px, py, motion } = pose(s, f, w, h);
   const actor = target === "Actor",
     size = z * scale * (actor ? 1 : (s.propScale ?? 1));
   return {
     x: w / 2 + z * (x + (actor ? 0 : (px + (s.propX ?? 0)) * scale)),
-    y: h / 2 + z * (y + (actor ? 36 : py + (s.propY ?? 0)) * scale),
+    y:
+      h / 2 +
+      z *
+        (y + (actor ? (motion.moving ? 94 : 36) : py + (s.propY ?? 0)) * scale),
     width: size * (actor ? 226 : 88),
-    height: size * (actor ? 450 : 108),
+    height: size * (actor ? (motion.moving ? 580 : 450) : 108),
     units: actor ? z : z * scale,
   };
 }

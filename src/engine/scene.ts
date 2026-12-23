@@ -9,6 +9,19 @@ export const sizes = {
 } as const;
 export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const motion = {
+  gait: z.enum(["Still", "Walk", "Run"]).optional(),
+  gesture: z.enum(["Original", "Wave", "Point", "Reach", "Bow"]).optional(),
+  blend: z.number().min(0).max(1).optional(),
+  tempo: z.number().min(0.3).max(3).optional(),
+  travel: z.number().min(-400).max(400).optional(),
+  // Each pose stores an integer source frame, x, y and wrist height offset.
+  motionKeys: z
+    .string()
+    .max(2400)
+    .regex(/^(?:\d{1,5},-?\d{1,3},-?\d{1,3},-?\d{1,3};){0,80}$/)
+    .optional(),
+};
 export const expression = {
   gazeX: z.number().min(-1).max(1).optional(),
   gazeY: z.number().min(-1).max(1).optional(),
@@ -55,6 +68,7 @@ export const anatomy = {
   reach: z.number().min(0.8).max(1.3).optional(),
 };
 export const schema = z.strictObject({
+  ...motion,
   ...expression,
   ...rig,
   title: z.string().max(80),

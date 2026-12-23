@@ -1,5 +1,6 @@
 import { fps, type Scene } from "./scene";
 import { pose } from "./stage";
+import { legs } from "./motion";
 import { faceAt } from "./expression";
 import { sleeves } from "./rig";
 import { backHair, clothes, accessory, hat } from "./wardrobe";
@@ -80,6 +81,7 @@ export function paint(
     x: actorX,
     y: actorY,
     bones,
+    motion,
     scale,
   } = pose(s, f, w, h);
   c.save();
@@ -183,14 +185,29 @@ export function paint(
   c.rect(-1200, 191, 2400, 950, ink);
   c.translate(actorX - pan * 0.55, actorY);
   c.scale(scale, scale);
+  if (motion.moving) legs(c, s, motion);
   const bob = Math.sin(3 * t) * 3;
   const build = s.build ?? 1,
     reach = s.reach ?? 1,
     elbow = 90 * reach;
   if (bones) sleeves(c, s, bones);
   else {
-    c.line(-50 * build, 74, -86 * reach, 174 * reach, 44, ink);
-    c.line(-50 * build, 74, -86 * reach, 174 * reach, 35, s.coat);
+    c.line(
+      -50 * build,
+      74,
+      -86 * reach - motion.swing * 44,
+      174 * reach,
+      44,
+      ink,
+    );
+    c.line(
+      -50 * build,
+      74,
+      -86 * reach - motion.swing * 44,
+      174 * reach,
+      35,
+      s.coat,
+    );
     c.line(54 * build, 79, elbow, 122, 47, ink);
     c.line(elbow, 122, px, hand, 45, ink);
     c.line(54 * build, 79, elbow, 122, 36, s.coat);
@@ -208,6 +225,8 @@ export function paint(
   accessory(c, s, f);
   c.save();
   c.translate(0, -42 + bob);
+  c.translate(motion.nod * 32, motion.nod * 28);
+  c.rotate(motion.nod * 0.48 + motion.swing * 0.045);
   c.rotate(
     -0.08 + lift * 0.09 + (s.ik ? ((s.headTilt ?? 0) * Math.PI) / 180 : 0),
   );

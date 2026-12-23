@@ -1,3 +1,8 @@
+# v0.14.0 — Motion Studio
+
+- Blend gestures with the original shot action. Add a walk or run, adjust tempo and set travel distance.
+- Animate body and wrist offsets with up to 80 source-frame keys. Preview motion and save named Performance presets.
+
 # v0.13.0 — Expression Engine
 
 - Preview and edit emotion intensity, gaze, glances and blink timing on a generated shot.

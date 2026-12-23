@@ -86,7 +86,8 @@ import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
 import { Wardrobe } from "./Wardrobe";
-import { anatomy, rig, expression } from "./engine/scene";
+import { anatomy, rig, expression, motion } from "./engine/scene";
+import { MotionStudio } from "./MotionStudio";
 import { ExpressionStudio } from "./ExpressionStudio";
 import { RigStudio } from "./RigStudio";
 import { Memory } from "./Memory";
@@ -749,7 +750,7 @@ function Studio({
         !c.media &&
         !c.locks.includes("Performance") &&
         !p.locks?.includes("Performance")
-          ? ["Rig Studio", "Expression Studio"]
+          ? ["Rig Studio", "Expression Studio", "Motion Studio"]
           : []),
         ...(!busy &&
         !c.media &&
@@ -1937,6 +1938,14 @@ function Studio({
                           {g === "Performance" && (
                             <button
                               disabled={!!busy}
+                              onClick={() => openModal("Motion Studio")}
+                            >
+                              Motion Studio
+                            </button>
+                          )}
+                          {g === "Performance" && (
+                            <button
+                              disabled={!!busy}
                               onClick={() => openModal("Expression Studio")}
                             >
                               Expression Studio
@@ -1971,7 +1980,8 @@ function Studio({
                               (k) =>
                                 !Object.hasOwn(anatomy, k) &&
                                 !Object.hasOwn(rig, k) &&
-                                !Object.hasOwn(expression, k),
+                                !Object.hasOwn(expression, k) &&
+                                !Object.hasOwn(motion, k),
                             )
                             .filter(
                               (k) =>
@@ -2160,7 +2170,28 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Expression Studio" ? (
+          {modal === "Motion Studio" ? (
+            <MotionStudio
+              scene={s}
+              frame={local}
+              apply={(value, name) => {
+                if (
+                  edit((_, p, __, c) => {
+                    revise(c, value, "Motion Studio");
+                    if (name)
+                      p.assets.push({
+                        id: id(),
+                        name,
+                        kind: "Performance",
+                        tags: ["Motion"],
+                        scene: structuredClone(c.scene),
+                      });
+                  })
+                )
+                  D("");
+              }}
+            />
+          ) : modal === "Expression Studio" ? (
             <ExpressionStudio
               clip={c}
               tracks={t.tracks ?? []}
