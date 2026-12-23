@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { curve } from "./engine/curves";
 import { videoLane } from "./engine/runtime";
 import { gag } from "./engine/comedy";
 import { strip, mastering } from "./engine/master";
@@ -125,6 +126,7 @@ const projectData = z.object({
               .object({
                 ...range,
                 nested: z.int().nonnegative().optional(),
+                keys: curve.optional(),
                 takes: z
                   .array(
                     z.object({

@@ -204,6 +204,8 @@ article header {
   min-height: 0;
 }
 .picture {
+  overflow: clip;
+  background: black;
   position: relative;
   flex: none;
   margin: auto;

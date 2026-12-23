@@ -106,9 +106,16 @@ import { SoundDirector } from "./SoundDirector";
 import { MusicStudio } from "./MusicStudio";
 import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
+import { KeyframeStudio } from "./KeyframeStudio";
+import { styleAt } from "./engine/curves";
 import { PrecisionEditor } from "./PrecisionEditor";
 import { SequenceManager, type SequenceAction } from "./SequenceManager";
-import { duplicate as duplicateSequence, compound, checkNest, nest } from "./sequences";
+import {
+  duplicate as duplicateSequence,
+  compound,
+  checkNest,
+  nest,
+} from "./sequences";
 import { layers } from "./engine/runtime";
 import { ComedyStudio } from "./ComedyStudio";
 import { SyncStudio } from "./SyncStudio";
@@ -793,7 +800,12 @@ function Studio({
       ...[
         "Projects",
         ...(!busy
-          ? ["Timeline Pro", "Precision Editing", "Sequence Manager"]
+          ? [
+              "Timeline Pro",
+              "Precision Editing",
+              "Sequence Manager",
+              "Keyframe Studio",
+            ]
           : []),
         ...(!busy && !p.locks?.includes("Audio")
           ? [
@@ -1951,41 +1963,50 @@ function Studio({
                 zoom={magnification}
                 guides={layout.guides}
               >
-                {c.media ? (
-                  <Movie
-                    key={c.media.key}
-                    media={c.media}
-                    frame={local}
-                    ratio={t.ratio}
-                    play={play}
-                  />
-                ) : (
-                  <Live
-                    clipId={c.id}
-                    scene={s}
-                    frame={local}
-                    ratio={t.ratio}
-                    playing={play}
-                    commit={change}
-                    locked={(which) => {
-                      const group = which === "Actor" ? "Performance" : "Prop";
-                      return (
-                        c.locks.includes(group) || !!p.locks?.includes(group)
-                      );
-                    }}
-                  >
-                    {(scene) => (
-                      <Frame
-                        backend={prefs.renderer}
-                        cut={{ clips: cs, index }}
-                        s={scene}
-                        f={local}
-                        ratio={t.ratio}
-                        width={t.ratio === "9:16" ? 540 : 1120}
-                      />
-                    )}
-                  </Live>
-                )}
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    ...(c.keys?.length ? styleAt(c.keys, local) : {}),
+                  }}
+                >
+                  {c.media ? (
+                    <Movie
+                      key={c.media.key}
+                      media={c.media}
+                      frame={local}
+                      ratio={t.ratio}
+                      play={play}
+                    />
+                  ) : (
+                    <Live
+                      clipId={c.id}
+                      scene={s}
+                      frame={local}
+                      ratio={t.ratio}
+                      playing={play}
+                      commit={change}
+                      locked={(which) => {
+                        const group =
+                          which === "Actor" ? "Performance" : "Prop";
+                        return (
+                          c.locks.includes(group) || !!p.locks?.includes(group)
+                        );
+                      }}
+                    >
+                      {(scene) => (
+                        <Frame
+                          backend={prefs.renderer}
+                          cut={{ clips: cs, index }}
+                          s={scene}
+                          f={local}
+                          ratio={t.ratio}
+                          width={t.ratio === "9:16" ? 540 : 1120}
+                        />
+                      )}
+                    </Live>
+                  )}
+                </div>
                 {layers(t.video, frame).map(({ i, shot, local, opacity }) => (
                   <div
                     key={i}
@@ -1994,7 +2015,7 @@ function Studio({
                       position: "absolute",
                       inset: 0,
                       pointerEvents: "none",
-                      opacity,
+                      ...styleAt(shot.keys, local, opacity),
                     }}
                   >
                     {shot.media ? (
@@ -2483,6 +2504,17 @@ function Studio({
               >
                 Trim
               </button>
+              <button
+                title="Keyframe Studio"
+                disabled={
+                  !!busy ||
+                  c.locks.includes("Camera") ||
+                  p.locks?.includes("Camera")
+                }
+                onClick={() => openModal("Keyframe Studio")}
+              >
+                Keys
+              </button>
               <i />
               <button
                 title="Move left"
@@ -2627,6 +2659,27 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Keyframe Studio" ? (
+            <KeyframeStudio
+              clip={c}
+              local={local}
+              ratio={sizes[t.ratio].join("/")}
+              preview={(at) =>
+                c.media ? (
+                  <Movie
+                    media={c.media}
+                    frame={at}
+                    play={false}
+                    ratio={t.ratio}
+                  />
+                ) : (
+                  <Frame s={s} f={at} ratio={t.ratio} width={480} />
+                )
+              }
+              save={(keys) => {
+                if (edit((_, __, ___, c) => (c.keys = keys))) D("");
               }}
             />
           ) : modal === "Sequence Manager" ? (

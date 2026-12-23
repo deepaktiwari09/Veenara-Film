@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { curve } from "./curves";
 import { gag } from "./comedy";
 import { strip, mastering } from "./master";
 import { fps, ratios, schema, total } from "./scene";
@@ -8,6 +9,7 @@ const source = z.strictObject({ key: z.uuid(), name: z.string() });
 const shot = z
   .strictObject({
     scene: schema,
+    keys: curve.optional(),
     start: frame,
     end: frame,
     media: source

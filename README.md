@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Keyframe Studio
+
+Keys edits the selected V1 shot in source frames. Set a starting key, scrub and change position (percent of frame), rotation (degrees), scale or opacity to create another key. Interpolation belongs to the outgoing key; Bézier A/B adjust its two progress handles. The graph follows the last edited property. Keyframes follow trims, splits and copies to higher lanes. Camera locks protect the transform.
+
 ## Sequence Manager
 
 Sequences duplicates the current timeline, groups consecutive unlocked V1 shots into a compound clip, or nests another timeline after the selected shot. Source timelines remain editable. Nesting renders a verified MP4 snapshot (up to 128 MiB) using FFmpeg. Select the nested clip to open its source or explicitly refresh it. Refresh inner sequences first. Circular links are rejected. Project packs retain the links and snapshots; standalone runtime scenes play the baked snapshot.

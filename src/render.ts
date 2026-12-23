@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { evaluate, place } from "./engine/curves";
 const cache = new FrameCache();
 export { draw, sound };
 export async function render(
@@ -42,13 +43,26 @@ export async function render(
         device.name,
       );
       const stack = layers(t.video, frame);
-      let data = stack.length ? undefined : cache.get(key);
+      const layered = stack.length || c.keys?.length;
+      let data = layered ? undefined : cache.get(key);
       if (data) reused++;
       else {
         if (c.media) await reader.frame(canvas, c.media.key, local);
         else {
           device.draw(exposureBase(c.scene), local);
           composite(canvas, c.scene, local, { clips: t.clips, index });
+        }
+        if (c.keys?.length) {
+          const ctx = canvas.getContext("2d")!,
+            copy = overlay.getContext("2d")!;
+          copy.resetTransform();
+          copy.globalAlpha = 1;
+          copy.drawImage(canvas, 0, 0);
+          ctx.resetTransform();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "black";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          place(canvas, overlay, evaluate(c.keys, local));
         }
         for (const { shot, local, opacity, i } of stack) {
           if (shot.media) {
@@ -59,14 +73,10 @@ export async function render(
             draw(overlay, exposureBase(shot.scene), local);
             composite(overlay, shot.scene, local);
           }
-          const ctx = canvas.getContext("2d")!;
-          ctx.save();
-          ctx.globalAlpha = opacity;
-          ctx.drawImage(overlay, 0, 0);
-          ctx.restore();
+          place(canvas, overlay, evaluate(shot.keys, local), opacity);
         }
         data = canvas.toDataURL("image/jpeg", 0.97).split(",")[1];
-        if (!stack.length) cache.put(key, data);
+        if (!layered) cache.put(key, data);
       }
       await invoke("put", {
         frame,

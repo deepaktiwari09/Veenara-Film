@@ -186,6 +186,7 @@ export type Asset = Snapshot & {
   history?: Snapshot[];
 };
 export type Clip = {
+  keys?: import("./engine/curves").Key[];
   nested?: number;
   feedback?: import("./feedback").Feedback[];
   takes?: import("./takes").Take[];

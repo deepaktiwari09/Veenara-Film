@@ -1,3 +1,7 @@
+# v0.61.0 — Keyframe Studio
+
+- Edit source-frame transforms and opacity with curve previews and six interpolation modes across generated and imported footage.
+
 # v0.60.0 — Sequence Manager
 
 - Duplicate timelines, group shots and nest sequences with refreshable playback proxies and cycle detection. Keep approved master levels during MP4 encoding.
