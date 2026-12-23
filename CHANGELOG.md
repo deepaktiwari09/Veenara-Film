@@ -1,3 +1,7 @@
+# v0.67.0 — Color Studio
+
+- Correct and grade shots with RGB histograms, normalized 1D LUT import and reference-frame color matching.
+
 # v0.66.0 — Caption Studio
 
 - Generate editable captions from scripts and voice cues with multilingual text shaping, word highlighting, style controls and timed export.

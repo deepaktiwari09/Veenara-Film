@@ -186,6 +186,7 @@ export type Asset = Snapshot & {
   history?: Snapshot[];
 };
 export type Clip = {
+  grade?: import("./engine/grade").Grade;
   timeMap?: import("./engine/remap").MapPoint[];
   keys?: import("./engine/curves").Key[];
   nested?: number;

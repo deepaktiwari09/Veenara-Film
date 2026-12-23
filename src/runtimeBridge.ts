@@ -14,14 +14,17 @@ export function compile(t: Timeline) {
     ...(t.captions ? { captions: t.captions } : {}),
     name: t.name,
     ratio: t.ratio,
-    clips: t.clips.map(({ scene, start, end, media, keys, timeMap }) => ({
-      ...(timeMap ? { timeMap } : {}),
-      ...(keys ? { keys } : {}),
-      scene,
-      start,
-      end,
-      ...(media ? { media } : {}),
-    })),
+    clips: t.clips.map(
+      ({ scene, start, end, media, keys, timeMap, grade }) => ({
+        ...(grade ? { grade } : {}),
+        ...(timeMap ? { timeMap } : {}),
+        ...(keys ? { keys } : {}),
+        scene,
+        start,
+        end,
+        ...(media ? { media } : {}),
+      }),
+    ),
     tracks: (t.tracks ?? []).map(({ key, name, at, volume, foley, strip }) => ({
       ...(strip ? { strip } : {}),
       ...(foley ? { foley: true } : {}),

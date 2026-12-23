@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { grade } from "./grade";
 import { captions } from "./captions";
 import { graphic } from "./graphics";
 import { compositeSettings } from "./compositing";
@@ -13,6 +14,7 @@ const source = z.strictObject({ key: z.uuid(), name: z.string() });
 const shot = z
   .strictObject({
     scene: schema,
+    grade: grade.optional(),
     keys: curve.optional(),
     timeMap: remap.optional(),
     start: frame,

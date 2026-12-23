@@ -9,6 +9,7 @@ import { compile } from "./runtimeBridge";
 import { renderer, type Backend } from "./skia";
 import { FrameCache, frameKey } from "./regeneration";
 import { layers } from "./engine/runtime";
+import { correct } from "./engine/grade";
 import { paintCaptions } from "./engine/captions";
 import { paintGraphics, entrance } from "./engine/graphics";
 import { maskAt } from "./engine/compositing";
@@ -50,6 +51,7 @@ export async function render(
       );
       const stack = layers(t.video, frame);
       const layered =
+        c.grade ||
         t.captions ||
         stack.length ||
         c.keys?.length ||
@@ -63,6 +65,7 @@ export async function render(
           device.draw(exposureBase(c.scene), local);
           composite(canvas, c.scene, local, { clips: t.clips, index, output });
         }
+        if (c.grade) correct(canvas, c.grade);
         if (c.keys?.length) {
           const ctx = canvas.getContext("2d")!,
             copy = overlay.getContext("2d")!;
@@ -84,6 +87,7 @@ export async function render(
             draw(overlay, exposureBase(shot.scene), local);
             composite(overlay, shot.scene, local);
           }
+          if (shot.grade) correct(overlay, shot.grade);
           place(
             canvas,
             overlay,

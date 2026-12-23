@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Color Studio
+
+Catalog → Color Studio samples the current shot, displays an RGB histogram and adjusts exposure, contrast, saturation, temperature and tint. Match reference resets corrections and aligns channel averages to the selected shot’s opening frame. Load normalized 1D `.cube` tables (2–4096 rows). Grades are stored per shot and protected by Lighting locks. Titles and captions stay above the grade.
+
 ## Caption Studio
 
 Catalog → Caption Studio builds lines from timed voice cues or shot scripts. Matching recording word markers drive highlighting; other text uses estimated timing. This is script alignment, not transcription. Edit lines, start and exclusive end frames, direction, font, size, weight, position and colors. Text uses local system fonts and Unicode word segmentation. Editing a line redistributes its word timing. Restore shot captions to return to the original scene settings.

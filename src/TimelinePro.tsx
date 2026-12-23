@@ -107,6 +107,7 @@ export function TimelinePro({
                       opacity: 1,
                       shot: structuredClone({
                         keys: t.clips[source].keys,
+                        grade: t.clips[source].grade,
                         timeMap: t.clips[source].timeMap,
                         scene,
                         start,

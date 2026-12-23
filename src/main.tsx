@@ -108,6 +108,7 @@ import { MasterStudio } from "./MasterStudio";
 import { TimelinePro } from "./TimelinePro";
 import { GraphicsLayer, GraphicsStudio } from "./GraphicsStudio";
 import { CaptionLayer, CaptionStudio } from "./CaptionStudio";
+import { GradeFilter, ColorStudio } from "./ColorStudio";
 import { KeyframeStudio } from "./KeyframeStudio";
 import { SpeedStudio } from "./SpeedStudio";
 import { sourceAt } from "./engine/remap";
@@ -818,6 +819,7 @@ function Studio({
               "Speed Studio",
               "Graphics Studio",
               "Caption Studio",
+              "Color Studio",
               ...(!c.media &&
               !c.locks.includes("Camera") &&
               !p.locks?.includes("Camera")
@@ -1624,6 +1626,16 @@ function Studio({
                       />
                       <p>Video appends a shot. Audio starts at the playhead.</p>
                       <button
+                        disabled={
+                          !!busy ||
+                          c.locks.includes("Lighting") ||
+                          p.locks?.includes("Lighting")
+                        }
+                        onClick={() => openModal("Color Studio")}
+                      >
+                        Color Studio
+                      </button>
+                      <button
                         disabled={!!busy}
                         onClick={() => openModal("Caption Studio")}
                       >
@@ -1998,8 +2010,10 @@ function Studio({
                     position: "absolute",
                     inset: 0,
                     ...(c.keys?.length ? styleAt(c.keys, local) : {}),
+                    filter: c.grade ? "url(#primary-grade)" : undefined,
                   }}
                 >
+                  <GradeFilter grade={c.grade} name="primary-grade" />
                   {c.media ? (
                     <Movie
                       key={c.media.key}
@@ -2047,6 +2061,9 @@ function Studio({
                         inset: 0,
                         pointerEvents: "none",
                         ...styleAt(shot.keys, local, opacity),
+                        filter: shot.grade
+                          ? `url(#lane-grade-${i})`
+                          : undefined,
                         ...maskAt(
                           settings,
                           shot,
@@ -2056,6 +2073,10 @@ function Studio({
                         ).style,
                       }}
                     >
+                      <GradeFilter
+                        grade={shot.grade}
+                        name={`lane-grade-${i}`}
+                      />
                       {shot.media ? (
                         <Movie
                           key={shot.media.key}
@@ -2723,6 +2744,15 @@ function Studio({
               frame={frame}
               save={(events) => {
                 if (edit((_, __, t) => (t.comedy = events))) D("");
+              }}
+            />
+          ) : modal === "Color Studio" ? (
+            <ColorStudio
+              t={t}
+              index={index}
+              frame={local}
+              save={(g) => {
+                if (edit((_, __, ___, c) => (c.grade = g))) D("");
               }}
             />
           ) : modal === "Caption Studio" ? (

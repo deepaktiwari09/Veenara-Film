@@ -1,4 +1,5 @@
 import { get, setMany } from "idb-keyval";
+import { grade } from "./engine/grade";
 import { captions } from "./engine/captions";
 import { graphic, template } from "./engine/graphics";
 import { remap } from "./engine/remap";
@@ -132,6 +133,7 @@ const projectData = z.object({
               .object({
                 ...range,
                 nested: z.int().nonnegative().optional(),
+                grade: grade.optional(),
                 keys: curve.optional(),
                 timeMap: remap.optional(),
                 takes: z
