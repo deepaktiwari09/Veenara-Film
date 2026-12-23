@@ -1,1 +1,30 @@
-{"productName":"Video Agent Studio","version":"0.1.0","identifier":"com.deepaktiwari09.videoagentstudio","build":{"beforeBuildCommand":"npm run build","frontendDist":"../dist","beforeDevCommand":"npm run dev","devUrl":"http://localhost:5173"},"app":{"windows":[{"title":"Video Agent Studio","width":1440,"height":930,"minWidth":1040,"minHeight":740}],"security":{"csp":"default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:"}},"bundle":{"active":true,"targets":["nsis","dmg"],"icon":["icons/icon.ico","icons/icon.icns","icons/128x128.png"]}}
+{
+  "productName": "Video Agent Studio",
+  "version": "0.1.0",
+  "identifier": "com.deepaktiwari09.videoagentstudio",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Video Agent Studio",
+        "width": 1440,
+        "height": 930,
+        "minWidth": 1040,
+        "minHeight": 740
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg"],
+    "icon": ["icons/icon.ico", "icons/icon.icns", "icons/128x128.png"]
+  }
+}

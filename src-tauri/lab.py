@@ -44,7 +44,8 @@ with sp.Popen([exe,"3","4"],stdout=sp.PIPE) as render:
     sp.run(["ffmpeg","-v","error","-n","-f","rawvideo","-pix_fmt","bgra",
         "-s","1080x1920","-r","30","-i","pipe:0","-vf","scale=out_color_matrix=bt709,format=yuv420p",
         "-c:v","libx264","-crf","16","-color_primaries","bt709","-color_trc","bt709","-colorspace",
-        "bt709","oner.mp4"],stdin=render.stdout,check=True)
+        "bt709","-bsf:v","h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
+        "oner.mp4"],stdin=render.stdout,check=True)
     if render.wait():
         raise RuntimeError("Director failed")
 run(python,"sound.py","Trace.csv","Audio-v1","--video","oner.mp4")

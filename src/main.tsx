@@ -1,0 +1,1124 @@
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { z } from "zod";
+import {
+  Settings,
+  Plus,
+  Undo2,
+  Redo2,
+  Download,
+  Play,
+  Pause,
+  Scissors,
+  Copy,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Clapperboard,
+  Boxes,
+  BookOpen,
+  SlidersHorizontal,
+  History,
+  ShieldCheck,
+  ArrowUp,
+  Lock,
+  Unlock,
+  X,
+  FolderOpen,
+  SkipBack,
+  Volume2,
+  VolumeX,
+  Bookmark,
+} from "lucide-react";
+import {
+  Library,
+  Scene,
+  Timeline,
+  Group,
+  Asset,
+  project,
+  clip,
+  defaults,
+  locate,
+  total,
+  length,
+  split,
+  revise,
+  apply,
+  proposal,
+  schema,
+  groups,
+  sizes,
+  check,
+  id,
+} from "./model";
+import { draw, render, sound } from "./render";
+import "./style.css";
+
+const desktop = isTauri();
+const tools = {
+  Storyboard: Clapperboard,
+  Catalog: Boxes,
+  Script: BookOpen,
+  History,
+  Quality: ShieldCheck,
+};
+const clock = (f: number) =>
+  [Math.floor(f / 1800), Math.floor(f / 30) % 60, f % 30]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+const fresh = (): Library => ({
+  projects: [project("Midnight Science", true)],
+  global: [],
+});
+function Frame({
+  s,
+  f,
+  width = 224,
+  ratio = "16:9",
+}: {
+  s: Scene;
+  f: number;
+  width?: number;
+  ratio?: Timeline["ratio"];
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [w, h] = sizes[ratio];
+  useLayoutEffect(() => draw(ref.current!, s, f), [s, f, width, ratio]);
+  return (
+    <canvas
+      ref={ref}
+      width={width}
+      height={Math.round((width * h) / w)}
+      aria-label={s.title}
+    />
+  );
+}
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current!.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close} aria-label={title}>
+      <header>
+        <strong>{title}</strong>
+        <button onClick={close} aria-label="Close">
+          <X />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+let saves = Promise.resolve();
+type SettingsData = {
+  adapter: string;
+  program: string;
+  model: string;
+  python: string;
+  mode: string;
+};
+function Studio({ initial }: { initial: Library }) {
+  const [lib, setLib] = useState(initial),
+    [pi, P] = useState(0),
+    [ti, T] = useState(0),
+    [pos, F] = useState(0),
+    [play, playing] = useState(false),
+    [mute, M] = useState(false);
+  const [tab, select] = useState<keyof typeof tools>("Storyboard"),
+    [agent, A] = useState(false),
+    [modal, D] = useState(""),
+    [status, S] = useState(""),
+    [saving, saveState] = useState("Local project");
+  const [prompt, Q] = useState(""),
+    [busy, B] = useState(""),
+    [draft, R] = useState<{
+      data: z.infer<typeof proposal>;
+      base: Library;
+      clip: string;
+      note: string;
+    } | null>(null);
+  const [prefs, config] = useState<SettingsData>(() =>
+    JSON.parse(
+      localStorage.studioSettings ||
+        '{"adapter":"opencode","program":"opencode","model":"","python":"python","mode":"Assisted"}',
+    ),
+  );
+  const past = useRef<Library[]>([]),
+    future = useRef<Library[]>([]),
+    cancel = useRef(new AbortController()),
+    drag = useRef(-1),
+    current = useRef(lib);
+  current.current = lib;
+  const p = lib.projects[pi] ?? lib.projects[0],
+    t = p.timelines[ti] ?? p.timelines[0],
+    cs = t.clips,
+    n = total(cs),
+    frame = Math.min(n - 1, pos),
+    { c, index, local, offset } = locate(cs, frame),
+    s = c.scene;
+  const jump = (f: number) => {
+    playing(false);
+    F(Math.max(0, f));
+  };
+  function reset() {
+    P(0);
+    T(0);
+    jump(0);
+    R(null);
+  }
+  function store(next: Library) {
+    setLib(next);
+    saveState("Saving…");
+    saves = saves
+      .then(async () => {
+        const data = JSON.stringify(next);
+        if (desktop) await invoke("save", { data });
+        else localStorage.studio = data;
+        saveState("Saved locally");
+      })
+      .catch((e) => {
+        saveState("Save failed");
+        S(String(e));
+      });
+  }
+  function edit(
+    fn: (
+      l: Library,
+      p: (typeof lib.projects)[number],
+      t: Timeline,
+      c: (typeof cs)[number],
+    ) => void,
+    at = frame,
+  ) {
+    try {
+      const l = structuredClone(lib),
+        pr = l.projects[pi],
+        tl = pr.timelines[ti];
+      fn(l, pr, tl, tl.clips[index]);
+      past.current.push(lib);
+      past.current = past.current.slice(-60);
+      future.current = [];
+      store(l);
+      jump(at);
+    } catch (e) {
+      S(String(e));
+    }
+  }
+  function undo(back: boolean) {
+    const next = (back ? past : future).current.pop();
+    if (next) {
+      (back ? future : past).current.push(lib);
+      store(next);
+      if (!next.projects[pi]?.timelines[ti]) reset();
+      else jump(frame);
+    }
+  }
+  function change(patch: Partial<Scene>, note = "Inspector") {
+    edit((_, __, ___, c) => revise(c, patch, note));
+  }
+  function move(a: number, b: number) {
+    if (a === b || b < 0 || b >= cs.length || a < 0) return;
+    const temp = [...cs];
+    temp.splice(b, 0, ...temp.splice(a, 1));
+    edit(
+      (_, __, t) => {
+        t.clips = temp;
+      },
+      total(temp.slice(0, b)),
+    );
+  }
+  function saveAsset(kind: Group | "Clip", global = false) {
+    const asset = {
+      name:
+        kind === "Character"
+          ? s.actor
+          : kind === "Environment"
+            ? s.setting
+            : kind === "Prop"
+              ? s.prop
+              : s.title,
+      kind,
+      scene: s,
+    };
+    edit((l, p) => {
+      (global ? l.global : p.assets).push(asset);
+    });
+    select("Catalog");
+  }
+  function useAsset(a: Asset) {
+    if (a.kind === "Clip") edit((_, __, t) => t.clips.push(clip(a.scene)), n);
+    else
+      change(
+        Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
+        "Catalog: " + a.name,
+      );
+  }
+  useEffect(() => {
+    if (!play) return;
+    const start = performance.now(),
+      first = frame;
+    let raf = 0;
+    function tick() {
+      const now = first + Math.floor((performance.now() - start) * 0.03);
+      if (now >= n) {
+        playing(false);
+        F(n - 1);
+        return;
+      }
+      F(now);
+      raf = requestAnimationFrame(tick);
+    }
+    let audio: HTMLAudioElement | undefined;
+    if (!mute && n <= 18000) {
+      audio = new Audio(
+        URL.createObjectURL(new Blob([sound(t)], { type: "audio/wav" })),
+      );
+      audio.currentTime = first / 30;
+      audio.play().catch(() => {});
+    }
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (audio) {
+        audio.pause();
+        URL.revokeObjectURL(audio.src);
+      }
+    };
+  }, [play, mute, t]);
+  function toggle() {
+    if (!play && frame === n - 1) F(0);
+    playing(!play);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        modal ||
+        /INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target as HTMLElement).tagName)
+      )
+        return;
+      if (e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+      if (e.key === "ArrowLeft") jump(frame - 1);
+      if (e.key === "ArrowRight") jump(Math.min(frame + 1, n - 1));
+      if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+        e.preventDefault();
+        undo(!e.shiftKey);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  async function task(label: string, fn: () => Promise<string>) {
+    if (!desktop) {
+      S("Open the desktop app for native tools.");
+      return;
+    }
+    B(label);
+    S("");
+    try {
+      S(await fn());
+    } catch (e) {
+      S(String(e));
+    } finally {
+      B("");
+    }
+  }
+  function accept(d: NonNullable<typeof draft>) {
+    if (d.base !== current.current || d.clip !== c.id) {
+      S("Selection or project changed. Request a fresh revision.");
+      return;
+    }
+    edit((_, p, t, c) => {
+      apply(t, c, d.data, d.note);
+      p.chat.push(d.note, d.data.message);
+      c.notes.push(d.note);
+    });
+    R(null);
+    Q("");
+  }
+  function ask() {
+    const note = `${s.title} · F${local}: ${prompt}`;
+    const context = {
+      brief: p.bible,
+      timeline: t.name,
+      ratio: t.ratio,
+      script: t.script,
+      shots: cs.map((c) => c.scene.title),
+      selected: s,
+      locks: c.locks,
+      assets: p.assets.map((a) => a.scene),
+      history: p.chat.slice(-6),
+      note,
+    };
+    const request = `You are Video Agent. Respond only in JSON matching this schema. No files, tools, markdown or terminal actions. Brainstorm via message. Return patch for the selected shot, script for timeline writing, shots only to append new scenes. Preserve locks. 30fps. ${JSON.stringify(z.toJSONSchema(proposal))}\n${JSON.stringify(context)}`;
+    task("Thinking…", async () => {
+      const raw = await invoke<string>("agent", { ...prefs, prompt: request });
+      const data = proposal.parse(
+        JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)),
+      );
+      const d = { data, base: lib, clip: c.id, note };
+      if (prefs.mode === "Autonomous") accept(d);
+      else R(d);
+      return "";
+    });
+  }
+  const issues = check(t);
+  const choose = (i: number) => jump(total(cs.slice(0, i)));
+  const card = (a: Asset, i: number) => (
+    <button className="shot" key={i} onClick={() => useAsset(a)}>
+      <Frame s={a.scene} f={Math.floor(a.scene.frames * 0.6)} />
+      <span>
+        {a.name}
+        <small>
+          {a.kind} · {a.kind === "Clip" ? "Append" : "Apply"}
+        </small>
+      </span>
+    </button>
+  );
+  function field(k: keyof Scene) {
+    const v = s[k],
+      spec = schema.shape[k];
+    const input =
+      spec instanceof z.ZodEnum ? (
+        <select
+          value={String(v)}
+          onChange={(e) => change({ [k]: e.target.value })}
+        >
+          {spec.options.map((opt) => (
+            <option key={opt}>{opt}</option>
+          ))}
+        </select>
+      ) : typeof v === "boolean" ? (
+        <input
+          type="checkbox"
+          checked={v}
+          onChange={(e) => change({ [k]: e.target.checked })}
+        />
+      ) : typeof v === "number" ? (
+        <input
+          type="number"
+          step={k === "frames" || k === "x" ? 1 : 0.1}
+          defaultValue={v}
+          onBlur={(e) => {
+            if (+e.target.value !== v) change({ [k]: +e.target.value });
+          }}
+        />
+      ) : /^#[a-f0-9]{6}$/i.test(v) ? (
+        <input
+          type="color"
+          defaultValue={v}
+          onBlur={(e) => {
+            if (e.target.value !== v) change({ [k]: e.target.value });
+          }}
+        />
+      ) : (
+        <textarea
+          rows={k === "prompt" || k === "script" ? 3 : 1}
+          defaultValue={v}
+          onBlur={(e) => {
+            if (e.target.value !== v) change({ [k]: e.target.value });
+          }}
+        />
+      );
+    return (
+      <label key={k + v}>
+        {k === "script" ? "Caption text" : k}
+        {input}
+      </label>
+    );
+  }
+  return (
+    <>
+      <header className="top">
+        <img src={new URL("../icon.svg", import.meta.url).href} width="34" />
+        <strong>Video Agent Studio</strong>
+        <i />
+        <button onClick={() => D("Projects")}>
+          <FolderOpen />
+          {p.name}
+        </button>
+        <small>{saving}</small>
+        <div className="grow" />
+        <button
+          title="Undo"
+          disabled={!past.current.length}
+          onClick={() => undo(true)}
+        >
+          <Undo2 />
+        </button>
+        <button
+          title="Redo"
+          disabled={!future.current.length}
+          onClick={() => undo(false)}
+        >
+          <Redo2 />
+        </button>
+        <button title="Agent settings" onClick={() => D("Settings")}>
+          <Settings />
+        </button>
+        <button
+          className="accent"
+          disabled={!!busy}
+          onClick={() => D("Export")}
+        >
+          <Download /> Export
+        </button>
+      </header>
+      <main>
+        <nav>
+          {Object.entries(tools).map(([name, Icon]) => (
+            <button
+              key={name}
+              className={tab === name ? "active" : ""}
+              onClick={() => select(name as keyof typeof tools)}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <aside>
+          <header>
+            <strong>{tab}</strong>
+            <div className="grow" />
+            {tab === "Storyboard" && (
+              <button
+                title="New clip"
+                onClick={() =>
+                  edit(
+                    (_, __, t) =>
+                      t.clips.push(
+                        clip({ ...defaults, title: `Shot ${cs.length + 1}` }),
+                      ),
+                    n,
+                  )
+                }
+              >
+                <Plus />
+              </button>
+            )}
+          </header>
+          <section key={tab + pi + ":" + ti}>
+            {tab === "Storyboard" &&
+              cs.map((a, i) => (
+                <button
+                  key={a.id}
+                  className={"shot " + (index === i ? "selected" : "")}
+                  onClick={() => choose(i)}
+                  draggable
+                  onDragStart={() => (drag.current = i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => move(drag.current, i)}
+                >
+                  <Frame s={a.scene} f={Math.floor((a.start + a.end) / 2)} />
+                  <span>
+                    {i + 1}. {a.scene.title}
+                    <small>
+                      {length(a)}f · {(length(a) / 30).toFixed(2)}s
+                    </small>
+                  </span>
+                </button>
+              ))}
+            {tab === "Catalog" && (
+              <>
+                <h4>Save selected look</h4>
+                {(["Character", "Environment", "Prop", "Clip"] as const).map(
+                  (g) => (
+                    <div className="row" key={g}>
+                      <button onClick={() => saveAsset(g)}>
+                        <Bookmark />
+                        {g}
+                      </button>
+                      <button onClick={() => saveAsset(g, true)}>
+                        + Global
+                      </button>
+                    </div>
+                  ),
+                )}
+                <h4>Project · {p.assets.length}</h4>
+                {p.assets.map(card)}
+                <h4>Global · {lib.global.length}</h4>
+                {lib.global.map(card)}
+              </>
+            )}
+            {tab === "Script" && (
+              <>
+                <h4>Project bible</h4>
+                <textarea
+                  rows={6}
+                  placeholder="Audience, style, series ideas…"
+                  value={p.bible}
+                  onChange={(e) => edit((_, p) => (p.bible = e.target.value))}
+                />
+                <h4>Timeline script</h4>
+                <textarea
+                  rows={10}
+                  value={t.script}
+                  onChange={(e) =>
+                    edit((_, __, t) => (t.script = e.target.value))
+                  }
+                />
+                <button
+                  onClick={() =>
+                    edit((_, __, t) => {
+                      const lines = t.script
+                        .split("\n")
+                        .filter((x) => x.trim());
+                      if (lines.length)
+                        t.clips.push(
+                          ...lines.map((line, i) =>
+                            clip({
+                              ...s,
+                              title: `Beat ${i + 1}`,
+                              script: line,
+                            }),
+                          ),
+                        );
+                    }, n)
+                  }
+                >
+                  Append lines as shots
+                </button>
+              </>
+            )}
+            {tab === "History" && (
+              <>
+                <h4>Restore a take</h4>
+                {c.versions.map((v, i) => (
+                  <button
+                    key={i}
+                    className="shot"
+                    onClick={() =>
+                      edit((_, __, ___, c) =>
+                        revise(c, v.scene, "Restore", [v.start, v.end]),
+                      )
+                    }
+                  >
+                    <Frame s={v.scene} f={v.start} />
+                    <span>
+                      v{i + 1}
+                      <small>Before {v.note}</small>
+                    </span>
+                  </button>
+                ))}
+                <h4>Frame notes</h4>
+                {c.notes.map((v, i) => (
+                  <p key={i}>{v}</p>
+                ))}
+              </>
+            )}
+            {tab === "Quality" && (
+              <>
+                <h4>Timeline preflight</h4>
+                {issues.map((a, i) => (
+                  <button
+                    className="finding"
+                    key={i}
+                    onClick={() => jump(a.frame)}
+                  >
+                    {clock(a.frame)} · {a.message}
+                  </button>
+                ))}
+                <p>
+                  {issues.length} flags · {n} frames
+                </p>
+                <p>
+                  Review poses, captions, cuts and mix at playback speed. Export
+                  checks frame count and decoding. Full director QA is available
+                  on Lab renders.
+                </p>
+              </>
+            )}
+          </section>
+        </aside>
+        <article>
+          <header>
+            <span className="dot" /> {s.title}
+            <div className="grow" />
+            <small>30 FPS</small>
+            <select
+              aria-label="Aspect ratio"
+              value={t.ratio}
+              onChange={(e) =>
+                edit(
+                  (_, __, t) => (t.ratio = e.target.value as Timeline["ratio"]),
+                )
+              }
+            >
+              {Object.keys(sizes).map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </header>
+          <div className="stage">
+            <Frame
+              s={s}
+              f={local}
+              ratio={t.ratio}
+              width={t.ratio === "9:16" ? 540 : 1120}
+            />
+          </div>
+          <header>
+            <code>
+              {clock(frame)} <small>/ {clock(n)}</small>
+            </code>
+            <div className="grow" />
+            <button title="Start" onClick={() => jump(0)}>
+              <SkipBack />
+            </button>
+            <button title="Back one frame" onClick={() => jump(frame - 1)}>
+              <ChevronLeft />
+            </button>
+            <button className="accent" title="Play / pause" onClick={toggle}>
+              {play ? <Pause /> : <Play />}
+            </button>
+            <button
+              title="Advance one frame"
+              onClick={() => jump(Math.min(n - 1, frame + 1))}
+            >
+              <ChevronRight />
+            </button>
+            <div className="grow" />
+            <button title="Mute preview" onClick={() => M(!mute)}>
+              {mute ? <VolumeX /> : <Volume2 />}
+            </button>
+          </header>
+        </article>
+        <aside className="right">
+          <header>
+            <button className={!agent ? "active" : ""} onClick={() => A(false)}>
+              <SlidersHorizontal />
+              Inspector
+            </button>
+            <button className={agent ? "active" : ""} onClick={() => A(true)}>
+              <Sparkles />
+              Video Agent
+            </button>
+          </header>
+          {agent ? (
+            <section>
+              <h4>
+                {prefs.adapter} · {prefs.mode}
+              </h4>
+              {p.chat.slice(-8).map((x, i) => (
+                <p key={i}>{x}</p>
+              ))}
+              <p>
+                Selected · {s.title} / F{local}
+              </p>
+              <textarea
+                rows={5}
+                placeholder="Describe a character, a revision or the next scene…"
+                value={prompt}
+                onChange={(e) => Q(e.target.value)}
+              />
+              <div className="row">
+                <button
+                  onClick={() => {
+                    edit((_, __, ___, c) =>
+                      c.notes.push(`F${local} · ${prompt}`),
+                    );
+                    Q("");
+                  }}
+                  disabled={!prompt}
+                >
+                  Save note
+                </button>
+                <button
+                  className="accent"
+                  onClick={ask}
+                  disabled={!!busy || !prompt || prefs.mode === "Manual"}
+                >
+                  Send <ArrowUp />
+                </button>
+              </div>
+              {draft && (
+                <>
+                  <p>{draft.data.message}</p>
+                  <pre>
+                    {JSON.stringify(
+                      { ...draft.data, message: undefined },
+                      null,
+                      2,
+                    )}
+                  </pre>
+                  <button className="accent" onClick={() => accept(draft)}>
+                    Apply proposal
+                  </button>
+                  <button onClick={() => R(null)}>Discard</button>
+                </>
+              )}
+            </section>
+          ) : (
+            <section key={c.id}>
+              {(Object.keys(groups) as Group[]).map((g) => {
+                const locked = c.locks.includes(g);
+                return (
+                  <details
+                    key={g}
+                    open={["Story", "Timing", "Character"].includes(g)}
+                  >
+                    <summary>
+                      {g}
+                      <button
+                        title={locked ? "Unlock" : "Lock"}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          edit((_, __, ___, c) => {
+                            c.locks = locked
+                              ? c.locks.filter((k) => k !== g)
+                              : [...c.locks, g];
+                          });
+                        }}
+                      >
+                        {locked ? <Lock /> : <Unlock />}
+                      </button>
+                    </summary>
+                    <fieldset disabled={locked}>
+                      {groups[g].map(field)}
+                      {g === "Timing" &&
+                        (["start", "end"] as const).map((k) => (
+                          <label key={k + c[k]}>
+                            {k === "start" ? "Trim in" : "Out excl."}
+                            <input
+                              type="number"
+                              defaultValue={c[k]}
+                              onBlur={(e) => {
+                                const v = +e.target.value;
+                                if (v !== c[k])
+                                  edit(
+                                    (_, __, ___, c) =>
+                                      revise(
+                                        c,
+                                        {},
+                                        "Trim",
+                                        k === "start"
+                                          ? [v, c.end]
+                                          : [c.start, v],
+                                      ),
+                                    offset,
+                                  );
+                              }}
+                            />
+                          </label>
+                        ))}
+                    </fieldset>
+                  </details>
+                );
+              })}
+            </section>
+          )}
+        </aside>
+      </main>
+      <footer>
+        <header>
+          <select
+            aria-label="Timeline"
+            value={ti}
+            onChange={(e) => {
+              T(+e.target.value);
+              jump(0);
+            }}
+          >
+            {p.timelines.map((v, i) => (
+              <option key={i} value={i}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <button title="New timeline" onClick={() => D("Timeline")}>
+            <Plus />
+          </button>
+          <i />
+          <button
+            title="Move left"
+            disabled={!index}
+            onClick={() => move(index, index - 1)}
+          >
+            <ChevronLeft />
+          </button>
+          <button
+            title="Move right"
+            disabled={index === cs.length - 1}
+            onClick={() => move(index, index + 1)}
+          >
+            <ChevronRight />
+          </button>
+          <button
+            title="Split at playhead"
+            onClick={() => edit((_, __, t) => split(t.clips, frame))}
+          >
+            <Scissors />
+            Split
+          </button>
+          <button
+            title="Duplicate"
+            onClick={() =>
+              edit(
+                (_, __, t) =>
+                  t.clips.splice(index + 1, 0, {
+                    ...structuredClone(c),
+                    id: id(),
+                  }),
+                offset + length(c),
+              )
+            }
+          >
+            <Copy />
+          </button>
+          <button
+            title="Remove"
+            disabled={cs.length === 1}
+            onClick={() => edit((_, __, t) => t.clips.splice(index, 1), offset)}
+          >
+            <Trash2 />
+          </button>
+          <div className="grow" />
+          <small>
+            {cs.length} shots · {n} frames
+          </small>
+        </header>
+        <div className="tracks">
+          <input
+            aria-label="Playhead"
+            type="range"
+            min={0}
+            max={n - 1}
+            value={frame}
+            onChange={(e) => jump(+e.target.value)}
+          />
+          <div className="strip">
+            {cs.map((a, i) => (
+              <button
+                draggable
+                onDragStart={() => (drag.current = i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => move(drag.current, i)}
+                key={a.id}
+                style={{ width: `${(100 * length(a)) / n}%` }}
+                className={index === i ? "chosen" : ""}
+                onClick={() => choose(i)}
+              >
+                <Frame s={a.scene} f={a.start} />
+                <span>
+                  {a.scene.title}
+                  <small>{(length(a) / 30).toFixed(2)}s</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="strip audio">
+            {cs.map((a, i) => (
+              <button
+                key={a.id}
+                style={{ width: `${(100 * length(a)) / n}%` }}
+                onClick={() => choose(i)}
+              >
+                <Volume2 />
+                {a.scene.setting} · {Math.round(a.scene.volume * 100)}%
+              </button>
+            ))}
+          </div>
+          <b style={{ left: `${(frame / n) * 100}%` }} />
+        </div>
+      </footer>
+      {(status || busy) && (
+        <div className="notice" role="status">
+          {busy || status}
+          {busy.startsWith("Rendering") ? (
+            <button onClick={() => cancel.current.abort()}>Cancel</button>
+          ) : (
+            !busy && (
+              <button onClick={() => S("")}>
+                <X />
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {modal && (
+        <Modal title={modal} close={() => D("")}>
+          {modal === "Settings" ? (
+            <>
+              <p>
+                Use a trusted CLI executable with existing authentication.
+                Prompts and scene context are passed on stdin.
+              </p>
+              {Object.entries(prefs).map(([k, v]) => {
+                const options =
+                  k === "adapter"
+                    ? ["opencode", "codex", "claude", "gemini", "stdin"]
+                    : k === "mode"
+                      ? ["Manual", "Assisted", "Autonomous"]
+                      : null;
+                const update = (val: string) => {
+                  const next = {
+                    ...prefs,
+                    [k]: val,
+                    ...(k === "adapter" ? { program: val } : {}),
+                  };
+                  config(next);
+                  localStorage.studioSettings = JSON.stringify(next);
+                };
+                return (
+                  <label key={k}>
+                    {k}
+                    {options ? (
+                      <select
+                        value={v}
+                        onChange={(e) => update(e.target.value)}
+                      >
+                        {options.map((o) => (
+                          <option key={o}>{o}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        value={v}
+                        onChange={(e) => update(e.target.value)}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+              <button
+                onClick={() => {
+                  D("");
+                  task("Testing…", () =>
+                    invoke("agent", { ...prefs, prompt: "" }),
+                  );
+                }}
+              >
+                Test CLI version
+              </button>
+            </>
+          ) : modal === "Export" ? (
+            <>
+              <p>
+                {t.name} · {sizes[t.ratio].join(" × ")} · {clock(n)} ·{" "}
+                {issues.length} preflight flags
+              </p>
+              <button
+                className="accent"
+                onClick={() => {
+                  jump(frame);
+                  D("");
+                  cancel.current = new AbortController();
+                  task("Rendering…", () => render(t, B, cancel.current.signal));
+                }}
+              >
+                Export timeline MP4
+              </button>
+              <h4>Windows director · separate template</h4>
+              <p>
+                Render the 8s portrait Lab scene using this actor’s colors,
+                glasses and prop glow. Requires installed animate-true-shorts,
+                configured Python and MSVC.
+              </p>
+              <button
+                onClick={() => {
+                  D("");
+                  task("Building Lab + Foley + QA…", () =>
+                    invoke("lab", {
+                      options: JSON.stringify(s),
+                      python: prefs.python,
+                      job: id(),
+                    }),
+                  );
+                }}
+              >
+                Render Lab with QA
+              </button>
+            </>
+          ) : (
+            <>
+              {modal === "Projects" &&
+                lib.projects.map((x, i) => (
+                  <button
+                    className="finding"
+                    key={i}
+                    onClick={() => {
+                      reset();
+                      P(i);
+                      D("");
+                    }}
+                  >
+                    {x.name} · {x.timelines.length} timelines
+                  </button>
+                ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const data = new FormData(e.currentTarget),
+                    name = String(data.get("name")).trim();
+                  if (!name) return;
+                  if (modal === "Projects") {
+                    edit((l) => l.projects.push(project(name)), 0);
+                    reset();
+                    P(lib.projects.length);
+                  } else {
+                    edit(
+                      (_, p) =>
+                        p.timelines.push(
+                          data.has("copy")
+                            ? { ...structuredClone(t), name }
+                            : {
+                                name,
+                                ratio: t.ratio,
+                                script: "",
+                                clips: [clip(defaults)],
+                              },
+                        ),
+                      0,
+                    );
+                    T(p.timelines.length);
+                  }
+                  D("");
+                }}
+              >
+                <input
+                  name="name"
+                  required
+                  placeholder={
+                    modal === "Projects" ? "New project name" : "Timeline name"
+                  }
+                />
+                {modal === "Timeline" && (
+                  <label>
+                    Copy current edit
+                    <input name="copy" type="checkbox" />
+                  </label>
+                )}
+                <button className="accent">Create</button>
+              </form>
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+async function boot() {
+  const raw = desktop
+    ? await invoke<string | null>("load")
+    : localStorage.studio;
+  root.render(<Studio initial={raw ? JSON.parse(raw) : fresh()} />);
+}
+boot().catch((e) =>
+  root.render(<p>Couldn't open the local library: {String(e)}</p>),
+);

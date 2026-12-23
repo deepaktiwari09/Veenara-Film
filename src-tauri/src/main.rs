@@ -184,6 +184,7 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32) -> ResultS<Stri
                     "scale=out_color_matrix=bt709,format=yuv420p",
                     "-c:v",
                     "libx264",
+                    "-bsf:v","h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
                     "-crf",
                     "16",
                     "-colorspace",
@@ -258,7 +259,7 @@ async fn lab(
     tauri::async_runtime::spawn_blocking(move || {
         let mut child = command(&python)
             .current_dir(&dir)
-            .args(["-B", "-c", include_str!("lab.py")])
+            .args(["-B", "-c", include_str!("../lab.py")])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())

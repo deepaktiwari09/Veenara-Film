@@ -1,0 +1,233 @@
+import { z } from "zod";
+export const id = () => crypto.randomUUID();
+export const sizes = {
+  "16:9": [1920, 1080],
+  "9:16": [1080, 1920],
+  "1:1": [1080, 1080],
+  "4:5": [1080, 1350],
+  "21:9": [2520, 1080],
+  "4K": [3840, 2160],
+} as const;
+export const ratios = z.enum(Object.keys(sizes) as [keyof typeof sizes]);
+const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const schema = z.strictObject({
+  title: z.string().max(80),
+  script: z.string(),
+  prompt: z.string(),
+  actor: z.string().min(1).max(48),
+  hair: color,
+  skin: color,
+  coat: color,
+  glasses: z.enum(["none", "round", "square"]),
+  setting: z.enum(["Observatory", "Forest", "Laboratory", "City"]),
+  sky: color,
+  prop: z.enum(["Orb", "Flask", "Crystal", "None"]),
+  glow: color,
+  mood: z.enum(["Curious", "Happy", "Shocked", "Angry"]),
+  action: z.enum(["Raise", "Float", "Wave", "Idle"]),
+  camera: z.enum(["Push", "Pull", "Pan", "Still"]),
+  frames: z.number().int().min(1).max(18000),
+  x: z.number().min(-100).max(100),
+  zoom: z.number().min(0.6).max(2),
+  light: z.number().min(0).max(1),
+  volume: z.number().min(0).max(1),
+  fade: z.boolean(),
+  caption: z.boolean(),
+});
+export type Scene = z.infer<typeof schema>;
+export const defaults: Scene = {
+  title: "A new signal",
+  prompt: "A curious inventor lifts a mysterious glowing orb.",
+  script: "",
+  actor: "Mira",
+  coat: "#ec6a39",
+  skin: "#d48657",
+  hair: "#312136",
+  glasses: "round",
+  sky: "#28306b",
+  setting: "Observatory",
+  prop: "Orb",
+  glow: "#6cfbe1",
+  action: "Raise",
+  mood: "Curious",
+  camera: "Push",
+  frames: 240,
+  x: 0,
+  zoom: 1,
+  light: 0.9,
+  volume: 0.7,
+  fade: false,
+  caption: true,
+};
+export const groups = {
+  Character: ["actor", "hair", "skin", "coat", "glasses"],
+  Environment: ["setting", "sky", "light"],
+  Prop: ["prop", "glow"],
+  Performance: ["action", "mood", "x"],
+  Camera: ["camera", "zoom", "fade"],
+  Story: ["title", "prompt", "script", "caption"],
+  Timing: ["frames"],
+  Audio: ["volume"],
+} satisfies Record<string, (keyof Scene)[]>;
+export type Group = keyof typeof groups;
+export type Asset = { name: string; kind: Group | "Clip"; scene: Scene };
+export type Clip = {
+  id: string;
+  scene: Scene;
+  start: number;
+  end: number;
+  locks: Group[];
+  versions: { scene: Scene; start: number; end: number; note: string }[];
+  notes: string[];
+};
+export type Timeline = {
+  name: string;
+  ratio: keyof typeof sizes;
+  clips: Clip[];
+  script: string;
+};
+export type Project = {
+  name: string;
+  bible: string;
+  timelines: Timeline[];
+  assets: Asset[];
+  chat: string[];
+};
+export type Library = { projects: Project[]; global: Asset[] };
+export function clip(scene: Scene): Clip {
+  return {
+    id: id(),
+    scene,
+    start: 0,
+    end: scene.frames,
+    locks: [],
+    versions: [],
+    notes: [],
+  };
+}
+export function project(name: string, demo = false): Project {
+  const scenes: Scene[] = demo
+    ? [
+        defaults,
+        {
+          ...defaults,
+          title: "Into the forest",
+          setting: "Forest",
+          sky: "#134953",
+          camera: "Pan",
+          prop: "Crystal",
+          mood: "Shocked",
+          glow: "#ffe08c",
+          frames: 120,
+        },
+        {
+          ...defaults,
+          title: "Home again",
+          setting: "City",
+          sky: "#622b56",
+          mood: "Happy",
+          action: "Wave",
+          camera: "Pull",
+          frames: 90,
+        },
+      ]
+    : [defaults];
+  return {
+    name,
+    bible: "",
+    timelines: [
+      {
+        name: "Episode 01",
+        script: "",
+        ratio: "16:9",
+        clips: scenes.map(clip),
+      },
+    ],
+    assets: [],
+    chat: [],
+  };
+}
+export const length = (c: Clip) => c.end - c.start;
+export const total = (clips: Clip[]) =>
+  clips.reduce((t, c) => t + length(c), 0);
+export function locate(clips: Clip[], frame: number) {
+  let offset = 0;
+  for (const [index, c] of clips.entries()) {
+    if (frame < offset + length(c))
+      return { index, c, offset, local: frame - offset + c.start };
+    offset += length(c);
+  }
+  throw Error("Playhead beyond timeline");
+}
+export function split(clips: Clip[], frame: number) {
+  const { index, c, local } = locate(clips, frame);
+  if (local === c.start || c.locks.includes("Timing"))
+    throw Error("Choose an interior frame of an unlocked clip");
+  clips.splice(
+    index,
+    1,
+    { ...c, end: local },
+    { ...structuredClone(c), id: id(), start: local },
+  );
+}
+export function revise(
+  c: Clip,
+  changes: Partial<Scene>,
+  note: string,
+  range?: [number, number],
+) {
+  const scene = schema.parse({ ...c.scene, ...changes });
+  const [start, end] =
+    range ??
+    (scene.frames === c.scene.frames ? [c.start, c.end] : [0, scene.frames]);
+  for (const group of c.locks)
+    if (
+      groups[group].some((k) => scene[k] !== c.scene[k]) ||
+      (group === "Timing" && (start !== c.start || end !== c.end))
+    )
+      throw Error(`${group} is locked`);
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end > scene.frames ||
+    start >= end
+  )
+    throw Error("Invalid source in/out range");
+  c.versions.push({ scene: c.scene, start: c.start, end: c.end, note });
+  Object.assign(c, { scene, start, end });
+}
+export const proposal = z.strictObject({
+  message: z.string(),
+  patch: schema.partial().optional(),
+  script: z.string().optional(),
+  shots: z.array(schema.partial()).max(50).optional(),
+});
+export function apply(
+  t: Timeline,
+  c: Clip,
+  p: z.infer<typeof proposal>,
+  note: string,
+) {
+  if (p.patch) revise(c, p.patch, note);
+  if (p.script !== undefined) t.script = p.script;
+  for (const shot of p.shots ?? [])
+    t.clips.push(clip(schema.parse({ ...c.scene, ...shot })));
+}
+export function check(t: Timeline) {
+  const issues: { frame: number; message: string }[] = [];
+  let frame = 0;
+  for (const c of t.clips) {
+    const s = c.scene;
+    const flag = (message: string) => issues.push({ frame, message });
+    if (length(c) < 6) flag("Very short cut — inspect readability");
+    if (s.caption && s.script.length > length(c) * 0.65)
+      flag("Caption may read too quickly");
+    if (s.zoom > 1.35 || Math.abs(s.x) > 60)
+      flag("Inspect framing near the edge");
+    if (s.action === "Raise" && s.prop === "None")
+      flag("Raised hand has no prop");
+    frame += length(c);
+  }
+  return issues;
+}

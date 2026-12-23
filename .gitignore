@@ -5,3 +5,7 @@ gen/
 *.mp4
 *.sqlite*
 .DS_Store
+src-tauri/icons/*
+!src-tauri/icons/icon.ico
+!src-tauri/icons/icon.icns
+!src-tauri/icons/128x128.png
