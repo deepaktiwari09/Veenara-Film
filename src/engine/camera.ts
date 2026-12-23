@@ -1,7 +1,10 @@
 import type { Scene } from "./scene";
 import type { pose } from "./stage";
 import { compose } from "./director";
+import { flightView } from "./flight";
 export function cameraView(s: Scene, p: ReturnType<typeof pose>) {
+  if (s.flight && s.flight !== "Off")
+    return flightView(s, p.frame, p.width, p.height);
   if (s.direction && s.direction !== "Manual") return compose(s, p);
   let x = s.cameraX ?? 0,
     y = s.cameraY ?? 0,

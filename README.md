@@ -122,6 +122,10 @@ Manual mode disables sending. Assisted mode shows a proposal before applying. Au
 
 Open Camera → Cinematic Director. Auto prioritizes interactions, reactions, prop attention, movement and dialogue, then falls back to an establishing shot. Override the selection with a specific shot. Adjust lead space in the gaze direction, headroom, safe margins and focus depth while scrubbing. Directed framing tracks the subject at the output aspect ratio. Manual restores your lens and camera path.
 
+## Continuous Cinema
+
+Choose Camera → Continuous Cinema on the first shot of a run. Select the last shot, then preview the entire trimmed range as a single glide, rise or layered fly-through. Avoid foreground routes the camera center above conservative World Builder obstacle bounds. Apply stores the shared path and each shot’s source offset as camera revisions. Use World Continuity to match sets first. Actor performances, captions and other shot content still change at cuts. Replan after trimming, reordering or moving objects. Off restores individual camera settings.
+
 ## Camera Motion
 
 In Camera → Camera Motion, choose Dolly, Crane, Drone, Handheld, tracking, a layered 2.5D Orbit or Custom. Moves run over the source shot. Custom offsets follow a quadratic Bézier curve from the current framing toward the control handle and end at the X/Y offsets. End zoom multiplies the starting zoom and end roll adds degrees. Select Linear or eased timing. Tracking uses the magnitude of Move amount for follow strength. Turn motion Off to return to Camera Studio framing.

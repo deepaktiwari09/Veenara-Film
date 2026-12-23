@@ -36,7 +36,10 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
     Math.min(h / 540, w / 410) *
     s.zoom *
     (1 + 0.18 * (s.camera === "Push" ? u : s.camera === "Pull" ? 1 - u : 0));
-  const pan = s.camera === "Pan" ? 90 * (0.5 - u) : 0;
+  const pan =
+    s.camera === "Pan" && (!s.flight || s.flight === "Off")
+      ? 90 * (0.5 - u)
+      : 0;
   const lift =
     s.action === "Raise"
       ? Math.min(1, u * 1.85)

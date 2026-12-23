@@ -45,6 +45,7 @@ export function RigStudio({
       camera: "Still",
       cameraMove: "Off",
       direction: "Manual",
+      flight: "Off",
       framing: "Manual",
       cameraX: 0,
       cameraY: 0,

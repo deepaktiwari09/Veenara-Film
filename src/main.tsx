@@ -90,6 +90,7 @@ import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
 import { Continuity } from "./ContinuityStudio";
+import { FlightStudio, applyFlight } from "./FlightStudio";
 import { carry } from "./continuity";
 import { MotionStudio } from "./MotionStudio";
 import { studios, customFields } from "./studios";
@@ -753,6 +754,12 @@ function Studio({
       { label: "Open Inspector", run: () => A(false) },
       ...[
         "Projects",
+        ...(!busy &&
+        !c.media &&
+        !c.locks.includes("Camera") &&
+        !p.locks?.includes("Camera")
+          ? ["Continuous Cinema"]
+          : []),
         ...(!busy &&
         !c.media &&
         !c.locks.includes("Environment") &&
@@ -1963,6 +1970,14 @@ function Studio({
                           </button>
                         </summary>
                         <fieldset disabled={locked}>
+                          {g === "Camera" && !c.media && (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => openModal("Continuous Cinema")}
+                            >
+                              Continuous Cinema
+                            </button>
+                          )}
                           {g === "Environment" && !c.media && (
                             <button
                               disabled={!!busy}
@@ -2046,6 +2061,7 @@ function Studio({
                                 !Object.hasOwn(expression, k) &&
                                 !Object.hasOwn(motion, k) &&
                                 !Object.hasOwn(behavior, k) &&
+                                !k.startsWith("flight") &&
                                 !customFields.has(k),
                             )
                             .filter(
@@ -2235,7 +2251,17 @@ function Studio({
       )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "World Continuity" ? (
+          {modal === "Continuous Cinema" ? (
+            <FlightStudio
+              clips={cs}
+              index={index}
+              aspect={sizes[t.ratio][0] / sizes[t.ratio][1]}
+              apply={(patches) => {
+                if (edit((_, __, t) => applyFlight(t.clips, index, patches)))
+                  D("");
+              }}
+            />
+          ) : modal === "World Continuity" ? (
             <Continuity
               clips={cs}
               index={index}

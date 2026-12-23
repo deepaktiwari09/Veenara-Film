@@ -6,31 +6,34 @@ export function ShotPreview({
   at,
   seek,
   aspect = 1,
+  sourceFrame = at,
+  frameCount = scene.frames,
 }: {
   scene: Scene;
   at: number;
   seek: (frame: number) => void;
   aspect?: number;
+  sourceFrame?: number;
+  frameCount?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [playing, toggle] = useState(false);
   useLayoutEffect(() => {
-    draw(ref.current!, scene, at);
-  }, [scene, at, aspect]);
+    draw(ref.current!, scene, sourceFrame);
+  }, [scene, sourceFrame, aspect]);
   useLayoutEffect(() => {
     if (!playing) return;
     const start = performance.now();
     let request = 0;
     function frame(now: number) {
       seek(
-        (at + Math.floor((Math.max(0, now - start) * fps) / 1000)) %
-          scene.frames,
+        (at + Math.floor((Math.max(0, now - start) * fps) / 1000)) % frameCount,
       );
       request = requestAnimationFrame(frame);
     }
     request = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(request);
-  }, [playing, scene.frames]);
+  }, [playing, frameCount]);
   return (
     <>
       <canvas
@@ -45,7 +48,7 @@ export function ShotPreview({
           aria-label="Source frame"
           type="range"
           min={0}
-          max={scene.frames - 1}
+          max={frameCount - 1}
           value={at}
           onChange={(e) => {
             toggle(false);

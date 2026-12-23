@@ -1,3 +1,8 @@
+# v0.29.0 — Continuous Cinema
+
+- Plan and preview a continuous camera move across trimmed shots, including layered fly-throughs and optional foreground avoidance.
+- Bake a common path into editable camera revisions and restore per-shot cameras by disabling the path.
+
 # v0.28.0 — Cinematic Director
 
 - Select a shot automatically from performance cues or explicitly direct a reaction, two-shot, insert, establishing or follow shot.

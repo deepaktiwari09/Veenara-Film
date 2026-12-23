@@ -70,6 +70,12 @@ export function DesignStudio({
     <div className="cast-studio">
       <div>
         <ShotPreview scene={s} at={at} seek={seek} aspect={aspect} />
+        {spec.group === "Camera" && s.flight && s.flight !== "Off" && (
+          <p>
+            Continuous Cinema is controlling the camera. Set its path to Off to
+            use shot controls.
+          </p>
+        )}
         {spec.group === "Camera" && s.direction && s.direction !== "Manual" && (
           <p role="status">
             Directed shot: {chooseShot(s)} · {s.focusStyle ?? "Natural"} focus
