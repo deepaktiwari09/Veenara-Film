@@ -5,13 +5,15 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 ## Try the studio
 
 1. Windows builds from v0.95 bundle FFmpeg and FFprobe and include the WebView2 bootstrapper. Earlier releases and other platforms need FFmpeg and FFprobe (including libx264 and AAC) on PATH. Model runtimes, the C++ skill and compilers are separate.
-2. On the dashboard, click the included **Midnight Science** preview. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
+2. A fresh library starts empty. Choose **New project** to open a zero-shot timeline. Add the first shot, generate a clip, import video or start with a script. Play with Space, step with the arrows, drag shots to reorder, split at the playhead or trim by source frame in Inspector → Timing. Frames start at zero and trim out is exclusive. All timelines are 30 fps.
 3. Click the project name to start another project. Use the plus next to the timeline name to start a new episode or duplicate the current edit. Choose an aspect ratio in the viewer. Save characters, environments, props and whole clips to a project or global catalog. These are snapshots; edits won't silently change other clips.
 4. Use **Script** for the project bible and episode text. Append lines as shots to build a rough cut. Edit caption text per shot; caption timing is evenly distributed, not word-aligned. In **Catalog**, import MP4 or WebM for a new shot, or add audio at the playhead. Imported tracks have start-frame and volume controls. Codec support depends on the webview; check notices for unsupported audio.
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
 6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
 
 ## Dashboard and independent project windows
+
+Open **Settings → Video Agent** to select a provider, working mode and executable. OpenCode reads available chat models and their variants from the local CLI. Choose a model first, then a supported variant such as Medium or High. Older CLIs that only list model names use the model default. Refresh after changing a custom executable or signing in. Test CLI version checks the executable without making a model request.
 
 The desktop app starts on Home. Choose **New project** for a name and format, **Open .vagent** to import a copy, or click a preview to resume. Search by name and sort by recent activity or title. Set an optional display name in Settings to personalize the greeting. Turn off **Resume timeline** to start each project at its first frame.
 
@@ -86,7 +88,7 @@ Choose an adapter in Settings. Each remembers its program and model locally. Win
 
 | Adapter | Transport |
 |---|---|
-| OpenCode | Standalone `run --format json`, text events |
+| OpenCode | `run --format json`, text events and `provider/model#variant` selection |
 | Codex | Ephemeral read-only `exec --json`, completed agent messages |
 | Claude Code | Print mode with stream-json and partial text, built-in tools disabled |
 | Gemini CLI | Headless stream-json, assistant messages |

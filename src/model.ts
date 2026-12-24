@@ -254,6 +254,19 @@ export function clip(scene: Scene): Clip {
     notes: [],
   };
 }
+export function blankProject(
+  name: string,
+  ratio: Timeline["ratio"] = "16:9",
+): Project {
+  return {
+    name,
+    independentLighting: true,
+    bible: "",
+    assets: [],
+    chat: [],
+    timelines: [{ name: "Episode 01", script: "", ratio, clips: [] }],
+  };
+}
 export function project(name: string, demo = false): Project {
   const scenes: Scene[] = demo
     ? [

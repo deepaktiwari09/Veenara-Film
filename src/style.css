@@ -439,6 +439,187 @@ dialog {
 dialog::backdrop {
   background: #05050bbb;
 }
+.empty-cover {
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  background: #17181e;
+  color: #9297a5;
+}
+.blank-editor {
+  grid-row: 2/-1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #1b2023, #101114 72%);
+}
+.blank-editor h1 {
+  font-size: 2.3rem;
+  margin: 14px 0 6px;
+}
+.blank-editor p,
+.blank-editor small {
+  color: #b1bac5;
+  font-size: 1.08rem;
+}
+.first-actions,
+.blank-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.first-actions {
+  justify-content: center;
+  margin: 26px 0 16px;
+}
+.first-actions button,
+.settings-page button {
+  padding: 12px 18px;
+  border: var(--line);
+}
+.blank-track {
+  width: 100%;
+  background: var(--panel);
+  border-top: var(--line);
+  padding: 24px;
+}
+.blank-track div {
+  height: 62px;
+  flex: 1;
+  border: 1px dashed #464954;
+  border-radius: 8px;
+}
+dialog.settings-page {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #111217;
+  font-size: 1.12rem;
+}
+.settings-page > header {
+  height: 74px;
+  padding: 0 3vw;
+  border-bottom: var(--line);
+  margin: 0;
+  background: var(--panel);
+}
+.settings-page h1 {
+  font-size: 1.55rem;
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: clamp(218px, 22vw, 330px) minmax(0, 1fr);
+  height: calc(100% - 74px);
+}
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px 18px;
+  border-right: var(--line);
+  background: #17181d;
+}
+.settings-menu button {
+  justify-content: flex-start;
+  gap: 14px;
+  border-color: transparent;
+  font-size: 1.13rem;
+  min-height: 48px;
+}
+.settings-menu button[aria-current] {
+  color: var(--lime);
+  background: #2b342a;
+}
+.settings-menu small {
+  margin: auto 12px 0;
+  color: #afb4c1;
+  white-space: normal;
+  line-height: 1.6;
+}
+.settings-content {
+  overflow: auto;
+  padding: 36px clamp(32px, 6vw, 130px) 70px;
+}
+.settings-content h2 {
+  font-size: 2rem;
+  margin: 0 0 8px;
+}
+.settings-content p,
+.model-refresh span {
+  color: #b3bbc9;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.settings-content p[role="status"] {
+  white-space: pre-wrap;
+  color: #e6ebf2;
+}
+.settings-content fieldset {
+  margin: 26px 0 18px;
+  padding: 20px 26px 24px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.settings-content legend {
+  font-weight: 600;
+  font-size: 1.22rem;
+  padding: 0 8px;
+}
+.settings-content label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  font-size: 1.06rem;
+  text-transform: none;
+  margin: 10px 0 14px;
+  color: #d5d8e3;
+}
+.settings-content :is(input, select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  background: #101116;
+  border: 1px solid #474b57;
+}
+.settings-content :focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+.settings-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(165px, 1fr);
+  gap: 20px;
+}
+.model-refresh {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 1rem;
+}
+.model-refresh button {
+  background: #272931;
+}
+@media (max-width: 900px) {
+  .settings-pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .settings-content {
+    padding: 22px;
+  }
+}
 dialog:has(.cast-studio) {
   width: min(820px, 94vw);
 }

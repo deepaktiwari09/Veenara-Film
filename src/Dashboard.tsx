@@ -386,7 +386,11 @@ export function Dashboard({
                 title={`Open ${p.name} · ${t.name} · ${clock(frame)}`}
                 onClick={() => open(i, timeline, frame)}
               >
-                <Cover t={t} frame={frame} />
+                {t.clips.length ? (
+                  <Cover t={t} frame={frame} />
+                ) : (
+                  <div className="empty-cover">Empty timeline</div>
+                )}
                 <span>{t.ratio}</span>
                 <strong>{p.name}</strong>
                 <small>
@@ -397,7 +401,9 @@ export function Dashboard({
               </button>
             );
           })}
-          {!rows.length && <p>No projects match your search.</p>}
+          {!rows.length && projects.length > 0 && (
+            <p>No projects match your search.</p>
+          )}
         </div>
       </main>
     </div>

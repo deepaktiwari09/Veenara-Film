@@ -48,7 +48,7 @@ import {
   Timeline,
   Group,
   placeAsset,
-  project,
+  blankProject,
   clip,
   defaults,
   locate,
@@ -66,7 +66,7 @@ import {
 import { draw, render, sound } from "./render";
 import { cache as smartCache } from "./smartCache";
 import { useProxy } from "./useProxy";
-import { HardwarePanel } from "./HardwarePanel";
+import { SettingsPage } from "./SettingsPage";
 import { LongForm } from "./LongForm";
 import { DeliveryStudio } from "./DeliveryStudio";
 import { Portability } from "./Portability";
@@ -187,7 +187,7 @@ const tools = {
   Quality: ShieldCheck,
 };
 const fresh = (): Library => ({
-  projects: [project("Midnight Science", true)],
+  projects: [],
   global: [],
 });
 import { get } from "idb-keyval";
@@ -347,7 +347,12 @@ function Modal({
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-labelledby={heading}>
+    <dialog
+      className={title === "Settings" ? "settings-page" : undefined}
+      ref={ref}
+      onCancel={close}
+      aria-labelledby={heading}
+    >
       <header>
         <h1 id={heading}>{title}</h1>
         <button onClick={close} aria-label="Close">
@@ -485,9 +490,10 @@ function Studio({
     current = useRef(lib);
   current.current = lib;
   useEffect(() => {
-    if (!home || !desktop) return;
+    if (!desktop) return;
     let sequence = 0;
     async function refresh() {
+      if (!home) return;
       const request = ++sequence;
       try {
         const { library } = await latestLibrary();
@@ -509,12 +515,23 @@ function Studio({
       window.removeEventListener("focus", refresh);
     };
   }, [home]);
-  const p = lib.projects[pi] ?? lib.projects[0],
+  const [empty] = useState(() => ({
+    project: blankProject(""),
+    cursor: clip(defaults),
+  }));
+  const p = lib.projects[pi] ?? lib.projects[0] ?? empty.project,
     t = p.timelines[ti] ?? p.timelines[0],
     cs = t.clips,
     n = total(cs),
-    frame = Math.min(n - 1, pos),
-    { c, index, local: outputFrame, offset } = locate(cs, frame),
+    frame = Math.max(0, Math.min(n - 1, pos)),
+    {
+      c,
+      index,
+      local: outputFrame,
+      offset,
+    } = n
+      ? locate(cs, frame)
+      : { c: empty.cursor, index: -1, local: 0, offset: 0 },
     local = sourceAt(c, outputFrame),
     s = c.scene;
   const liveTarget = useRef("");
@@ -622,7 +639,8 @@ function Studio({
       S("Library changed. Please try again.");
       return;
     }
-    if (edit((l) => l.projects.push(next), 0)) enter(lib.projects.length);
+    store({ ...lib, projects: [...lib.projects, next] });
+    enter(lib.projects.length);
   }
   function generateProject(idea: string) {
     if (!desktop) {
@@ -994,7 +1012,7 @@ function Studio({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (home) return;
+      if (home || !n) return;
       if (e.defaultPrevented || e.isComposing || modal || e.altKey) return;
       const k = e.key.toLowerCase(),
         mod = e.ctrlKey || e.metaKey;
@@ -1231,7 +1249,7 @@ function Studio({
       continuation.target === liveTarget.current &&
       prefs.mode === "Autonomous"
     )
-      ask(false, "step");
+      ask("step");
     else S("Plan paused after a change to the project or selection.");
   }, [continuation, busy]);
   function stopAgent() {
@@ -1241,7 +1259,7 @@ function Studio({
     streamText("Cancelling…");
     invoke("cancel_agent", { job: active.job }).catch((e) => S(String(e)));
   }
-  function ask(probe = false, kind: "request" | "plan" | "step" = "request") {
+  function ask(kind: "request" | "plan" | "step" = "request") {
     if (activeAgent.current || busy || !desktop) {
       if (!desktop) S("Open the desktop app for terminal agents.");
       return;
@@ -1249,8 +1267,7 @@ function Studio({
     const step = kind === "step",
       planning = kind === "plan",
       plan = t.plan;
-    if (!probe && ((!step && !prompt.trim()) || prefs.mode === "Manual"))
-      return;
+    if (!n || (!step && !prompt.trim()) || prefs.mode === "Manual") return;
     if (
       step &&
       (!plan ||
@@ -1307,30 +1324,24 @@ function Studio({
       : step
         ? `Execute only task.step now. Return message and changes using only these fields or tools: ${stepOutputs[taskRequest(plan!).step.action].join(", ")}. Keep the selected anchor shot.`
         : "Respond directly. Do not include plan.";
-    const request = probe
-      ? ""
-      : `${instructions}\n${directive} Use the explicit asset index, not its position. catalog.use places Sound at the target shot start. catalog.version saves the indexed shot as a new version of an existing non-Sound asset only when requested. Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
+    const request = `${instructions}\n${directive} Use the explicit asset index, not its position. catalog.use places Sound at the target shot start. catalog.version saves the indexed shot as a new version of an existing non-Sound asset only when requested. Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
     const target = liveTarget.current;
     const active = { job: id(), cancelled: false };
     activeAgent.current = active;
-    if (!probe) R(null);
+    R(null);
     streamText("Starting CLI…");
     task(
-      probe
-        ? "Testing CLI…"
-        : planning
-          ? "Planning…"
-          : step
-            ? `Step ${plan!.results.length + 1} of ${plan!.tasks.length}…`
-            : "Video Agent running…",
+      planning
+        ? "Planning…"
+        : step
+          ? `Step ${plan!.results.length + 1} of ${plan!.tasks.length}…`
+          : "Video Agent running…",
       async () => {
         try {
           const raw = await runAgent(prefs, request, active.job, (text) => {
             if (!active.cancelled) streamText(text);
           });
           if (active.cancelled) return "Cancelled. No changes applied.";
-          if (probe)
-            return raw.trim() || "CLI exited without version information.";
           if (current.current !== lib || liveTarget.current !== target)
             throw Error(
               "Selection, mode or project changed. Send again for the current shot.",
@@ -1492,42 +1503,46 @@ function Studio({
               </button>
             )}
             <div className="grow" />
-            <select
-              aria-label="Workspace"
-              value={workspace.active}
-              onChange={(e) => switchSpace(e.target.value as Space)}
-            >
-              {spaces.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-            <button title="Reset current workspace" onClick={resetSpace}>
-              <RotateCcw />
-            </button>
-            <button
-              title="Commands (Ctrl/Cmd+K)"
-              className="command-button"
-              onClick={() => openModal("Commands")}
-            >
-              <Search />
-              <span>Commands</span>
-              <kbd>⌘/Ctrl K</kbd>
-            </button>
-            <button
-              title="Toggle left panel"
-              aria-pressed={visible.library}
-              onClick={() => toggleDock("library")}
-            >
-              <PanelLeft />
-            </button>
-            <button
-              title="Toggle right panel"
-              aria-pressed={visible.inspector}
-              onClick={() => toggleDock("inspector")}
-            >
-              <PanelRight />
-            </button>
-            {!workspace.saved && <small>Layout unsaved</small>}
+            {!!n && (
+              <>
+                <select
+                  aria-label="Workspace"
+                  value={workspace.active}
+                  onChange={(e) => switchSpace(e.target.value as Space)}
+                >
+                  {spaces.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+                <button title="Reset current workspace" onClick={resetSpace}>
+                  <RotateCcw />
+                </button>
+                <button
+                  title="Commands (Ctrl/Cmd+K)"
+                  className="command-button"
+                  onClick={() => openModal("Commands")}
+                >
+                  <Search />
+                  <span>Commands</span>
+                  <kbd>⌘/Ctrl K</kbd>
+                </button>
+                <button
+                  title="Toggle left panel"
+                  aria-pressed={visible.library}
+                  onClick={() => toggleDock("library")}
+                >
+                  <PanelLeft />
+                </button>
+                <button
+                  title="Toggle right panel"
+                  aria-pressed={visible.inspector}
+                  onClick={() => toggleDock("inspector")}
+                >
+                  <PanelRight />
+                </button>
+                {!workspace.saved && <small>Layout unsaved</small>}
+              </>
+            )}
             <button
               title="Undo"
               disabled={!past.current.length}
@@ -1547,1440 +1562,1564 @@ function Studio({
             </button>
             <button
               className="accent"
-              disabled={!!busy}
               onClick={() => D("Export")}
+              disabled={!n || !!busy}
             >
               <Download /> Export{pending ? ` · ${pending}` : ""}
             </button>
           </header>
-          <main
-            style={{
-              gridTemplateColumns: `${focus ? 0 : 76}px ${panel.left}px minmax(0,1fr) ${panel.right}px`,
-            }}
-          >
-            <nav>
-              {Object.entries(tools).map(([name, Icon]) => (
-                <button
-                  key={name}
-                  className={tab === name && visible.library ? "active" : ""}
-                  onClick={() =>
-                    tab === name && visible.library
-                      ? toggleDock("library")
-                      : select(name as keyof typeof tools)
-                  }
-                >
-                  <Icon />
-                  {name}
-                </button>
-              ))}
-            </nav>
-            <aside inert={!visible.library}>
-              {visible.library && workspace.handle("left")}
-              <header>
-                <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
-                <div className="grow" />
-                {tab === "Storyboard" && (
+          {!n ? (
+            <div className="blank-editor">
+              <div>
+                <small>{t.ratio} · 0 shots · 0 frames</small>
+                <h1>Start your timeline</h1>
+                <p>
+                  Add a shot, generate a clip from a description, or import a
+                  video.
+                </p>
+                <div className="first-actions">
                   <button
-                    title="New clip"
+                    className="accent"
+                    disabled={!!busy}
                     onClick={() =>
                       edit(
-                        (_, __, t) =>
-                          t.clips.push(
-                            clip({
-                              ...defaults,
-                              title: `Shot ${cs.length + 1}`,
-                            }),
+                        (_, __, tl) =>
+                          tl.clips.push(
+                            clip({ ...defaults, title: "Shot 01", prompt: "" }),
                           ),
-                        n,
+                        0,
                       )
                     }
                   >
                     <Plus />
+                    Add first shot
                   </button>
-                )}
-              </header>
-              <section key={tab + pi + ":" + ti}>
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("Plugin System")}
-                  >
-                    Plugin System
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("HyperFrames Integration")}
-                  >
-                    HyperFrames Integration
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("ComfyUI Integration")}
-                  >
-                    ComfyUI Integration
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("Blender Integration")}
-                  >
-                    Blender Integration
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy || p.locks?.includes("Sequence")}
-                    onClick={() => openModal("Production Automation")}
-                  >
-                    Production Automation
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("Batch Production")}
-                  >
-                    Batch Production
-                  </button>
-                )}
-                {tab === "Storyboard" && (
-                  <button
-                    disabled={!!busy || p.locks?.includes("Sequence")}
-                    onClick={() => openModal("Clip Generator")}
-                  >
+                  <button disabled={!!busy} onClick={() => D("Clip Generator")}>
                     Clip Generator
                   </button>
-                )}
-                {tab === "Storyboard" && (
                   <button
-                    disabled={
-                      !!busy ||
-                      !t.board?.length ||
-                      p.locks?.includes("Sequence")
+                    disabled={!!busy}
+                    onClick={() =>
+                      document.getElementById("first-video")?.click()
                     }
-                    onClick={() => openModal("Animatic Studio")}
                   >
-                    Animatic Studio
+                    Import video
                   </button>
-                )}
-                {tab === "Storyboard" && (
+                  <input
+                    hidden
+                    id="first-video"
+                    type="file"
+                    accept="video/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void ingest(file);
+                    }}
+                  />
+                </div>
+                <button disabled={!!busy} onClick={() => D("Script Studio")}>
+                  {t.script ? "Edit script" : "Write a script"}
+                </button>
+                {t.script.trim() && (
                   <button
-                    disabled={!!busy || p.locks?.includes("Sequence")}
-                    onClick={() => openModal("Storyboard Studio")}
+                    disabled={!!busy}
+                    onClick={() => D("Production Automation")}
                   >
-                    Storyboard Studio
+                    Run production
                   </button>
                 )}
-                {tab === "Storyboard" &&
-                  visibleShots.items.map(({ a, i }) => (
-                    <button
-                      key={a.id}
-                      className={"shot " + (index === i ? "selected" : "")}
-                      onClick={() => choose(i)}
-                      draggable
-                      onDragStart={() => (drag.current = i)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => move(drag.current, i)}
-                    >
-                      <Frame
-                        media={a.media}
-                        s={a.scene}
-                        f={Math.floor((a.start + a.end) / 2)}
-                      />
-                      <span>
-                        {i + 1}. {a.scene.title}
-                        <small>
-                          {length(a)}f · {(length(a) / 30).toFixed(2)}s
-                        </small>
-                      </span>
-                    </button>
-                  ))}
-                {tab === "Catalog" && (
-                  <>
-                    <details>
-                      <summary>
-                        Import & audio tracks · {t.tracks?.length ?? 0}
-                      </summary>
-                      <input
-                        aria-label="Import media"
-                        type="file"
-                        style={{ width: "100%" }}
-                        accept="video/mp4,video/webm,audio/*"
-                        disabled={!!busy}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) ingest(file);
-                          e.target.value = "";
-                        }}
-                      />
-                      <p>Video appends a shot. Audio starts at the playhead.</p>
-                      <h4>Proxy Engine</h4>
-                      <select
-                        aria-label="Proxy mode"
-                        value={proxy.mode}
-                        onChange={(e) =>
-                          proxy.select(e.target.value as ProxyMode)
-                        }
-                      >
-                        <option>Auto</option>
-                        <option>Original</option>
-                        <option>Proxy</option>
-                      </select>
-                      {proxy.progress ? (
-                        <button onClick={proxy.stop}>Cancel proxy</button>
-                      ) : proxy.count ? (
-                        <button onClick={proxy.drop}>Discard proxy</button>
-                      ) : (
-                        <button
-                          disabled={!!busy}
-                          onClick={() => void proxy.build()}
-                        >
-                          Build preview proxy
-                        </button>
-                      )}
-                      <p aria-label="Proxy status">
-                        {proxy.error ||
-                          proxy.progress ||
-                          (proxy.count
-                            ? `${proxy.count} frames · ${proxy.src ? "Proxy" : "Original"}`
-                            : "Original · build to accelerate playback and scrubbing")}
-                      </p>
-                      <button
-                        disabled={
-                          !!busy ||
-                          p.locks?.some(
-                            (k) =>
-                              k === "Timing" ||
-                              k === "Sequence" ||
-                              k === "Audio",
-                          )
-                        }
-                        onClick={() => openModal("AI Editor")}
-                      >
-                        AI Editor
-                      </button>
-                      <button
-                        disabled={!!busy || p.locks?.includes("Audio")}
-                        onClick={() => openModal("Audio Timeline")}
-                      >
-                        Audio Timeline
-                      </button>
-                      <button
-                        disabled={
-                          !!busy ||
-                          c.locks.includes("Lighting") ||
-                          p.locks?.includes("Lighting")
-                        }
-                        onClick={() => openModal("Color Studio")}
-                      >
-                        Color Studio
-                      </button>
-                      <button
-                        disabled={!!busy}
-                        onClick={() => openModal("Caption Studio")}
-                      >
-                        Caption Studio
-                      </button>
-                      <button
-                        disabled={!!busy}
-                        onClick={() => openModal("Graphics Studio")}
-                      >
-                        Graphics Studio
-                      </button>
-                      <button
-                        disabled={!!busy || p.locks?.includes("Audio")}
-                        onClick={() => openModal("Audio Mastering")}
-                      >
-                        Audio Mastering
-                      </button>
-                      <button
-                        disabled={!!busy || p.locks?.includes("Audio")}
-                        onClick={() => openModal("Comedy Sound Director")}
-                      >
-                        Comedy Sound Director
-                      </button>
-                      <button
-                        disabled={!!busy || p.locks?.includes("Audio")}
-                        onClick={() => openModal("Music Studio")}
-                      >
-                        Music Studio
-                      </button>
-                      <button
-                        disabled={!!busy || p.locks?.includes("Audio")}
-                        onClick={() => openModal("Sound Director")}
-                      >
-                        Sound Director
-                      </button>
-                      {t.tracks?.map((a, i) => (
-                        <details key={`${a.key}:${i}`} open>
-                          <summary>{a.name}</summary>
-                          <label>
-                            Frame
-                            <input
-                              type="number"
-                              min={0}
-                              value={a.at}
-                              onChange={(e) =>
-                                edit(
-                                  (_, __, t) =>
-                                    (t.tracks![i].at = Math.max(
-                                      0,
-                                      Math.floor(+e.target.value),
-                                    )),
-                                )
-                              }
-                            />
-                          </label>
-                          <label>
-                            Level
-                            <input
-                              type="range"
-                              min={0}
-                              max={1}
-                              step={0.01}
-                              value={a.volume}
-                              onChange={(e) =>
-                                edit(
-                                  (_, __, t) =>
-                                    (t.tracks![i].volume = +e.target.value),
-                                )
-                              }
-                            />
-                          </label>
-                          <button
-                            onClick={() =>
-                              edit((_, __, t) => t.tracks!.splice(i, 1))
-                            }
-                          >
-                            Remove track
-                          </button>
-                          <button
-                            disabled={p.locks?.includes("Catalog")}
-                            onClick={() =>
-                              edit((_, p) =>
-                                p.assets.push({
-                                  id: id(),
-                                  name: a.name,
-                                  kind: "Sound",
-                                  scene: defaults,
-                                  sound: { key: a.key, volume: a.volume },
-                                }),
-                              )
-                            }
-                          >
-                            Save sound preset
-                          </button>
-                        </details>
-                      ))}
-                    </details>
-                    <AssetManager
-                      {...{ lib, pi, c, edit, t }}
-                      preview={(v) => (
-                        <Frame
-                          media={v.media}
-                          s={v.scene}
-                          f={
-                            v.range
-                              ? Math.floor((v.range[0] + v.range[1]) / 2)
-                              : Math.floor(v.scene.frames * 0.6)
-                          }
-                        />
-                      )}
-                      use={(a, global) =>
-                        edit(
-                          (_, __, t) =>
-                            placeAsset(
-                              t,
-                              index,
-                              a,
-                              global,
-                              frame,
-                              t.clips.length,
-                              `Catalog: ${a.name} v${version(a)}`,
-                            ),
-                          a.kind === "Clip" ? n : frame,
-                        )
-                      }
-                      visit={(u) => {
-                        if (desktop && u.pi !== pi) {
-                          enter(u.pi, u.ti, u.at);
-                          return;
-                        }
-                        P(u.pi);
-                        T(u.ti);
-                        jump(u.at);
-                        R(null);
-                        select("Storyboard");
-                      }}
-                    />
-                  </>
-                )}
-                {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
-                {tab === "Script" && (
-                  <>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Bible")}
-                      onClick={() => openModal("Idea Studio")}
-                    >
-                      Idea Studio
-                    </button>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Bible")}
-                      onClick={() => openModal("Research Studio")}
-                    >
-                      Research Studio
-                    </button>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Bible")}
-                      onClick={() => openModal("Series Studio")}
-                    >
-                      Series Studio
-                    </button>
-                    <h4>Project bible</h4>
-                    <textarea
-                      rows={6}
-                      placeholder="Audience, style, series ideas…"
-                      value={p.bible}
-                      disabled={p.locks?.includes("Bible")}
-                      onChange={(e) =>
-                        edit((_, p) => (p.bible = e.target.value))
-                      }
-                    />
-                    <h4>Timeline script</h4>
-                    <button
-                      disabled={
-                        !!busy || p.locks?.includes("Audio") || !t.cues?.length
-                      }
-                      onClick={() => openModal("Voice Generation")}
-                    >
-                      Voice Generation
-                    </button>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Audio")}
-                      onClick={() => openModal("Voice Studio")}
-                    >
-                      Voice Studio
-                    </button>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Script")}
-                      onClick={() => openModal("Story Intelligence")}
-                    >
-                      Story Intelligence
-                    </button>
-                    <button
-                      disabled={!!busy || p.locks?.includes("Script")}
-                      onClick={() => openModal("Script Studio")}
-                    >
-                      Script Studio
-                    </button>
-                    <textarea
-                      rows={10}
-                      value={t.script}
-                      disabled={p.locks?.includes("Script")}
-                      onChange={(e) =>
-                        edit((_, __, t) => (t.script = e.target.value))
-                      }
-                    />
-                    <button
-                      onClick={() =>
-                        edit((_, __, t) => {
-                          const lines = t.script
-                            .split("\n")
-                            .filter((x) => x.trim());
-                          if (lines.length)
-                            t.clips.push(
-                              ...lines.map((line, i) =>
-                                clip({
-                                  ...s,
-                                  title: `Beat ${i + 1}`,
-                                  script: line,
-                                }),
-                              ),
-                            );
-                        }, n)
-                      }
-                    >
-                      Append lines as shots
-                    </button>
-                  </>
-                )}
-                {tab === "History" && (
-                  <>
-                    <h4>Restore a take</h4>
-                    <button
-                      disabled={!!busy || !!c.media}
-                      onClick={() => openModal("Clip Variations")}
-                    >
-                      Clip Variations
-                    </button>
-                    {c.versions.map((v, i) => (
-                      <button
-                        key={i}
-                        className="shot"
-                        onClick={() =>
-                          edit((_, __, ___, c) =>
-                            revise(
-                              c,
-                              { ...v.scene, sourceSpan: v.scene.sourceSpan },
-                              "Restore",
-                              [v.start, v.end],
-                            ),
-                          )
-                        }
-                      >
-                        <Frame s={v.scene} f={v.start} />
-                        <span>
-                          v{i + 1}
-                          <small>Before {v.note}</small>
-                        </span>
-                      </button>
-                    ))}
-                    <h4>Frame notes</h4>
-                    <button
-                      disabled={!!busy}
-                      onClick={() => openModal("Creative Feedback")}
-                    >
-                      Creative Feedback
-                    </button>
-                    {c.feedback?.map((f, i) => (
-                      <p key={i}>
-                        {f.resolved ? "✓ " : ""}F{f.frame} · {f.target} ·{" "}
-                        {f.comment}
-                      </p>
-                    ))}
-                    {c.notes.map((v, i) => (
-                      <p key={i}>{v}</p>
-                    ))}
-                  </>
-                )}
-                {tab === "Quality" && (
-                  <>
-                    <h4>Creative Critic</h4>
-                    <label>
-                      Review pass
-                      <select
-                        aria-label="Review pass"
-                        value={mode}
-                        onChange={(e) => {
-                          playing(false);
-                          setPass(e.target.value as Pass);
-                        }}
-                      >
-                        {passes.map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button disabled={!!busy} onClick={toggle}>
-                      {play ? "Pause review" : "Play review"}
-                    </button>
-                    <label>
-                      Audience
-                      <input
-                        aria-label="Audience lens"
-                        value={viewer}
-                        placeholder={p.profile?.audience || "First-time viewer"}
-                        onChange={(e) => audience(e.target.value)}
-                      />
-                    </label>
-                    <p>{criticQuestion(t, frame, mode)}</p>
-                    <textarea
-                      aria-label="Critic note"
-                      maxLength={3000}
-                      value={comment}
-                      onFocus={() => playing(false)}
-                      onChange={(e) => writeComment(e.target.value)}
-                    />
-                    <button
-                      disabled={!!busy || !comment.trim()}
-                      onClick={() => {
-                        const entry = critique(
-                          t,
-                          frame,
-                          mode,
-                          viewer.trim() || p.profile?.audience || "",
-                          comment,
-                        );
-                        if (
-                          edit((_, __, t) => {
-                            (t.clips[entry.index].feedback ??= []).push(
-                              entry.note,
-                            );
-                          })
-                        )
-                          writeComment("");
-                      }}
-                    >
-                      Save critique · F{frame}
-                    </button>
-                    <h4>Timeline preflight</h4>
-                    <button onClick={() => openModal("Quality Inspector")}>
-                      Quality Inspector
-                    </button>
-                    {issues.map((a, i) => (
-                      <button
-                        className="finding"
-                        key={i}
-                        onClick={() => jump(a.frame)}
-                      >
-                        {clock(a.frame)} · {a.message}
-                      </button>
-                    ))}
-                    <p>
-                      {issues.length} flags · {n} frames
-                    </p>
-                    <p>
-                      Review poses, captions, cuts and mix at playback speed.
-                      Export checks frame count and decoding. Full director QA
-                      is available on Lab renders.
-                    </p>
-                  </>
-                )}
-              </section>
-            </aside>
-            <article>
-              <header>
-                <span className="dot" />{" "}
-                <span className="shot-name" title={s.title}>
-                  {s.title}
-                </span>
-                <div className="grow" />
+              </div>
+              <div className="blank-track">
                 <select
-                  aria-label="Preview guides"
-                  value={layout.guides}
-                  onChange={(e) =>
-                    update({ guides: e.target.value as Layout["guides"] })
-                  }
+                  aria-label="Timeline"
+                  value={ti}
+                  onChange={(e) => {
+                    T(+e.target.value);
+                    jump(0);
+                  }}
                 >
-                  <option value="Off">Guides</option>
-                  <option>Thirds</option>
-                  <option>Safe area</option>
-                  <option>Both</option>
-                </select>
-                <select
-                  aria-label="Preview zoom"
-                  value={magnification}
-                  onChange={(e) => magnify(+e.target.value)}
-                >
-                  {[1, 1.5, 2, 3].map((v) => (
-                    <option key={v} value={v}>
-                      {v === 1 ? "Fit" : `${v * 100}%`}
+                  {p.timelines.map((v, i) => (
+                    <option key={i} value={i}>
+                      {v.name}
                     </option>
                   ))}
                 </select>
-                <select
-                  aria-label="Aspect ratio"
-                  value={t.ratio}
-                  onChange={(e) =>
-                    edit(
-                      (_, __, t) =>
-                        (t.ratio = e.target.value as Timeline["ratio"]),
-                    )
-                  }
-                >
-                  {Object.keys(sizes).map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-                <button
-                  title="Universal Framing"
-                  disabled={
-                    !!busy ||
-                    p.locks?.includes("Sequence") ||
-                    p.locks?.includes("Format")
-                  }
-                  onClick={() => openModal("Universal Framing")}
-                >
-                  Adapt
-                </button>
-                <button
-                  title="Focus mode (F)"
-                  aria-pressed={focus}
-                  onClick={fullscreen}
-                >
-                  {focus ? <Minimize2 /> : <Maximize2 />}
-                </button>
-              </header>
-              <Stage
-                ratio={t.ratio}
-                zoom={magnification}
-                guides={layout.guides}
+                <span>V1</span>
+                <div />
+              </div>
+            </div>
+          ) : (
+            <>
+              <main
+                style={{
+                  gridTemplateColumns: `${focus ? 0 : 76}px ${panel.left}px minmax(0,1fr) ${panel.right}px`,
+                }}
               >
-                {mode === "Audio only" ? (
-                  <div
-                    aria-label="Audio-only review"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      background: "#090b12",
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    Audio only · {clock(frame)}
-                  </div>
-                ) : proxy.src ? (
-                  <img
-                    src={proxy.src}
-                    alt={`Proxy frame ${frame}`}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "contain",
-                    }}
-                  />
-                ) : (
-                  <>
-                    <div
-                      style={{
-                        position: "absolute",
-                        inset: 0,
-                        ...(c.keys?.length ? styleAt(c.keys, local) : {}),
-                        filter: c.grade ? "url(#primary-grade)" : undefined,
-                      }}
+                <nav>
+                  {Object.entries(tools).map(([name, Icon]) => (
+                    <button
+                      key={name}
+                      className={
+                        tab === name && visible.library ? "active" : ""
+                      }
+                      onClick={() =>
+                        tab === name && visible.library
+                          ? toggleDock("library")
+                          : select(name as keyof typeof tools)
+                      }
                     >
-                      <GradeFilter grade={c.grade} name="primary-grade" />
-                      {c.media ? (
-                        <Movie
-                          key={c.media.key}
-                          media={c.media}
-                          frame={local}
-                          ratio={t.ratio}
-                          play={play && !c.timeMap}
-                        />
-                      ) : (
-                        <Live
-                          clipId={c.id}
-                          scene={s}
-                          frame={local}
-                          ratio={t.ratio}
-                          playing={play}
-                          commit={change}
-                          locked={(which) => {
-                            const group =
-                              which === "Actor" ? "Performance" : "Prop";
-                            return (
-                              c.locks.includes(group) ||
-                              !!p.locks?.includes(group)
-                            );
-                          }}
+                      <Icon />
+                      {name}
+                    </button>
+                  ))}
+                </nav>
+                <aside inert={!visible.library}>
+                  {visible.library && workspace.handle("left")}
+                  <header>
+                    <strong>{tab === "Catalog" ? "Asset Manager" : tab}</strong>
+                    <div className="grow" />
+                    {tab === "Storyboard" && (
+                      <button
+                        title="New clip"
+                        onClick={() =>
+                          edit(
+                            (_, __, t) =>
+                              t.clips.push(
+                                clip({
+                                  ...defaults,
+                                  title: `Shot ${cs.length + 1}`,
+                                }),
+                              ),
+                            n,
+                          )
+                        }
+                      >
+                        <Plus />
+                      </button>
+                    )}
+                  </header>
+                  <section key={tab + pi + ":" + ti}>
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("Plugin System")}
+                      >
+                        Plugin System
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("HyperFrames Integration")}
+                      >
+                        HyperFrames Integration
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("ComfyUI Integration")}
+                      >
+                        ComfyUI Integration
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("Blender Integration")}
+                      >
+                        Blender Integration
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy || p.locks?.includes("Sequence")}
+                        onClick={() => openModal("Production Automation")}
+                      >
+                        Production Automation
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("Batch Production")}
+                      >
+                        Batch Production
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy || p.locks?.includes("Sequence")}
+                        onClick={() => openModal("Clip Generator")}
+                      >
+                        Clip Generator
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={
+                          !!busy ||
+                          !t.board?.length ||
+                          p.locks?.includes("Sequence")
+                        }
+                        onClick={() => openModal("Animatic Studio")}
+                      >
+                        Animatic Studio
+                      </button>
+                    )}
+                    {tab === "Storyboard" && (
+                      <button
+                        disabled={!!busy || p.locks?.includes("Sequence")}
+                        onClick={() => openModal("Storyboard Studio")}
+                      >
+                        Storyboard Studio
+                      </button>
+                    )}
+                    {tab === "Storyboard" &&
+                      visibleShots.items.map(({ a, i }) => (
+                        <button
+                          key={a.id}
+                          className={"shot " + (index === i ? "selected" : "")}
+                          onClick={() => choose(i)}
+                          draggable
+                          onDragStart={() => (drag.current = i)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={() => move(drag.current, i)}
                         >
-                          {(scene) => (
+                          <Frame
+                            media={a.media}
+                            s={a.scene}
+                            f={Math.floor((a.start + a.end) / 2)}
+                          />
+                          <span>
+                            {i + 1}. {a.scene.title}
+                            <small>
+                              {length(a)}f · {(length(a) / 30).toFixed(2)}s
+                            </small>
+                          </span>
+                        </button>
+                      ))}
+                    {tab === "Catalog" && (
+                      <>
+                        <details>
+                          <summary>
+                            Import & audio tracks · {t.tracks?.length ?? 0}
+                          </summary>
+                          <input
+                            aria-label="Import media"
+                            type="file"
+                            style={{ width: "100%" }}
+                            accept="video/mp4,video/webm,audio/*"
+                            disabled={!!busy}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) ingest(file);
+                              e.target.value = "";
+                            }}
+                          />
+                          <p>
+                            Video appends a shot. Audio starts at the playhead.
+                          </p>
+                          <h4>Proxy Engine</h4>
+                          <select
+                            aria-label="Proxy mode"
+                            value={proxy.mode}
+                            onChange={(e) =>
+                              proxy.select(e.target.value as ProxyMode)
+                            }
+                          >
+                            <option>Auto</option>
+                            <option>Original</option>
+                            <option>Proxy</option>
+                          </select>
+                          {proxy.progress ? (
+                            <button onClick={proxy.stop}>Cancel proxy</button>
+                          ) : proxy.count ? (
+                            <button onClick={proxy.drop}>Discard proxy</button>
+                          ) : (
+                            <button
+                              disabled={!!busy}
+                              onClick={() => void proxy.build()}
+                            >
+                              Build preview proxy
+                            </button>
+                          )}
+                          <p aria-label="Proxy status">
+                            {proxy.error ||
+                              proxy.progress ||
+                              (proxy.count
+                                ? `${proxy.count} frames · ${proxy.src ? "Proxy" : "Original"}`
+                                : "Original · build to accelerate playback and scrubbing")}
+                          </p>
+                          <button
+                            disabled={
+                              !!busy ||
+                              p.locks?.some(
+                                (k) =>
+                                  k === "Timing" ||
+                                  k === "Sequence" ||
+                                  k === "Audio",
+                              )
+                            }
+                            onClick={() => openModal("AI Editor")}
+                          >
+                            AI Editor
+                          </button>
+                          <button
+                            disabled={!!busy || p.locks?.includes("Audio")}
+                            onClick={() => openModal("Audio Timeline")}
+                          >
+                            Audio Timeline
+                          </button>
+                          <button
+                            disabled={
+                              !!busy ||
+                              c.locks.includes("Lighting") ||
+                              p.locks?.includes("Lighting")
+                            }
+                            onClick={() => openModal("Color Studio")}
+                          >
+                            Color Studio
+                          </button>
+                          <button
+                            disabled={!!busy}
+                            onClick={() => openModal("Caption Studio")}
+                          >
+                            Caption Studio
+                          </button>
+                          <button
+                            disabled={!!busy}
+                            onClick={() => openModal("Graphics Studio")}
+                          >
+                            Graphics Studio
+                          </button>
+                          <button
+                            disabled={!!busy || p.locks?.includes("Audio")}
+                            onClick={() => openModal("Audio Mastering")}
+                          >
+                            Audio Mastering
+                          </button>
+                          <button
+                            disabled={!!busy || p.locks?.includes("Audio")}
+                            onClick={() => openModal("Comedy Sound Director")}
+                          >
+                            Comedy Sound Director
+                          </button>
+                          <button
+                            disabled={!!busy || p.locks?.includes("Audio")}
+                            onClick={() => openModal("Music Studio")}
+                          >
+                            Music Studio
+                          </button>
+                          <button
+                            disabled={!!busy || p.locks?.includes("Audio")}
+                            onClick={() => openModal("Sound Director")}
+                          >
+                            Sound Director
+                          </button>
+                          {t.tracks?.map((a, i) => (
+                            <details key={`${a.key}:${i}`} open>
+                              <summary>{a.name}</summary>
+                              <label>
+                                Frame
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={a.at}
+                                  onChange={(e) =>
+                                    edit(
+                                      (_, __, t) =>
+                                        (t.tracks![i].at = Math.max(
+                                          0,
+                                          Math.floor(+e.target.value),
+                                        )),
+                                    )
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Level
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={1}
+                                  step={0.01}
+                                  value={a.volume}
+                                  onChange={(e) =>
+                                    edit(
+                                      (_, __, t) =>
+                                        (t.tracks![i].volume = +e.target.value),
+                                    )
+                                  }
+                                />
+                              </label>
+                              <button
+                                onClick={() =>
+                                  edit((_, __, t) => t.tracks!.splice(i, 1))
+                                }
+                              >
+                                Remove track
+                              </button>
+                              <button
+                                disabled={p.locks?.includes("Catalog")}
+                                onClick={() =>
+                                  edit((_, p) =>
+                                    p.assets.push({
+                                      id: id(),
+                                      name: a.name,
+                                      kind: "Sound",
+                                      scene: defaults,
+                                      sound: { key: a.key, volume: a.volume },
+                                    }),
+                                  )
+                                }
+                              >
+                                Save sound preset
+                              </button>
+                            </details>
+                          ))}
+                        </details>
+                        <AssetManager
+                          {...{ lib, pi, c, edit, t }}
+                          preview={(v) => (
                             <Frame
-                              backend={prefs.renderer}
-                              cut={{ clips: cs, index, output: outputFrame }}
-                              s={
-                                t.captions
-                                  ? { ...scene, caption: false }
-                                  : scene
+                              media={v.media}
+                              s={v.scene}
+                              f={
+                                v.range
+                                  ? Math.floor((v.range[0] + v.range[1]) / 2)
+                                  : Math.floor(v.scene.frames * 0.6)
                               }
-                              f={local}
-                              ratio={t.ratio}
-                              width={t.ratio === "9:16" ? 540 : 1120}
                             />
                           )}
-                        </Live>
-                      )}
-                    </div>
-                    {layers(t.video, frame).map(
-                      ({ i, shot, local, opacity, composite: settings }) => (
+                          use={(a, global) =>
+                            edit(
+                              (_, __, t) =>
+                                placeAsset(
+                                  t,
+                                  index,
+                                  a,
+                                  global,
+                                  frame,
+                                  t.clips.length,
+                                  `Catalog: ${a.name} v${version(a)}`,
+                                ),
+                              a.kind === "Clip" ? n : frame,
+                            )
+                          }
+                          visit={(u) => {
+                            if (desktop && u.pi !== pi) {
+                              enter(u.pi, u.ti, u.at);
+                              return;
+                            }
+                            P(u.pi);
+                            T(u.ti);
+                            jump(u.at);
+                            R(null);
+                            select("Storyboard");
+                          }}
+                        />
+                      </>
+                    )}
+                    {tab === "Memory" && <Memory {...{ lib, p, t, c, edit }} />}
+                    {tab === "Script" && (
+                      <>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Bible")}
+                          onClick={() => openModal("Idea Studio")}
+                        >
+                          Idea Studio
+                        </button>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Bible")}
+                          onClick={() => openModal("Research Studio")}
+                        >
+                          Research Studio
+                        </button>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Bible")}
+                          onClick={() => openModal("Series Studio")}
+                        >
+                          Series Studio
+                        </button>
+                        <h4>Project bible</h4>
+                        <textarea
+                          rows={6}
+                          placeholder="Audience, style, series ideas…"
+                          value={p.bible}
+                          disabled={p.locks?.includes("Bible")}
+                          onChange={(e) =>
+                            edit((_, p) => (p.bible = e.target.value))
+                          }
+                        />
+                        <h4>Timeline script</h4>
+                        <button
+                          disabled={
+                            !!busy ||
+                            p.locks?.includes("Audio") ||
+                            !t.cues?.length
+                          }
+                          onClick={() => openModal("Voice Generation")}
+                        >
+                          Voice Generation
+                        </button>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Audio")}
+                          onClick={() => openModal("Voice Studio")}
+                        >
+                          Voice Studio
+                        </button>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Script")}
+                          onClick={() => openModal("Story Intelligence")}
+                        >
+                          Story Intelligence
+                        </button>
+                        <button
+                          disabled={!!busy || p.locks?.includes("Script")}
+                          onClick={() => openModal("Script Studio")}
+                        >
+                          Script Studio
+                        </button>
+                        <textarea
+                          rows={10}
+                          value={t.script}
+                          disabled={p.locks?.includes("Script")}
+                          onChange={(e) =>
+                            edit((_, __, t) => (t.script = e.target.value))
+                          }
+                        />
+                        <button
+                          onClick={() =>
+                            edit((_, __, t) => {
+                              const lines = t.script
+                                .split("\n")
+                                .filter((x) => x.trim());
+                              if (lines.length)
+                                t.clips.push(
+                                  ...lines.map((line, i) =>
+                                    clip({
+                                      ...s,
+                                      title: `Beat ${i + 1}`,
+                                      script: line,
+                                    }),
+                                  ),
+                                );
+                            }, n)
+                          }
+                        >
+                          Append lines as shots
+                        </button>
+                      </>
+                    )}
+                    {tab === "History" && (
+                      <>
+                        <h4>Restore a take</h4>
+                        <button
+                          disabled={!!busy || !!c.media}
+                          onClick={() => openModal("Clip Variations")}
+                        >
+                          Clip Variations
+                        </button>
+                        {c.versions.map((v, i) => (
+                          <button
+                            key={i}
+                            className="shot"
+                            onClick={() =>
+                              edit((_, __, ___, c) =>
+                                revise(
+                                  c,
+                                  {
+                                    ...v.scene,
+                                    sourceSpan: v.scene.sourceSpan,
+                                  },
+                                  "Restore",
+                                  [v.start, v.end],
+                                ),
+                              )
+                            }
+                          >
+                            <Frame s={v.scene} f={v.start} />
+                            <span>
+                              v{i + 1}
+                              <small>Before {v.note}</small>
+                            </span>
+                          </button>
+                        ))}
+                        <h4>Frame notes</h4>
+                        <button
+                          disabled={!!busy}
+                          onClick={() => openModal("Creative Feedback")}
+                        >
+                          Creative Feedback
+                        </button>
+                        {c.feedback?.map((f, i) => (
+                          <p key={i}>
+                            {f.resolved ? "✓ " : ""}F{f.frame} · {f.target} ·{" "}
+                            {f.comment}
+                          </p>
+                        ))}
+                        {c.notes.map((v, i) => (
+                          <p key={i}>{v}</p>
+                        ))}
+                      </>
+                    )}
+                    {tab === "Quality" && (
+                      <>
+                        <h4>Creative Critic</h4>
+                        <label>
+                          Review pass
+                          <select
+                            aria-label="Review pass"
+                            value={mode}
+                            onChange={(e) => {
+                              playing(false);
+                              setPass(e.target.value as Pass);
+                            }}
+                          >
+                            {passes.map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <button disabled={!!busy} onClick={toggle}>
+                          {play ? "Pause review" : "Play review"}
+                        </button>
+                        <label>
+                          Audience
+                          <input
+                            aria-label="Audience lens"
+                            value={viewer}
+                            placeholder={
+                              p.profile?.audience || "First-time viewer"
+                            }
+                            onChange={(e) => audience(e.target.value)}
+                          />
+                        </label>
+                        <p>{criticQuestion(t, frame, mode)}</p>
+                        <textarea
+                          aria-label="Critic note"
+                          maxLength={3000}
+                          value={comment}
+                          onFocus={() => playing(false)}
+                          onChange={(e) => writeComment(e.target.value)}
+                        />
+                        <button
+                          disabled={!!busy || !comment.trim()}
+                          onClick={() => {
+                            const entry = critique(
+                              t,
+                              frame,
+                              mode,
+                              viewer.trim() || p.profile?.audience || "",
+                              comment,
+                            );
+                            if (
+                              edit((_, __, t) => {
+                                (t.clips[entry.index].feedback ??= []).push(
+                                  entry.note,
+                                );
+                              })
+                            )
+                              writeComment("");
+                          }}
+                        >
+                          Save critique · F{frame}
+                        </button>
+                        <h4>Timeline preflight</h4>
+                        <button onClick={() => openModal("Quality Inspector")}>
+                          Quality Inspector
+                        </button>
+                        {issues.map((a, i) => (
+                          <button
+                            className="finding"
+                            key={i}
+                            onClick={() => jump(a.frame)}
+                          >
+                            {clock(a.frame)} · {a.message}
+                          </button>
+                        ))}
+                        <p>
+                          {issues.length} flags · {n} frames
+                        </p>
+                        <p>
+                          Review poses, captions, cuts and mix at playback
+                          speed. Export checks frame count and decoding. Full
+                          director QA is available on Lab renders.
+                        </p>
+                      </>
+                    )}
+                  </section>
+                </aside>
+                <article>
+                  <header>
+                    <span className="dot" />{" "}
+                    <span className="shot-name" title={s.title}>
+                      {s.title}
+                    </span>
+                    <div className="grow" />
+                    <select
+                      aria-label="Preview guides"
+                      value={layout.guides}
+                      onChange={(e) =>
+                        update({ guides: e.target.value as Layout["guides"] })
+                      }
+                    >
+                      <option value="Off">Guides</option>
+                      <option>Thirds</option>
+                      <option>Safe area</option>
+                      <option>Both</option>
+                    </select>
+                    <select
+                      aria-label="Preview zoom"
+                      value={magnification}
+                      onChange={(e) => magnify(+e.target.value)}
+                    >
+                      {[1, 1.5, 2, 3].map((v) => (
+                        <option key={v} value={v}>
+                          {v === 1 ? "Fit" : `${v * 100}%`}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Aspect ratio"
+                      value={t.ratio}
+                      onChange={(e) =>
+                        edit(
+                          (_, __, t) =>
+                            (t.ratio = e.target.value as Timeline["ratio"]),
+                        )
+                      }
+                    >
+                      {Object.keys(sizes).map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                    <button
+                      title="Universal Framing"
+                      disabled={
+                        !!busy ||
+                        p.locks?.includes("Sequence") ||
+                        p.locks?.includes("Format")
+                      }
+                      onClick={() => openModal("Universal Framing")}
+                    >
+                      Adapt
+                    </button>
+                    <button
+                      title="Focus mode (F)"
+                      aria-pressed={focus}
+                      onClick={fullscreen}
+                    >
+                      {focus ? <Minimize2 /> : <Maximize2 />}
+                    </button>
+                  </header>
+                  <Stage
+                    ratio={t.ratio}
+                    zoom={magnification}
+                    guides={layout.guides}
+                  >
+                    {mode === "Audio only" ? (
+                      <div
+                        aria-label="Audio-only review"
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          background: "#090b12",
+                          display: "grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        Audio only · {clock(frame)}
+                      </div>
+                    ) : proxy.src ? (
+                      <img
+                        src={proxy.src}
+                        alt={`Proxy frame ${frame}`}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "contain",
+                        }}
+                      />
+                    ) : (
+                      <>
                         <div
-                          key={i}
-                          data-lane={i + 2}
                           style={{
                             position: "absolute",
                             inset: 0,
-                            pointerEvents: "none",
-                            ...styleAt(shot.keys, local, opacity),
-                            filter: shot.grade
-                              ? `url(#lane-grade-${i})`
-                              : undefined,
-                            ...maskAt(
-                              settings,
-                              shot,
-                              local,
-                              sizes[t.ratio][0],
-                              sizes[t.ratio][1],
-                            ).style,
+                            ...(c.keys?.length ? styleAt(c.keys, local) : {}),
+                            filter: c.grade ? "url(#primary-grade)" : undefined,
                           }}
                         >
-                          <GradeFilter
-                            grade={shot.grade}
-                            name={`lane-grade-${i}`}
-                          />
-                          {shot.media ? (
+                          <GradeFilter grade={c.grade} name="primary-grade" />
+                          {c.media ? (
                             <Movie
-                              key={shot.media.key}
-                              media={shot.media}
+                              key={c.media.key}
+                              media={c.media}
                               frame={local}
                               ratio={t.ratio}
-                              play={play && !shot.timeMap}
+                              play={play && !c.timeMap}
                             />
                           ) : (
-                            <Frame
-                              s={shot.scene}
-                              f={local}
+                            <Live
+                              clipId={c.id}
+                              scene={s}
+                              frame={local}
                               ratio={t.ratio}
-                              width={t.ratio === "9:16" ? 540 : 1120}
-                            />
+                              playing={play}
+                              commit={change}
+                              locked={(which) => {
+                                const group =
+                                  which === "Actor" ? "Performance" : "Prop";
+                                return (
+                                  c.locks.includes(group) ||
+                                  !!p.locks?.includes(group)
+                                );
+                              }}
+                            >
+                              {(scene) => (
+                                <Frame
+                                  backend={prefs.renderer}
+                                  cut={{
+                                    clips: cs,
+                                    index,
+                                    output: outputFrame,
+                                  }}
+                                  s={
+                                    t.captions
+                                      ? { ...scene, caption: false }
+                                      : scene
+                                  }
+                                  f={local}
+                                  ratio={t.ratio}
+                                  width={t.ratio === "9:16" ? 540 : 1120}
+                                />
+                              )}
+                            </Live>
                           )}
                         </div>
-                      ),
+                        {layers(t.video, frame).map(
+                          ({
+                            i,
+                            shot,
+                            local,
+                            opacity,
+                            composite: settings,
+                          }) => (
+                            <div
+                              key={i}
+                              data-lane={i + 2}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                pointerEvents: "none",
+                                ...styleAt(shot.keys, local, opacity),
+                                filter: shot.grade
+                                  ? `url(#lane-grade-${i})`
+                                  : undefined,
+                                ...maskAt(
+                                  settings,
+                                  shot,
+                                  local,
+                                  sizes[t.ratio][0],
+                                  sizes[t.ratio][1],
+                                ).style,
+                              }}
+                            >
+                              <GradeFilter
+                                grade={shot.grade}
+                                name={`lane-grade-${i}`}
+                              />
+                              {shot.media ? (
+                                <Movie
+                                  key={shot.media.key}
+                                  media={shot.media}
+                                  frame={local}
+                                  ratio={t.ratio}
+                                  play={play && !shot.timeMap}
+                                />
+                              ) : (
+                                <Frame
+                                  s={shot.scene}
+                                  f={local}
+                                  ratio={t.ratio}
+                                  width={t.ratio === "9:16" ? 540 : 1120}
+                                />
+                              )}
+                            </div>
+                          ),
+                        )}
+                        {t.graphics?.length ? (
+                          <GraphicsLayer
+                            items={t.graphics}
+                            frame={frame}
+                            ratio={t.ratio}
+                          />
+                        ) : null}
+                        {t.captions && (
+                          <CaptionLayer
+                            data={t.captions}
+                            frame={frame}
+                            ratio={t.ratio}
+                          />
+                        )}
+                      </>
                     )}
-                    {t.graphics?.length ? (
-                      <GraphicsLayer
-                        items={t.graphics}
-                        frame={frame}
-                        ratio={t.ratio}
-                      />
-                    ) : null}
-                    {t.captions && (
-                      <CaptionLayer
-                        data={t.captions}
-                        frame={frame}
-                        ratio={t.ratio}
-                      />
-                    )}
-                  </>
-                )}
-              </Stage>
-              <header>
-                <button
-                  title="Go to frame (G)"
-                  onClick={() => openModal("Go to frame")}
-                >
-                  <code>
-                    {clock(frame)} <small>/ {clock(n)}</small>
-                  </code>
-                </button>
-                <div className="grow" />
-                <button title="Start" onClick={() => jump(0)}>
-                  <SkipBack />
-                </button>
-                <button title="Back one frame" onClick={() => jump(frame - 1)}>
-                  <ChevronLeft />
-                </button>
-                <button
-                  className="accent"
-                  title="Play / pause"
-                  onClick={toggle}
-                >
-                  {play ? <Pause /> : <Play />}
-                </button>
-                <button
-                  title="Advance one frame"
-                  onClick={() => jump(Math.min(n - 1, frame + 1))}
-                >
-                  <ChevronRight />
-                </button>
-                <div className="grow" />
-                <button
-                  title="Mute preview"
-                  disabled={mode !== "Normal"}
-                  onClick={() => M(!mute)}
-                >
-                  {silent ? <VolumeX /> : <Volume2 />}
-                </button>
-              </header>
-            </article>
-            <aside className="right" inert={!visible.inspector}>
-              {visible.inspector && workspace.handle("right")}
-              <header>
-                <button
-                  className={!agent ? "active" : ""}
-                  onClick={() => A(false)}
-                >
-                  <SlidersHorizontal />
-                  Inspector
-                </button>
-                <button
-                  className={agent ? "active" : ""}
-                  onClick={() => A(true)}
-                >
-                  <Sparkles />
-                  Video Agent
-                </button>
-              </header>
-              {agent ? (
-                <section>
-                  <h4>
-                    {prefs.adapter} · {prefs.mode}
-                  </h4>
-                  {p.chat.length > 0 && (
-                    <details>
-                      <summary>Recent conversation</summary>
-                      {p.chat.slice(-8).map((x, i) => (
-                        <p key={i}>{x}</p>
-                      ))}
-                    </details>
-                  )}
-                  <button onClick={() => select("Memory")}>
-                    Memory · {p.locks?.length ?? 0} project locks
-                  </button>
-                  <p>
-                    Selected · {s.title} / F{local}
-                  </p>
-                  <textarea
-                    rows={5}
-                    placeholder="Describe a character, a revision or the next scene…"
-                    disabled={!!activeAgent.current}
-                    aria-label="Video Agent request"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        ask();
-                      }
-                    }}
-                    value={prompt}
-                    onChange={(e) => Q(e.target.value)}
-                  />
-                  <div className="row">
+                  </Stage>
+                  <header>
                     <button
-                      onClick={() => {
-                        edit((_, __, ___, c) =>
-                          c.notes.push(`F${local} · ${prompt}`),
-                        );
-                        Q("");
-                      }}
-                      disabled={!prompt || !!busy}
+                      title="Go to frame (G)"
+                      onClick={() => openModal("Go to frame")}
                     >
-                      Save note
+                      <code>
+                        {clock(frame)} <small>/ {clock(n)}</small>
+                      </code>
+                    </button>
+                    <div className="grow" />
+                    <button title="Start" onClick={() => jump(0)}>
+                      <SkipBack />
                     </button>
                     <button
-                      disabled={
-                        !!busy ||
-                        !prompt.trim() ||
-                        prefs.mode === "Manual" ||
-                        !!t.plan
-                      }
-                      title="Break a goal into ordered tasks"
-                      onClick={() => ask(false, "plan")}
+                      title="Back one frame"
+                      onClick={() => jump(frame - 1)}
                     >
-                      Plan
+                      <ChevronLeft />
                     </button>
                     <button
                       className="accent"
-                      onClick={() => ask()}
-                      disabled={
-                        !!busy || !prompt.trim() || prefs.mode === "Manual"
-                      }
+                      title="Play / pause"
+                      onClick={toggle}
                     >
-                      Send <ArrowUp />
+                      {play ? <Pause /> : <Play />}
                     </button>
-                  </div>
-                  {t.plan && (
-                    <>
+                    <button
+                      title="Advance one frame"
+                      onClick={() => jump(Math.min(n - 1, frame + 1))}
+                    >
+                      <ChevronRight />
+                    </button>
+                    <div className="grow" />
+                    <button
+                      title="Mute preview"
+                      disabled={mode !== "Normal"}
+                      onClick={() => M(!mute)}
+                    >
+                      {silent ? <VolumeX /> : <Volume2 />}
+                    </button>
+                  </header>
+                </article>
+                <aside className="right" inert={!visible.inspector}>
+                  {visible.inspector && workspace.handle("right")}
+                  <header>
+                    <button
+                      className={!agent ? "active" : ""}
+                      onClick={() => A(false)}
+                    >
+                      <SlidersHorizontal />
+                      Inspector
+                    </button>
+                    <button
+                      className={agent ? "active" : ""}
+                      onClick={() => A(true)}
+                    >
+                      <Sparkles />
+                      Video Agent
+                    </button>
+                  </header>
+                  {agent ? (
+                    <section>
                       <h4>
-                        Plan · {t.plan.results.length}/{t.plan.tasks.length}
+                        {prefs.adapter} · {prefs.mode}
                       </h4>
-                      <p>{t.plan.goal}</p>
-                      <progress
-                        aria-label="Completed plan tasks"
-                        max={t.plan.tasks.length}
-                        value={t.plan.results.length}
-                        style={{ width: "100%" }}
-                      />
-                      <ol className="task-list">
-                        {t.plan.tasks.map((task, i) => (
-                          <li
-                            key={i}
-                            className={i < t.plan!.results.length ? "done" : ""}
-                          >
-                            <strong>{task.action}</strong> · {task.instruction}
-                            <small>{t.plan!.results[i]}</small>
-                          </li>
-                        ))}
-                      </ol>
-                      {t.plan.results.length < t.plan.tasks.length &&
-                        (t.plan.anchor === c.id ? (
-                          <button
-                            className="accent"
-                            disabled={
-                              !!busy || !!draft || prefs.mode === "Manual"
-                            }
-                            onClick={() => ask(false, "step")}
-                          >
-                            {prefs.mode === "Autonomous"
-                              ? "Resume plan"
-                              : "Run next step"}
-                          </button>
-                        ) : (
-                          <button
-                            disabled={!!busy}
-                            onClick={() => {
-                              const i = cs.findIndex(
-                                (a) => a.id === t.plan!.anchor,
-                              );
-                              if (i >= 0) choose(i);
-                              else
-                                S(
-                                  "Anchor shot was removed. Clear the plan and replan.",
-                                );
-                            }}
-                          >
-                            Select plan shot
-                          </button>
-                        ))}
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          edit((_, __, t) => {
-                            delete t.plan;
-                          })
-                        }
-                      >
-                        Clear plan
+                      {p.chat.length > 0 && (
+                        <details>
+                          <summary>Recent conversation</summary>
+                          {p.chat.slice(-8).map((x, i) => (
+                            <p key={i}>{x}</p>
+                          ))}
+                        </details>
+                      )}
+                      <button onClick={() => select("Memory")}>
+                        Memory · {p.locks?.length ?? 0} project locks
                       </button>
-                    </>
-                  )}
-                  {activeAgent.current && (
-                    <>
-                      <progress
-                        aria-label="Waiting for Video Agent"
-                        style={{ width: "100%", accentColor: "var(--lime)" }}
+                      <p>
+                        Selected · {s.title} / F{local}
+                      </p>
+                      <textarea
+                        rows={5}
+                        placeholder="Describe a character, a revision or the next scene…"
+                        disabled={!!activeAgent.current}
+                        aria-label="Video Agent request"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                            e.preventDefault();
+                            ask();
+                          }
+                        }}
+                        value={prompt}
+                        onChange={(e) => Q(e.target.value)}
                       />
-                      <pre style={{ maxHeight: 200, overflow: "auto" }}>
-                        {output}
-                      </pre>
-                      <button onClick={stopAgent}>Cancel request</button>
-                    </>
-                  )}
-                  <small role="status">
-                    {draft ? `Proposal ready · ${draft.summary}` : ""}
-                  </small>
-                  {draft && (
-                    <>
-                      <p>{draft.data.message}</p>
-                      <pre>
-                        {JSON.stringify(
-                          { ...draft.data, message: undefined },
-                          null,
-                          2,
-                        )}
-                      </pre>
-                      <button className="accent" onClick={() => accept(draft)}>
-                        Apply proposal
-                      </button>
-                      <button onClick={() => R(null)}>Discard</button>
-                    </>
-                  )}
-                </section>
-              ) : (
-                <section key={c.id}>
-                  <button
-                    disabled={!!busy}
-                    onClick={() => openModal("Component Locks")}
-                  >
-                    Component Locks
-                  </button>
-                  {(Object.keys(groups) as Group[]).map((g) => {
-                    if (
-                      c.media &&
-                      g !== "Timing" &&
-                      g !== "Audio" &&
-                      g !== "Story"
-                    )
-                      return null;
-                    const inherited = p.locks?.includes(g);
-                    const locked = c.locks.includes(g) || inherited;
-                    return (
-                      <details
-                        key={g}
-                        open={["Story", "Timing", "Character"].includes(g)}
-                      >
-                        <summary>
-                          {g}
-                          <button
-                            disabled={inherited}
-                            title={
-                              inherited
-                                ? "Unlock in Memory"
-                                : locked
-                                  ? "Unlock"
-                                  : "Lock"
-                            }
-                            onClick={(e) => {
-                              e.preventDefault();
-                              edit((_, __, ___, c) => {
-                                c.locks = locked
-                                  ? c.locks.filter((k) => k !== g)
-                                  : [...c.locks, g];
-                              });
-                            }}
-                          >
-                            {locked ? <Lock /> : <Unlock />}
-                          </button>
-                        </summary>
-                        <fieldset disabled={locked}>
-                          {g === "Timing" && !c.media && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Seamless Continuation")}
-                            >
-                              Seamless Continuation
-                            </button>
-                          )}
-                          {g === "Timing" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Precision Timing")}
-                            >
-                              Precision Timing
-                            </button>
-                          )}
-                          {g === "Camera" && !c.media && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Continuous Cinema")}
-                            >
-                              Continuous Cinema
-                            </button>
-                          )}
-                          {g === "Environment" && !c.media && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("World Continuity")}
-                            >
-                              World Continuity
-                            </button>
-                          )}
-                          {g === "Environment" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("World Builder")}
-                            >
-                              World Builder
-                            </button>
-                          )}
-                          {studios
-                            .filter((x) => x.group === g && !c.media)
-                            .map((x) => (
-                              <button
-                                key={x.name}
-                                disabled={!!busy}
-                                onClick={() => openModal(x.name)}
+                      <div className="row">
+                        <button
+                          onClick={() => {
+                            edit((_, __, ___, c) =>
+                              c.notes.push(`F${local} · ${prompt}`),
+                            );
+                            Q("");
+                          }}
+                          disabled={!prompt || !!busy}
+                        >
+                          Save note
+                        </button>
+                        <button
+                          disabled={
+                            !!busy ||
+                            !prompt.trim() ||
+                            prefs.mode === "Manual" ||
+                            !!t.plan
+                          }
+                          title="Break a goal into ordered tasks"
+                          onClick={() => ask("plan")}
+                        >
+                          Plan
+                        </button>
+                        <button
+                          className="accent"
+                          onClick={() => ask()}
+                          disabled={
+                            !!busy || !prompt.trim() || prefs.mode === "Manual"
+                          }
+                        >
+                          Send <ArrowUp />
+                        </button>
+                      </div>
+                      {t.plan && (
+                        <>
+                          <h4>
+                            Plan · {t.plan.results.length}/{t.plan.tasks.length}
+                          </h4>
+                          <p>{t.plan.goal}</p>
+                          <progress
+                            aria-label="Completed plan tasks"
+                            max={t.plan.tasks.length}
+                            value={t.plan.results.length}
+                            style={{ width: "100%" }}
+                          />
+                          <ol className="task-list">
+                            {t.plan.tasks.map((task, i) => (
+                              <li
+                                key={i}
+                                className={
+                                  i < t.plan!.results.length ? "done" : ""
+                                }
                               >
-                                {x.name}
+                                <strong>{task.action}</strong> ·{" "}
+                                {task.instruction}
+                                <small>{t.plan!.results[i]}</small>
+                              </li>
+                            ))}
+                          </ol>
+                          {t.plan.results.length < t.plan.tasks.length &&
+                            (t.plan.anchor === c.id ? (
+                              <button
+                                className="accent"
+                                disabled={
+                                  !!busy || !!draft || prefs.mode === "Manual"
+                                }
+                                onClick={() => ask("step")}
+                              >
+                                {prefs.mode === "Autonomous"
+                                  ? "Resume plan"
+                                  : "Run next step"}
+                              </button>
+                            ) : (
+                              <button
+                                disabled={!!busy}
+                                onClick={() => {
+                                  const i = cs.findIndex(
+                                    (a) => a.id === t.plan!.anchor,
+                                  );
+                                  if (i >= 0) choose(i);
+                                  else
+                                    S(
+                                      "Anchor shot was removed. Clear the plan and replan.",
+                                    );
+                                }}
+                              >
+                                Select plan shot
                               </button>
                             ))}
-                          {g === "Performance" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Speech Intelligence")}
-                            >
-                              Speech Intelligence
-                            </button>
-                          )}
-                          {g === "Performance" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Acting Studio")}
-                            >
-                              Acting Studio
-                            </button>
-                          )}
-                          {g === "Performance" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Motion Studio")}
-                            >
-                              Motion Studio
-                            </button>
-                          )}
-                          {g === "Performance" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Expression Studio")}
-                            >
-                              Expression Studio
-                            </button>
-                          )}
-                          {g === "Performance" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Rig Studio")}
-                            >
-                              Rig Studio
-                            </button>
-                          )}
-                          {g === "Character" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Wardrobe Studio")}
-                            >
-                              Wardrobe Studio
-                            </button>
-                          )}
-                          {g === "Character" && (
-                            <button
-                              disabled={!!busy}
-                              onClick={() => openModal("Character Studio")}
-                            >
-                              Character Studio
-                            </button>
-                          )}
-                          {groups[g]
-                            .filter(
-                              (k) =>
-                                k !== "sourceSpan" &&
-                                !Object.hasOwn(anatomy, k) &&
-                                !Object.hasOwn(rig, k) &&
-                                !Object.hasOwn(expression, k) &&
-                                !Object.hasOwn(motion, k) &&
-                                !Object.hasOwn(behavior, k) &&
-                                !k.startsWith("flight") &&
-                                !customFields.has(k),
-                            )
-                            .filter(
-                              (k) =>
-                                !c.media || k === "volume" || k === "title",
-                            )
-                            .map(field)}
-                          {g === "Timing" &&
-                            (["start", "end"] as const).map((k) => (
-                              <label key={k + c[k]}>
-                                {k === "start" ? "Trim in" : "Out excl."}
-                                <input
-                                  type="number"
-                                  defaultValue={c[k]}
-                                  onBlur={(e) => {
-                                    const v = +e.target.value;
-                                    if (v !== c[k])
-                                      edit(
-                                        (_, __, ___, c) =>
-                                          revise(
-                                            c,
-                                            {},
-                                            "Trim",
-                                            k === "start"
-                                              ? [v, c.end]
-                                              : [c.start, v],
-                                          ),
-                                        offset,
-                                      );
-                                  }}
-                                />
-                              </label>
-                            ))}
-                        </fieldset>
-                      </details>
-                    );
-                  })}
-                </section>
-              )}
-            </aside>
-          </main>
-          <footer className={visible.compact ? "compact" : ""}>
-            {!visible.compact && workspace.handle("bottom")}
-            <header>
-              <select
-                aria-label="Timeline"
-                value={ti}
-                onChange={(e) => {
-                  T(+e.target.value);
-                  jump(0);
-                }}
-              >
-                {p.timelines.map((v, i) => (
-                  <option key={i} value={i}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                title="New timeline"
-                disabled={p.locks?.includes("Sequence")}
-                onClick={() => D("Timeline")}
-              >
-                <Plus />
-              </button>
-              <button
-                title="Sequence Manager"
-                disabled={!!busy}
-                onClick={() => openModal("Sequence Manager")}
-              >
-                Sequences
-              </button>
-              <button
-                title="Timeline Pro"
-                disabled={!!busy}
-                onClick={() => openModal("Timeline Pro")}
-              >
-                V{1 + (t.video?.length ?? 0)} · A{t.tracks?.length ?? 0}
-              </button>
-              <button
-                title="Precision Editing"
-                disabled={!!busy}
-                onClick={() => openModal("Precision Editing")}
-              >
-                Trim
-              </button>
-              <button
-                title="Keyframe Studio"
-                disabled={
-                  !!busy ||
-                  c.locks.includes("Camera") ||
-                  p.locks?.includes("Camera")
-                }
-                onClick={() => openModal("Keyframe Studio")}
-              >
-                Keys
-              </button>
-              <button
-                disabled={
-                  !!busy ||
-                  c.locks.includes("Timing") ||
-                  p.locks?.includes("Timing")
-                }
-                title="Speed Studio"
-                onClick={() => openModal("Speed Studio")}
-              >
-                Speed
-              </button>
-              <i />
-              <button
-                title="Move left"
-                disabled={!index}
-                onClick={() => move(index, index - 1)}
-              >
-                <ChevronLeft />
-              </button>
-              <button
-                title="Move right"
-                disabled={index === cs.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                <ChevronRight />
-              </button>
-              <button title="Split at playhead" onClick={cut}>
-                <Scissors />
-                Split
-              </button>
-              <button title="Duplicate" onClick={duplicate}>
-                <Copy />
-              </button>
-              <button
-                title="Remove"
-                disabled={cs.length === 1}
-                onClick={() =>
-                  edit((_, __, t) => t.clips.splice(index, 1), offset)
-                }
-              >
-                <Trash2 />
-              </button>
-              <div className="grow" />
-              <small>
-                {cs.length} shots · {n} frames · 30 FPS
-              </small>
-              <button
-                title="Zoom out timeline"
-                disabled={layout.zoom === 1}
-                onClick={() => scaleTimeline(0.5)}
-              >
-                <ZoomOut />
-              </button>
-              <button title="Fit timeline" onClick={() => update({ zoom: 1 })}>
-                {layout.zoom === 1 ? "Fit" : `${layout.zoom}×`}
-              </button>
-              <button
-                title="Zoom in timeline"
-                disabled={layout.zoom === 32}
-                onClick={() => scaleTimeline(2)}
-              >
-                <ZoomIn />
-              </button>
-              <button
-                title="Toggle compact timeline"
-                onClick={() => toggleDock("compact")}
-              >
-                {visible.compact ? <ChevronsUp /> : <ChevronsDown />}
-              </button>
-            </header>
-            <TimelineView frame={frame} n={n} zoom={layout.zoom}>
-              <input
-                aria-label="Playhead"
-                type="range"
-                min={0}
-                max={n - 1}
-                value={frame}
-                onChange={(e) => {
-                  proxy.seeking();
-                  jump(+e.target.value);
-                }}
-              />
-              <div className="strip">
-                {!!visibleShots.before && (
-                  <button
-                    style={{ width: `${(100 * visibleShots.before) / n}%` }}
-                    onClick={() => choose(visibleShots.first - 1)}
+                          <button
+                            disabled={!!busy}
+                            onClick={() =>
+                              edit((_, __, t) => {
+                                delete t.plan;
+                              })
+                            }
+                          >
+                            Clear plan
+                          </button>
+                        </>
+                      )}
+                      {activeAgent.current && (
+                        <>
+                          <progress
+                            aria-label="Waiting for Video Agent"
+                            style={{
+                              width: "100%",
+                              accentColor: "var(--lime)",
+                            }}
+                          />
+                          <pre style={{ maxHeight: 200, overflow: "auto" }}>
+                            {output}
+                          </pre>
+                          <button onClick={stopAgent}>Cancel request</button>
+                        </>
+                      )}
+                      <small role="status">
+                        {draft ? `Proposal ready · ${draft.summary}` : ""}
+                      </small>
+                      {draft && (
+                        <>
+                          <p>{draft.data.message}</p>
+                          <pre>
+                            {JSON.stringify(
+                              { ...draft.data, message: undefined },
+                              null,
+                              2,
+                            )}
+                          </pre>
+                          <button
+                            className="accent"
+                            onClick={() => accept(draft)}
+                          >
+                            Apply proposal
+                          </button>
+                          <button onClick={() => R(null)}>Discard</button>
+                        </>
+                      )}
+                    </section>
+                  ) : (
+                    <section key={c.id}>
+                      <button
+                        disabled={!!busy}
+                        onClick={() => openModal("Component Locks")}
+                      >
+                        Component Locks
+                      </button>
+                      {(Object.keys(groups) as Group[]).map((g) => {
+                        if (
+                          c.media &&
+                          g !== "Timing" &&
+                          g !== "Audio" &&
+                          g !== "Story"
+                        )
+                          return null;
+                        const inherited = p.locks?.includes(g);
+                        const locked = c.locks.includes(g) || inherited;
+                        return (
+                          <details
+                            key={g}
+                            open={["Story", "Timing", "Character"].includes(g)}
+                          >
+                            <summary>
+                              {g}
+                              <button
+                                disabled={inherited}
+                                title={
+                                  inherited
+                                    ? "Unlock in Memory"
+                                    : locked
+                                      ? "Unlock"
+                                      : "Lock"
+                                }
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  edit((_, __, ___, c) => {
+                                    c.locks = locked
+                                      ? c.locks.filter((k) => k !== g)
+                                      : [...c.locks, g];
+                                  });
+                                }}
+                              >
+                                {locked ? <Lock /> : <Unlock />}
+                              </button>
+                            </summary>
+                            <fieldset disabled={locked}>
+                              {g === "Timing" && !c.media && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() =>
+                                    openModal("Seamless Continuation")
+                                  }
+                                >
+                                  Seamless Continuation
+                                </button>
+                              )}
+                              {g === "Timing" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Precision Timing")}
+                                >
+                                  Precision Timing
+                                </button>
+                              )}
+                              {g === "Camera" && !c.media && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Continuous Cinema")}
+                                >
+                                  Continuous Cinema
+                                </button>
+                              )}
+                              {g === "Environment" && !c.media && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("World Continuity")}
+                                >
+                                  World Continuity
+                                </button>
+                              )}
+                              {g === "Environment" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("World Builder")}
+                                >
+                                  World Builder
+                                </button>
+                              )}
+                              {studios
+                                .filter((x) => x.group === g && !c.media)
+                                .map((x) => (
+                                  <button
+                                    key={x.name}
+                                    disabled={!!busy}
+                                    onClick={() => openModal(x.name)}
+                                  >
+                                    {x.name}
+                                  </button>
+                                ))}
+                              {g === "Performance" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() =>
+                                    openModal("Speech Intelligence")
+                                  }
+                                >
+                                  Speech Intelligence
+                                </button>
+                              )}
+                              {g === "Performance" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Acting Studio")}
+                                >
+                                  Acting Studio
+                                </button>
+                              )}
+                              {g === "Performance" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Motion Studio")}
+                                >
+                                  Motion Studio
+                                </button>
+                              )}
+                              {g === "Performance" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Expression Studio")}
+                                >
+                                  Expression Studio
+                                </button>
+                              )}
+                              {g === "Performance" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Rig Studio")}
+                                >
+                                  Rig Studio
+                                </button>
+                              )}
+                              {g === "Character" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Wardrobe Studio")}
+                                >
+                                  Wardrobe Studio
+                                </button>
+                              )}
+                              {g === "Character" && (
+                                <button
+                                  disabled={!!busy}
+                                  onClick={() => openModal("Character Studio")}
+                                >
+                                  Character Studio
+                                </button>
+                              )}
+                              {groups[g]
+                                .filter(
+                                  (k) =>
+                                    k !== "sourceSpan" &&
+                                    !Object.hasOwn(anatomy, k) &&
+                                    !Object.hasOwn(rig, k) &&
+                                    !Object.hasOwn(expression, k) &&
+                                    !Object.hasOwn(motion, k) &&
+                                    !Object.hasOwn(behavior, k) &&
+                                    !k.startsWith("flight") &&
+                                    !customFields.has(k),
+                                )
+                                .filter(
+                                  (k) =>
+                                    !c.media || k === "volume" || k === "title",
+                                )
+                                .map(field)}
+                              {g === "Timing" &&
+                                (["start", "end"] as const).map((k) => (
+                                  <label key={k + c[k]}>
+                                    {k === "start" ? "Trim in" : "Out excl."}
+                                    <input
+                                      type="number"
+                                      defaultValue={c[k]}
+                                      onBlur={(e) => {
+                                        const v = +e.target.value;
+                                        if (v !== c[k])
+                                          edit(
+                                            (_, __, ___, c) =>
+                                              revise(
+                                                c,
+                                                {},
+                                                "Trim",
+                                                k === "start"
+                                                  ? [v, c.end]
+                                                  : [c.start, v],
+                                              ),
+                                            offset,
+                                          );
+                                      }}
+                                    />
+                                  </label>
+                                ))}
+                            </fieldset>
+                          </details>
+                        );
+                      })}
+                    </section>
+                  )}
+                </aside>
+              </main>
+              <footer className={visible.compact ? "compact" : ""}>
+                {!visible.compact && workspace.handle("bottom")}
+                <header>
+                  <select
+                    aria-label="Timeline"
+                    value={ti}
+                    onChange={(e) => {
+                      T(+e.target.value);
+                      jump(0);
+                    }}
                   >
-                    Earlier · {visibleShots.first}
-                  </button>
-                )}
-                {visibleShots.items.map(({ a, i }) => (
+                    {p.timelines.map((v, i) => (
+                      <option key={i} value={i}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
                   <button
-                    draggable
-                    onDragStart={() => (drag.current = i)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => move(drag.current, i)}
-                    key={a.id}
-                    style={{ width: `${(100 * length(a)) / n}%` }}
-                    className={index === i ? "chosen" : ""}
-                    onClick={() => choose(i)}
+                    title="New timeline"
+                    disabled={p.locks?.includes("Sequence")}
+                    onClick={() => D("Timeline")}
                   >
-                    <Frame media={a.media} s={a.scene} f={a.start} />
-                    <span>
-                      {a.scene.title}
-                      <small>{(length(a) / 30).toFixed(2)}s</small>
-                    </span>
+                    <Plus />
                   </button>
-                ))}
-                {!!visibleShots.after && (
                   <button
-                    style={{ width: `${(100 * visibleShots.after) / n}%` }}
-                    onClick={() => choose(visibleShots.last + 1)}
+                    title="Sequence Manager"
+                    disabled={!!busy}
+                    onClick={() => openModal("Sequence Manager")}
                   >
-                    Later · {cs.length - visibleShots.last - 1}
+                    Sequences
                   </button>
-                )}
-              </div>
-              <div className="strip audio">
-                {!!visibleShots.before && (
                   <button
-                    style={{ width: `${(100 * visibleShots.before) / n}%` }}
-                    onClick={() => choose(visibleShots.first - 1)}
+                    title="Timeline Pro"
+                    disabled={!!busy}
+                    onClick={() => openModal("Timeline Pro")}
                   >
-                    Earlier
+                    V{1 + (t.video?.length ?? 0)} · A{t.tracks?.length ?? 0}
                   </button>
-                )}
-                {visibleShots.items.map(({ a, i }) => (
                   <button
-                    key={a.id}
-                    style={{ width: `${(100 * length(a)) / n}%` }}
-                    onClick={() => choose(i)}
+                    title="Precision Editing"
+                    disabled={!!busy}
+                    onClick={() => openModal("Precision Editing")}
                   >
-                    <Volume2 />
-                    {a.media ? "Source" : a.scene.setting} ·{" "}
-                    {Math.round(a.scene.volume * 100)}%
+                    Trim
                   </button>
-                ))}
-                {!!visibleShots.after && (
                   <button
-                    style={{ width: `${(100 * visibleShots.after) / n}%` }}
-                    onClick={() => choose(visibleShots.last + 1)}
+                    title="Keyframe Studio"
+                    disabled={
+                      !!busy ||
+                      c.locks.includes("Camera") ||
+                      p.locks?.includes("Camera")
+                    }
+                    onClick={() => openModal("Keyframe Studio")}
                   >
-                    Later
+                    Keys
                   </button>
-                )}
-              </div>
-              <b style={{ left: `${(frame / n) * 100}%` }} />
-            </TimelineView>
-          </footer>
+                  <button
+                    disabled={
+                      !!busy ||
+                      c.locks.includes("Timing") ||
+                      p.locks?.includes("Timing")
+                    }
+                    title="Speed Studio"
+                    onClick={() => openModal("Speed Studio")}
+                  >
+                    Speed
+                  </button>
+                  <i />
+                  <button
+                    title="Move left"
+                    disabled={!index}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <button
+                    title="Move right"
+                    disabled={index === cs.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    <ChevronRight />
+                  </button>
+                  <button title="Split at playhead" onClick={cut}>
+                    <Scissors />
+                    Split
+                  </button>
+                  <button title="Duplicate" onClick={duplicate}>
+                    <Copy />
+                  </button>
+                  <button
+                    title="Remove"
+                    disabled={cs.length === 1}
+                    onClick={() =>
+                      edit((_, __, t) => t.clips.splice(index, 1), offset)
+                    }
+                  >
+                    <Trash2 />
+                  </button>
+                  <div className="grow" />
+                  <small>
+                    {cs.length} shots · {n} frames · 30 FPS
+                  </small>
+                  <button
+                    title="Zoom out timeline"
+                    disabled={layout.zoom === 1}
+                    onClick={() => scaleTimeline(0.5)}
+                  >
+                    <ZoomOut />
+                  </button>
+                  <button
+                    title="Fit timeline"
+                    onClick={() => update({ zoom: 1 })}
+                  >
+                    {layout.zoom === 1 ? "Fit" : `${layout.zoom}×`}
+                  </button>
+                  <button
+                    title="Zoom in timeline"
+                    disabled={layout.zoom === 32}
+                    onClick={() => scaleTimeline(2)}
+                  >
+                    <ZoomIn />
+                  </button>
+                  <button
+                    title="Toggle compact timeline"
+                    onClick={() => toggleDock("compact")}
+                  >
+                    {visible.compact ? <ChevronsUp /> : <ChevronsDown />}
+                  </button>
+                </header>
+                <TimelineView frame={frame} n={n} zoom={layout.zoom}>
+                  <input
+                    aria-label="Playhead"
+                    type="range"
+                    min={0}
+                    max={n - 1}
+                    value={frame}
+                    onChange={(e) => {
+                      proxy.seeking();
+                      jump(+e.target.value);
+                    }}
+                  />
+                  <div className="strip">
+                    {!!visibleShots.before && (
+                      <button
+                        style={{ width: `${(100 * visibleShots.before) / n}%` }}
+                        onClick={() => choose(visibleShots.first - 1)}
+                      >
+                        Earlier · {visibleShots.first}
+                      </button>
+                    )}
+                    {visibleShots.items.map(({ a, i }) => (
+                      <button
+                        draggable
+                        onDragStart={() => (drag.current = i)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => move(drag.current, i)}
+                        key={a.id}
+                        style={{ width: `${(100 * length(a)) / n}%` }}
+                        className={index === i ? "chosen" : ""}
+                        onClick={() => choose(i)}
+                      >
+                        <Frame media={a.media} s={a.scene} f={a.start} />
+                        <span>
+                          {a.scene.title}
+                          <small>{(length(a) / 30).toFixed(2)}s</small>
+                        </span>
+                      </button>
+                    ))}
+                    {!!visibleShots.after && (
+                      <button
+                        style={{ width: `${(100 * visibleShots.after) / n}%` }}
+                        onClick={() => choose(visibleShots.last + 1)}
+                      >
+                        Later · {cs.length - visibleShots.last - 1}
+                      </button>
+                    )}
+                  </div>
+                  <div className="strip audio">
+                    {!!visibleShots.before && (
+                      <button
+                        style={{ width: `${(100 * visibleShots.before) / n}%` }}
+                        onClick={() => choose(visibleShots.first - 1)}
+                      >
+                        Earlier
+                      </button>
+                    )}
+                    {visibleShots.items.map(({ a, i }) => (
+                      <button
+                        key={a.id}
+                        style={{ width: `${(100 * length(a)) / n}%` }}
+                        onClick={() => choose(i)}
+                      >
+                        <Volume2 />
+                        {a.media ? "Source" : a.scene.setting} ·{" "}
+                        {Math.round(a.scene.volume * 100)}%
+                      </button>
+                    ))}
+                    {!!visibleShots.after && (
+                      <button
+                        style={{ width: `${(100 * visibleShots.after) / n}%` }}
+                        onClick={() => choose(visibleShots.last + 1)}
+                      >
+                        Later
+                      </button>
+                    )}
+                  </div>
+                  <b style={{ left: `${(frame / n) * 100}%` }} />
+                </TimelineView>
+              </footer>
+            </>
+          )}
         </>
       )}
       {(status || busy) && (
@@ -3393,7 +3532,7 @@ function Studio({
                 if (
                   edit(
                     (_, __, t) => t.clips.splice(index + 1, 0, shot),
-                    offset + length(c),
+                    n ? offset + length(c) : 0,
                   )
                 )
                   D("");
@@ -3687,15 +3826,10 @@ function Studio({
                 const form = new FormData(e.currentTarget);
                 const name = String(form.get("name")).trim();
                 if (!name) return;
-                const next = project(name);
-                next.timelines[0].ratio = form.get(
-                  "ratio",
-                ) as Timeline["ratio"];
-                next.timelines[0].clips[0].scene = {
-                  ...defaults,
-                  title: "Shot 01",
-                  prompt: "",
-                };
+                const next = blankProject(
+                  name,
+                  form.get("ratio") as Timeline["ratio"],
+                );
                 createProject(next);
               }}
             >
@@ -3772,129 +3906,16 @@ function Studio({
               }
             />
           ) : modal === "Settings" ? (
-            <>
-              <HardwarePanel
-                activate={(renderer) => settings({ ...prefs, renderer })}
-              />
-              <details>
-                <summary>MCP Platform</summary>
-                <p>
-                  Node 22+ · share only the Scenes folder with your external
-                  agent. Import returned .vascene files as new projects.
-                </p>
-                <button
-                  onClick={async (e) => {
-                    const target = e.currentTarget
-                      .nextElementSibling as HTMLTextAreaElement;
-                    try {
-                      target.value = await invoke<string>("mcp_config");
-                      target.select();
-                    } catch (e) {
-                      target.value = String(e);
-                    }
-                  }}
-                >
-                  Prepare MCP server
-                </button>
-                <textarea aria-label="MCP configuration" readOnly rows={5} />
-              </details>
-              <details>
-                <summary>Engine SDK · API 1</summary>
-                {engines.list().map((a) => (
-                  <p key={a.id}>
-                    {a.kind} · {a.id} · {a.name}
-                  </p>
-                ))}
-              </details>
-              <label>
-                Display name
-                <input
-                  maxLength={40}
-                  defaultValue={
-                    localStorage.getItem("studio.creatorName") ?? ""
-                  }
-                  placeholder="Optional"
-                  onChange={(e) =>
-                    localStorage.setItem("studio.creatorName", e.target.value)
-                  }
-                />
-              </label>
-              <p>
-                Use a trusted CLI executable with existing authentication.
-                Prompts and scene context are passed on stdin. Program and model
-                are remembered per adapter. For a custom CLI choose stdin.
-              </p>
-              {Object.entries(prefs).map(([k, v]) => {
-                const options =
-                  k === "renderer"
-                    ? ["Skia Auto", "Skia CPU", "Canvas"]
-                    : k === "adapter"
-                      ? ["opencode", "codex", "claude", "gemini", "stdin"]
-                      : k === "mode"
-                        ? ["Manual", "Assisted", "Autonomous"]
-                        : k === "retention"
-                          ? ["25", "100", "250", "500"]
-                          : k === "muted" || k === "resume"
-                            ? ["On", "Off"]
-                            : null;
-                const update = (val: string) => {
-                  const next = {
-                    ...prefs,
-                    [k]: val,
-                    ...(k === "adapter" ? { program: val } : {}),
-                  };
-                  settings(next);
-                };
-                return (
-                  <label key={k}>
-                    {k === "retention"
-                      ? "Autosaves kept"
-                      : k === "muted"
-                        ? "Start muted"
-                        : k === "resume"
-                          ? "Resume timeline"
-                          : k}
-                    {options ? (
-                      <select
-                        value={v}
-                        onChange={(e) => update(e.target.value)}
-                      >
-                        {options.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        value={v}
-                        onChange={(e) => update(e.target.value)}
-                      />
-                    )}
-                  </label>
-                );
-              })}
-              <button
-                onClick={() => {
-                  D("");
-                  ask(true);
-                }}
-              >
-                Test CLI version
-              </button>
-              <button
-                onClick={() => {
-                  localStorage.removeItem("agentProfiles");
-                  localStorage.studioSettings =
-                    JSON.stringify(defaultsForSettings);
-                  config(defaultsForSettings);
-                }}
-              >
-                Reset settings
-              </button>
-              <small>
-                Named versions are kept separately. Autosave retention applies
-                on the next save. Startup options apply when reopening.
-              </small>
-            </>
+            <SettingsPage
+              prefs={prefs}
+              settings={settings}
+              reset={() => {
+                localStorage.removeItem("agentProfiles");
+                localStorage.studioSettings =
+                  JSON.stringify(defaultsForSettings);
+                config(defaultsForSettings);
+              }}
+            />
           ) : modal === "Export" ? (
             <>
               <p>
@@ -4136,7 +4157,7 @@ function Studio({
                       name = String(data.get("name")).trim();
                     if (!name) return;
                     if (modal === "Projects") {
-                      void createProject(project(name));
+                      void createProject(blankProject(name));
                     } else {
                       if (
                         !edit(
@@ -4152,7 +4173,7 @@ function Studio({
                                     name,
                                     ratio: t.ratio,
                                     script: "",
-                                    clips: [clip(defaults)],
+                                    clips: [],
                                   },
                             ),
                           0,

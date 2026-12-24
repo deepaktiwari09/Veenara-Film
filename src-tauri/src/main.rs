@@ -315,6 +315,7 @@ fn main() {
             storage::read_revision,
             storage::save,
             agents::agent,
+            agents::opencode_models,
             agents::cancel_agent,
             put,
             save_stem,

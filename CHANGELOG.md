@@ -1,5 +1,7 @@
 # v0.95.0 — Windows Production
 
+- Start fresh libraries and manual projects empty. Add a full-window settings page, OpenCode model and variant selection and readable provider errors on nonzero CLI exits.
+
 - Bundle pinned Windows media tools, include the WebView2 bootstrapper and add timestamped signing and verification tooling.
 
 # v0.94.0 — Project Portability

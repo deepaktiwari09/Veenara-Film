@@ -133,41 +133,39 @@ const projectData = z.object({
             }),
           )
           .optional(),
-        clips: z
-          .array(
-            z
-              .object({
-                ...range,
-                nested: z.int().nonnegative().optional(),
-                grade: grade.optional(),
-                keys: curve.optional(),
-                timeMap: remap.optional(),
-                takes: z
-                  .array(
-                    z.object({
-                      id: z.uuid(),
-                      parent: z.uuid().optional(),
-                      name,
-                      scene: schema,
-                    }),
-                  )
-                  .optional(),
-                origins: z
-                  .partialRecord(z.union([group, z.literal("Clip")]), origin)
-                  .optional(),
-                memory: name.optional(),
-                id: z.uuid(),
-                media: media.optional(),
-                locks: z.array(group),
-                notes: z.array(name),
-                feedback: z.array(feedbackSchema).optional(),
-                versions: z.array(
-                  z.object({ ...range, note: name }).refine(validRange),
-                ),
-              })
-              .refine(validRange),
-          )
-          .min(1),
+        clips: z.array(
+          z
+            .object({
+              ...range,
+              nested: z.int().nonnegative().optional(),
+              grade: grade.optional(),
+              keys: curve.optional(),
+              timeMap: remap.optional(),
+              takes: z
+                .array(
+                  z.object({
+                    id: z.uuid(),
+                    parent: z.uuid().optional(),
+                    name,
+                    scene: schema,
+                  }),
+                )
+                .optional(),
+              origins: z
+                .partialRecord(z.union([group, z.literal("Clip")]), origin)
+                .optional(),
+              memory: name.optional(),
+              id: z.uuid(),
+              media: media.optional(),
+              locks: z.array(group),
+              notes: z.array(name),
+              feedback: z.array(feedbackSchema).optional(),
+              versions: z.array(
+                z.object({ ...range, note: name }).refine(validRange),
+              ),
+            })
+            .refine(validRange),
+        ),
       }),
     )
     .min(1),
@@ -187,7 +185,7 @@ const project = projectData.transform((p) => {
 });
 export const librarySchema = z.object({
   creator: profileSchema.optional(),
-  projects: z.array(project).min(1),
+  projects: z.array(project),
   global: projectData.shape.assets,
 });
 const header = z.object({

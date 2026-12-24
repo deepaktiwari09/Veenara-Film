@@ -19,13 +19,11 @@ const setup = z.strictObject({
   ratio: ratios,
   shots: z
     .array(
-      schema
-        .partial()
-        .extend({
-          title: text.max(80),
-          frames: schema.shape.frames,
-          script: text.max(4000),
-        }),
+      schema.partial().extend({
+        title: text.max(80),
+        frames: schema.shape.frames,
+        script: text.max(4000),
+      }),
     )
     .min(1)
     .max(50),
@@ -87,7 +85,7 @@ export function destination(p: Project, raw: string | null, legacy = 0) {
   const frame =
     timeline === index && Number.isSafeInteger(saved?.frame)
       ? Math.min(
-          total(p.timelines[timeline].clips) - 1,
+          Math.max(0, total(p.timelines[timeline].clips) - 1),
           Math.max(0, saved.frame),
         )
       : 0;

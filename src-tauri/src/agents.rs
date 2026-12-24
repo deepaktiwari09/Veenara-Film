@@ -48,6 +48,7 @@ fn launcher(program: &str) -> Command {
         }
         // npm shims are batch scripts. Launch known JS entry points with Node directly.
         let entry = match program {
+            "opencode" => Some("opencode-ai/bin/opencode"),
             "codex" => Some("@openai/codex/bin/codex.js"),
             "gemini" => Some("@google/gemini-cli/bundle/gemini.js"),
             "claude" => Some("@anthropic-ai/claude-code/cli.js"),
@@ -79,7 +80,7 @@ fn configure(c: &mut Command, adapter: &str, model: &str, probe: bool) -> Result
     }
     match adapter {
         "opencode" => {
-            c.args(["run", "--standalone", "--format", "json"]);
+            c.args(["run", "--format", "json"]);
         }
         "codex" => {
             c.args([
@@ -125,6 +126,7 @@ fn run(
     stop: Stop,
     stream: impl Fn(Vec<u8>) -> bool,
 ) -> ResultS<String> {
+    let version = c.get_args().any(|arg| arg == "--version");
     let timeout = Duration::from_secs(if prompt.is_empty() { 20 } else { 600 });
     c.stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -206,20 +208,93 @@ fn run(
         }
     };
     if !status.success() {
+        let structured = stdout.split(|&b| b == b'\n').rev().find_map(|line| {
+            let event = serde_json::from_slice::<serde_json::Value>(line).ok()?;
+            if !matches!(event["type"].as_str(), Some("error" | "turn.failed")) {
+                return None;
+            }
+            [
+                "/error/data/message",
+                "/error/message",
+                "/message",
+                "/error",
+            ]
+            .iter()
+            .find_map(|key| event.pointer(key)?.as_str().map(String::from))
+        });
+        let detail =
+            structured.unwrap_or_else(|| String::from_utf8_lossy(&stderr).trim().to_owned());
+        let detail = if detail.trim().is_empty() {
+            "No diagnostic returned. Check the provider sign-in and selected model in Settings."
+        } else {
+            detail.trim()
+        };
         return Err(format!(
             "CLI {status}: {}",
-            String::from_utf8_lossy(&stderr)
-                .trim()
-                .chars()
-                .take(1200)
-                .collect::<String>()
+            detail.chars().take(1200).collect::<String>()
         ));
     }
     writer
         .join()
         .map_err(|_| "CLI input interrupted")?
         .map_err(err)?;
+    if version && stdout.is_empty() && !stderr.is_empty() {
+        return Ok(String::from_utf8_lossy(&stderr).trim().to_string());
+    }
     String::from_utf8(stdout).map_err(err)
+}
+
+#[tauri::command]
+pub async fn opencode_models(app: tauri::AppHandle, program: String) -> ResultS<serde_json::Value> {
+    let dir = home(&app)?.join("agent");
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let query = |args: &[&str]| {
+            let mut c = launcher(program.trim());
+            c.current_dir(&dir).args(args);
+            run(c, String::new(), Stop::default(), |_| true)
+        };
+        let mut models = std::collections::BTreeMap::<String, Vec<String>>::new();
+        if let Ok(raw) = query(&["api", "get", "/api/model"]) {
+            if let Ok(response) = serde_json::from_str::<serde_json::Value>(&raw) {
+                for row in response
+                    .get("data")
+                    .unwrap_or(&response)
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                {
+                    if row["type"] != "chat" || row["enabled"] == false {
+                        continue;
+                    }
+                    if let (Some(provider), Some(id)) =
+                        (row["providerID"].as_str(), row["id"].as_str())
+                    {
+                        let variants = row["variants"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|v| v["id"].as_str().map(String::from))
+                            .collect();
+                        models.insert(format!("{provider}/{id}"), variants);
+                    }
+                }
+            }
+        }
+        if models.is_empty() {
+            for line in query(&["models"])?.lines().map(str::trim) {
+                if line.contains('/') && !line.contains(char::is_whitespace) {
+                    models.entry(line.to_owned()).or_default();
+                }
+            }
+        }
+        if models.is_empty() {
+            return Err("No OpenCode models found. Check your CLI and connected providers.".into());
+        }
+        Ok(serde_json::json!(models))
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]
@@ -259,6 +334,30 @@ pub async fn agent(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_provider_error_from_stdout_on_exit() {
+        const FLAG: &str = "STUDIO_FAILING_PROVIDER";
+        if std::env::var_os(FLAG).is_some() {
+            println!(
+                "{}",
+                r#"{"type":"error","error":{"type":"provider.no-route","message":"Model unavailable: studio-invalid/missing"}}"#
+            );
+            std::process::exit(1);
+        }
+        let mut c = Command::new(std::env::current_exe().unwrap());
+        c.args([
+            "--exact",
+            "agents::tests::reports_provider_error_from_stdout_on_exit",
+            "--nocapture",
+        ])
+        .env(FLAG, "1");
+        let message = run(c, String::new(), Stop::default(), |_| true).unwrap_err();
+        assert!(
+            message.contains("Model unavailable: studio-invalid/missing"),
+            "{message}"
+        );
+    }
 
     #[test]
     fn provider_flags_are_arguments_not_shell_strings() {
