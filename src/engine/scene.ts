@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parts } from "./castOptions";
+import { spaceSchema } from "./space";
 export const sizes = {
   "16:9": [1920, 1080],
   "9:16": [1080, 1920],
@@ -447,6 +448,7 @@ export const materials = {
   physicalMaterial: z.boolean().optional(),
 };
 export const schema = z.strictObject({
+  space: spaceSchema.optional(),
   sourceSpan: z.int().min(1).max(18000).optional(),
   ...lens,
   ...materials,

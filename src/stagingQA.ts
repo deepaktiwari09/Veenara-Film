@@ -16,7 +16,7 @@ export function stagingQA(t: Timeline): Report {
   let last = new Map<string, { x: number; y: number }>();
   for (const c of t.clips) {
     const s = c.scene;
-    if (c.media) {
+    if (c.media || s.space) {
       at += c.end - c.start;
       previous = "";
       last.clear();

@@ -87,6 +87,21 @@ export function skiaPainter(
     }
   }
   const painter: Painter = {
+    pixels(rgba) {
+      if (
+        !c.writePixels(
+          rgba,
+          w,
+          h,
+          0,
+          0,
+          k.AlphaType.Opaque,
+          k.ColorType.RGBA_8888,
+          k.ColorSpace.SRGB,
+        )
+      )
+        throw Error("Skia could not upload XYZ frame");
+    },
     save: () => {
       alphaStack.push(alpha);
       c.save();

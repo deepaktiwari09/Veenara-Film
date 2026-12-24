@@ -87,7 +87,7 @@ export async function visualQA(
           "15 identical composited frames. Confirm this hold is intentional.",
           f - 14,
         );
-      if (c.media) return;
+      if (c.media || c.scene.space) return;
       const local = sourceAt(c, c.start + f - offsets[index]),
         k = evaluate(c.keys, local),
         angle = (k.rotation * Math.PI) / 180;

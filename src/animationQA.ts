@@ -22,6 +22,7 @@ export function animationQA(t: Timeline): Report {
   let frames = 0,
     contacts = 0;
   for (const shot of observations(t)) {
+    if (shot.scene.space) continue;
     const s = shot.scene,
       seen = new Set<string>();
     const feet = new Map<number, { x: number; frame: number }>();

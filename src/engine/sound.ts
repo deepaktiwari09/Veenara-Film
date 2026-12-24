@@ -40,7 +40,7 @@ function synth(
   let offset = 44;
   for (const c of t.clips) {
     const { scene: s, start, end, media } = c;
-    if (media) {
+    if (media || s.space) {
       offset += (end - start) * (samplesPerFrame * 4);
       continue;
     }

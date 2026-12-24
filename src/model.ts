@@ -63,6 +63,7 @@ export const groups = {
   ],
   Lighting: [...(Object.keys(lighting) as (keyof typeof lighting)[]), "light"],
   Environment: [
+    "space",
     "backdrop",
     ...(Object.keys(effects) as (keyof typeof effects)[]),
     ...(Object.keys(living) as (keyof typeof living)[]),
@@ -331,6 +332,7 @@ export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
     k === "castBeats" ||
     k === "partner" ||
     k === "ensemble" ||
+    k === "space" ||
     k === "flightKeys"
   )
     return JSON.stringify(a[k]) !== JSON.stringify(b[k]);
@@ -371,6 +373,30 @@ export function revise(
     (scene.frames === c.scene.frames ? [c.start, c.end] : [0, scene.frames]);
   for (const group of c.locks)
     if (
+      (group === "Camera" &&
+        JSON.stringify(scene.space?.camera) !==
+          JSON.stringify(c.scene.space?.camera)) ||
+      (group === "Character" &&
+        JSON.stringify(scene.space?.groups) !==
+          JSON.stringify(c.scene.space?.groups)) ||
+      (group === "Lighting" &&
+        (["sky", "fog", "moon", "props"] as const).some(
+          (k) =>
+            JSON.stringify(scene.space?.[k]) !==
+            JSON.stringify(c.scene.space?.[k]),
+        )) ||
+      (group === "Prop" &&
+        JSON.stringify(scene.space?.props) !==
+          JSON.stringify(c.scene.space?.props)) ||
+      (group === "Performance" &&
+        JSON.stringify(scene.space?.groups) !==
+          JSON.stringify(c.scene.space?.groups)) ||
+      (group === "Prop" &&
+        JSON.stringify(scene.space?.shots) !==
+          JSON.stringify(c.scene.space?.shots)) ||
+      (group === "Prop" &&
+        JSON.stringify(scene.space?.bodies) !==
+          JSON.stringify(c.scene.space?.bodies)) ||
       groups[group].some((k) => fieldChanged(scene, c.scene, k)) ||
       (group === "Timing" && (start !== c.start || end !== c.end))
     )

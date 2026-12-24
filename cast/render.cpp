@@ -99,6 +99,14 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
     return joints;
   }
   if(c.neckwear!=Neckwear::None || c.jacket!=Jacket::None){
+    auto separate=[](Point& a,Point& b,F radius,bool pinned){
+      Point d=b-a;
+      F n=hypotf(d.x,d.y);
+      if(n>=radius)return;
+      Point shift=n>.0001f?d*((radius-n)/n):Point{radius,0};
+      if(!pinned)a=a-shift*.5f;
+      b=b+shift*(pinned?1.f:.5f);
+    };
     Point old[7];
     Point last[5][5],prior{};
     const F stiffness=c.jacket==Jacket::Denim||c.jacket==Jacket::Biker?.86f:
@@ -142,6 +150,11 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
           Point& v=mesh[r][k];
           if(r<=2)v.x=clamp(v.x,8.f*(k-2)-r,8.f*(k-2)+r);
           v.y=max(v.y,mesh[r-1][k].y+4);
+          for(int row=0;row<=r;row++)for(int col=0;col<5;col++){
+            if(row==r&&col>=k)continue;
+            if(r-row<=1&&abs(F(k-col))<=1)continue;
+            separate(mesh[row][col],v,6.f,row==0);
+          }
         }
       }
       p.cloth[0]=root;
@@ -159,6 +172,7 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
         Point fix=delta*(1-5/max(.001f,hypotf(delta.x,delta.y)));
         if(k>1)a=a+fix*.5f;
         b=b-fix*(k==1?1.f:.5f);
+        for(int i=0;i<k-1;i++)separate(p.cloth[i],b,6.5f,i==0);
       }
     }
     for(int r=0;r<=4;r++)for(int k=0;k<=4;k++)

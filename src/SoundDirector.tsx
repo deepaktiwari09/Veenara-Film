@@ -5,6 +5,9 @@ import { directorSchema } from "./director";
 import { acousticControls } from "./spatial";
 import { id, type Timeline, type Track } from "./model";
 import { storeTrack, decode } from "./media";
+import { spatialCues, mixSamples, type Cue3 } from "./engine/spatialMix";
+import { wave } from "./engine/sound";
+import { total } from "./model";
 import {
   performer,
   performerSchema,
@@ -16,10 +19,12 @@ export function SoundDirector({
   timeline: t,
   python,
   save,
+  saveSpatial,
 }: {
   timeline: Timeline;
   python: string;
   save: (track: Track | undefined, director: Director) => void;
+  saveSpatial: (tracks: Track[]) => void;
 }) {
   const [muted, set] = useState<string[]>(t.director?.muted ?? []),
     [performers, update] = useState(() =>
@@ -41,6 +46,66 @@ export function SoundDirector({
     [url, play] = useState("");
   const current = performers[actor],
     director = { ...world, performers, muted, seed };
+  const [samples, chooseSamples] = useState<File[]>([]);
+  async function spatial() {
+    busy(true);
+    try {
+      const frames = total(t.clips);
+      if (
+        frames > 3600 ||
+        t.clips.some((c) => c.scene.space && c.timeMap?.length)
+      )
+        throw Error(
+          "Use up to 120 seconds and constant speed for spatial mixing.",
+        );
+      const cues: Cue3[] = [];
+      let at = 0;
+      for (const c of t.clips) {
+        if (c.scene.space && !c.media)
+          for (const cue of spatialCues(c.scene.space, c.end))
+            if (cue.frame >= c.start)
+              cues.push({ ...cue, frame: at + cue.frame - c.start });
+        at += c.end - c.start;
+      }
+      const bank = new Map<string, Float32Array>();
+      for (const name of new Set(cues.map((c) => c.source))) {
+        const file = samples.find(
+          (a) =>
+            a.name.replace(/\.[^.]+$/, "").toLowerCase() === name.toLowerCase(),
+        );
+        if (!file) continue;
+        const audio = await decode(file),
+          mono = new Float32Array(audio.length);
+        for (let ch = 0; ch < audio.numberOfChannels; ch++) {
+          const data = audio.getChannelData(ch);
+          for (let i = 0; i < data.length; i++)
+            mono[i] += data[i] / audio.numberOfChannels;
+        }
+        bank.set(name, mono);
+      }
+      const matched = cues.filter((c) => bank.has(c.source));
+      if (!matched.length)
+        throw Error("No matching recorded effects for these events.");
+      const { stems } = mixSamples(matched, bank, frames);
+      const tracks: Track[] = [];
+      for (const [bus, data] of stems) {
+        const bytes = wave(frames * 1600),
+          pcm = new Int16Array(bytes.buffer, 44);
+        for (let i = 0; i < data.length; i++)
+          pcm[i] = Math.round(data[i] * 32767);
+        const track = await storeTrack(
+          new File([bytes], `XYZ · ${bus}.wav`, { type: "audio/wav" }),
+          0,
+        );
+        tracks.push({ ...track, volume: 1 });
+      }
+      saveSpatial(tracks);
+    } catch (e) {
+      report(String(e));
+    } finally {
+      busy(false);
+    }
+  }
   function patch(change: Partial<Performer>) {
     update(performers.map((a) => (a === current ? { ...a, ...change } : a)));
     result(undefined);
@@ -80,6 +145,31 @@ export function SoundDirector({
   }
   return (
     <div className="cast-studio">
+      {t.clips.some((c) => c.scene.space) && (
+        <fieldset disabled={loading}>
+          <legend>XYZ spatial mix</legend>
+          <label htmlFor="xyz-effects">Local effect recordings</label>
+          <input
+            type="file"
+            id="xyz-effects"
+            multiple
+            accept="audio/*"
+            onChange={(e) => chooseSamples(Array.from(e.target.files ?? []))}
+          />
+          <p>
+            Match by filename: Bamboo Hit, Metal Pipe Falling, Punch, Whoosh 3,
+            Explosion. Unmatched events stay silent. Replaces tracks named XYZ ·
+            [bus].wav.
+          </p>
+          <button
+            type="button"
+            disabled={!samples.length}
+            onClick={() => void spatial()}
+          >
+            Mix XYZ stems
+          </button>
+        </fieldset>
+      )}
       <fieldset disabled={loading}>
         <p>
           30 fps · 48 kHz stereo · 0.5–120 seconds. Uses the installed
@@ -242,7 +332,12 @@ export function SoundDirector({
             />
           </label>
         ))}
-        <button onClick={() => void run()}>Render Foley</button>
+        <button
+          disabled={t.clips.some((c) => c.scene.space)}
+          onClick={() => void run()}
+        >
+          Render Foley
+        </button>
         <button onClick={() => save(undefined, director)}>
           Save sound settings
         </button>

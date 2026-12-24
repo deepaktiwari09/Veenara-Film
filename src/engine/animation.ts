@@ -11,11 +11,13 @@ import { exterior, interior } from "./environment";
 import { legs } from "./motion";
 import { faceAt } from "./expression";
 import { castActor } from "./cast";
+import { raster3 } from "./raster3";
 import { sleeves } from "./rig";
 import { backHair, clothes, accessory, hat } from "./wardrobe";
 
 // Backends receive resolved geometry in painter order, never editor state.
 export interface Painter {
+  pixels?(rgba: Uint8Array): void;
   blur?(pixels: number): void;
   save(): void;
   restore(): void;
@@ -76,6 +78,13 @@ export function paint(
 ) {
   if (!Number.isSafeInteger(f) || f < 0 || f >= s.frames)
     throw RangeError("Invalid source frame");
+  if (s.space) {
+    if (!c.pixels)
+      throw Error("This renderer cannot present a depth-buffered frame.");
+    c.pixels(raster3(s.space, f, w, h).rgba);
+    overlay(c, w, h, s, f);
+    return;
+  }
   const t = f / fps;
   const ink = "#17182d",
     gold = "#ffbb76",

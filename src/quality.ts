@@ -4,6 +4,7 @@ import { characterQA } from "./characterQA";
 import { animationQA } from "./animationQA";
 import { storyQA } from "./storyQA";
 import { stagingQA } from "./stagingQA";
+import { spaceQA } from "./spaceQA";
 import { sourceAt } from "./engine/remap";
 export type Finding = {
   frame: number;
@@ -144,6 +145,7 @@ export function inspect(t: Timeline) {
   reports.push(animationQA(t));
   reports.push(storyQA(t));
   reports.push(stagingQA(t));
+  if (t.clips.some((c) => c.scene.space)) reports.push(spaceQA(t));
   return reports;
 }
 export async function inspectSources(

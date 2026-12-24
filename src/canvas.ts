@@ -58,6 +58,11 @@ export function canvasPainter(canvas: HTMLCanvasElement) {
   };
 
   const painter: Painter = {
+    pixels(rgba) {
+      const image = c.createImageData(w, h);
+      image.data.set(rgba);
+      c.putImageData(image, 0, 0);
+    },
     rect,
     dot,
     line,

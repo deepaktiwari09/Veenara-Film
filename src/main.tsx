@@ -73,7 +73,7 @@ import { DeliveryStudio } from "./DeliveryStudio";
 import { Portability } from "./Portability";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
-import {PairControls} from "./PairControls";
+import { PairControls } from "./PairControls";
 import { BlenderStudio } from "./BlenderStudio";
 import { ComfyStudio } from "./ComfyStudio";
 import { HyperStudio } from "./HyperStudio";
@@ -1563,8 +1563,15 @@ function Studio({
     }
   }
   function field(k: keyof Scene) {
-    if (k === "puppet" || k === "castBeats" || k==="partner" || k==="ensemble" || k==="flightKeys") return null;
-    if (k === "world") return null;
+    if (
+      k === "puppet" ||
+      k === "castBeats" ||
+      k === "partner" ||
+      k === "ensemble" ||
+      k === "flightKeys"
+    )
+      return null;
+    if (k === "world" || k === "space") return null;
     const raw = schema.shape[k];
     const spec = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
     const v =
@@ -1844,7 +1851,10 @@ function Studio({
                     {t.script ? "Edit script" : "Write a script"}
                   </button>
                   {t.script.trim() && (
-                    <button disabled={!!busy} onClick={() => D("Storyboard Studio")}>
+                    <button
+                      disabled={!!busy}
+                      onClick={() => D("Storyboard Studio")}
+                    >
                       Review storyboard
                     </button>
                   )}
@@ -3114,7 +3124,11 @@ function Studio({
                       {s.puppet && (
                         <Performance scene={s} frame={local} change={change} />
                       )}
-                      <PairControls scene={s} assets={p.assets} change={change}/>
+                      <PairControls
+                        scene={s}
+                        assets={p.assets}
+                        change={change}
+                      />
                       <button
                         disabled={!!busy}
                         onClick={() => openModal("Component Locks")}
@@ -3802,6 +3816,19 @@ function Studio({
           ) : modal === "Sound Director" ? (
             <SoundDirector
               timeline={t}
+              saveSpatial={(tracks) => {
+                if (
+                  edit((_, __, tl) => {
+                    tl.tracks = [
+                      ...(tl.tracks ?? []).filter(
+                        (a) => !tracks.some((b) => b.name === a.name),
+                      ),
+                      ...tracks,
+                    ];
+                  })
+                )
+                  D("");
+              }}
               python={prefs.python}
               save={(track, director) => {
                 if (
@@ -4014,7 +4041,7 @@ function Studio({
             />
           ) : modal === "Storyboard Studio" ? (
             <BoardStudio
-              prefs={desktop && prefs.mode!=="Manual"?prefs:undefined}
+              prefs={desktop && prefs.mode !== "Manual" ? prefs : undefined}
               assets={p.assets}
               timeline={t}
               save={(board) => {
@@ -4111,12 +4138,13 @@ function Studio({
             />
           ) : modal === "World Builder" ? (
             <WorldBuilder
+              dimensions={sizes[t.ratio]}
               scene={s}
               frame={local}
-              apply={(world) => {
+              apply={(world, space) => {
                 if (
                   edit((_, __, ___, clip) =>
-                    revise(clip, { world }, "World Builder"),
+                    revise(clip, { world, space }, "World Builder"),
                   )
                 )
                   D("");
