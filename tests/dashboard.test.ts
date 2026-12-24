@@ -11,6 +11,30 @@ import { project, defaults, id, type Library } from "../src/model";
 import { ResponseStream } from "../src/agent";
 import { paint, type Painter } from "../src/engine/animation";
 import { resolveWorld } from "../src/engine/world";
+import { nextClip, nextClipRequest } from "../src/setup";
+
+test("Next clip uses the timeline tail, never edits existing shots and rejects unrelated edits", () => {
+  const t = project("Film", true).timelines[0];
+  const original = structuredClone(t);
+  const request = nextClipRequest(t, "film", "show the next action");
+  assert.match(request, /Home again/);
+  const shot = {
+    title: "Reveal",
+    frames: 90,
+    script: "",
+    camera: "Pan",
+    castMode: "On screen",
+    actor: t.clips.at(-1)!.scene.actor,
+  };
+  const result = nextClip({ shot }, t);
+  assert.equal(result.scene.prop, "None");
+  assert.equal(result.scene.camera, "Pan");
+  assert.equal(result.end, 90);
+  assert.equal(result.scene.coat, t.clips.at(-1)!.scene.coat);
+  assert.throws(() => nextClip({ shot, patch: { script: "edited" } }, t));
+  assert.throws(() => nextClip({ shots: [shot, shot] }, t));
+  assert.deepEqual(t, original);
+});
 
 const setup = {
   name: "Outpost",

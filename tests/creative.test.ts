@@ -1,10 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { project, proposal } from "../src/model";
+import { blankProject, project, proposal } from "../src/model";
 import { context, enforce, execute, taskRequest } from "../src/creative";
 import { preview } from "../src/agent";
 import { pack, unpack } from "../src/pack";
 import { parseLibrary } from "../src/storage";
+
+test("A writer and asset designer can work before a first shot exists", () => {
+  const p = blankProject("Draft");
+  assert.deepEqual(
+    context({ projects: [p], global: [] }, 0, 0, -1).creative.continuity,
+    [],
+  );
+  execute(p, 0, -1, { message: "ready", script: "Opening beat" }, "write");
+  execute(
+    p,
+    0,
+    -1,
+    {
+      message: "saved",
+      assets: [{ kind: "Character", name: "Kim", look: { actor: "Kim" } }],
+    },
+    "design",
+  );
+  assert.equal(p.timelines[0].script, "Opening beat");
+  assert.equal(p.assets[0].scene.actor, "Kim");
+  assert.equal(p.assets[0].scene.prop, "None");
+  assert.deepEqual(p.timelines[0].clips, []);
+  assert.throws(
+    () =>
+      preview(p, 0, -1, { message: "edit", patch: { actor: "Kim" } }, "edit"),
+    /Create a shot/,
+  );
+});
 
 test("Creator defaults travel between projects; overrides and decisions stay scoped", async () => {
   const p = project("A", true),

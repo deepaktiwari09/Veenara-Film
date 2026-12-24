@@ -4,6 +4,7 @@ export const spaces = ["Edit", "Write", "Assets", "Review"] as const;
 export type Space = (typeof spaces)[number];
 const layout = z.object({
   tab: z.enum([
+    "Timeline",
     "Storyboard",
     "Script",
     "Catalog",

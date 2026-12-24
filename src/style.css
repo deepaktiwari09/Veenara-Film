@@ -174,6 +174,61 @@ section {
   width: 43%;
   border-radius: 4px;
 }
+.story-card:has(.delete-shot) .shot {
+  margin-bottom: 2px;
+}
+.story-card .delete-shot {
+  width: 100%;
+  margin-bottom: 10px;
+  color: #ffb4ab;
+  background: #362426;
+  min-height: 32px;
+}
+.story-card .delete-shot:hover {
+  background: #582e32;
+  color: white;
+}
+dialog:has(.next-clip) {
+  width: min(640px, 92vw);
+  max-height: 92vh;
+  overflow: auto;
+}
+.next-clip form {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.next-clip label {
+  display: block;
+  font-size: 16px;
+  text-transform: none;
+  color: inherit;
+  margin: 0;
+}
+.next-clip textarea {
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  padding: 14px;
+}
+.next-clip textarea:focus-visible {
+  outline: 2px solid var(--lime);
+}
+.next-clip [role="alert"] {
+  color: #ffb4ab;
+  overflow-wrap: anywhere;
+}
+.clip-result canvas {
+  width: 100%;
+  max-height: 36vh;
+  object-fit: contain;
+  background: #101115;
+  border-radius: 10px;
+}
+.clip-result .accent {
+  float: right;
+}
 .shot.selected,
 .strip .chosen {
   border-color: var(--lime);
@@ -447,7 +502,7 @@ dialog::backdrop {
   color: #9297a5;
 }
 .blank-editor {
-  grid-row: 2/-1;
+  min-width: 0;
   display: grid;
   grid-template-rows: 1fr auto;
   place-items: center;
@@ -470,8 +525,198 @@ dialog::backdrop {
   gap: 12px;
 }
 .first-actions {
+  flex-wrap: wrap;
   justify-content: center;
   margin: 26px 0 16px;
+}
+.work-page > aside:first-of-type {
+  background: #111217;
+}
+.work-page > aside:first-of-type > header {
+  height: 72px;
+  padding-inline: clamp(18px, 2.5vw, 44px);
+  background: #181a20;
+}
+.work-page > aside:first-of-type > header strong {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+}
+.work-page > aside:first-of-type > header select {
+  max-width: 28%;
+}
+.work-page > aside:first-of-type > section {
+  padding: 22px clamp(18px, 2.5vw, 44px) 56px;
+  flex: 1;
+}
+.work-page .right > header {
+  justify-content: flex-start;
+  padding: 0 22px;
+  height: 72px;
+}
+.work-page .right > header strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+}
+.work-page .right > header svg {
+  color: var(--lime);
+  width: 20px;
+}
+.work-page .right > section {
+  padding: 16px 20px;
+  flex: 1;
+}
+.work-page .right textarea {
+  padding: 14px;
+  min-height: 145px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.work-page .right .row {
+  flex-wrap: wrap;
+}
+.work-page .right .row .accent {
+  margin-left: auto;
+}
+.work-page .right pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+}
+.work-page details > summary {
+  cursor: pointer;
+}
+.work-page .story-tools,
+.work-page .bible,
+.work-page[data-view="Catalog"] > aside:first-of-type > section > details {
+  background: #1c1e25;
+  border: var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 22px;
+}
+.work-page details[open] > summary {
+  margin-bottom: 12px;
+}
+.work-page .story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.work-page .story-card .shot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 14px;
+}
+.work-page .story-card .shot :is(canvas, img) {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+  background: #0b0c10;
+  border-radius: 8px;
+}
+.work-page .story-card .shot span {
+  padding: 0 8px 8px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.work-page .story-card .shot small {
+  font-size: 12px;
+}
+.work-page .story-card .shot .story-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.5;
+  min-height: 3em;
+  color: #d1d3dc;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.work-page .story-card .delete-shot {
+  margin: 6px 0 0;
+}
+.empty-story {
+  text-align: center;
+  margin: 12vh auto;
+  max-width: 460px;
+}
+.empty-story > svg {
+  width: 42px;
+  height: 42px;
+  color: var(--lime);
+}
+.empty-story p {
+  color: #bec2cd;
+  line-height: 1.6;
+  margin: 8px 0 22px;
+}
+.work-page[data-view="Script"] > aside:first-of-type > section {
+  width: 100%;
+  max-width: 1080px;
+  margin: auto;
+}
+.work-page[data-view="Script"] > aside:first-of-type > section > button {
+  background: #23252e;
+  margin: 0 6px 8px 0;
+  padding: 10px 12px;
+}
+.work-page .bible {
+  margin-top: 12px;
+}
+.work-page .bible textarea {
+  font-size: 14px;
+  padding: 16px;
+}
+.work-page textarea[aria-label="Timeline script"] {
+  min-height: 42vh;
+  font-size: 17px;
+  line-height: 1.8;
+  padding: 24px;
+  background: #1b1d24;
+  border-radius: 12px;
+  margin: 8px 0 16px;
+}
+.work-page .assets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(282px, 100%), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.work-page .assets > :not(.asset) {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.work-page .assets .asset {
+  border: var(--line);
+  border-radius: 12px;
+  background: #1d1f26;
+  padding: 12px;
+}
+.work-page .assets search {
+  display: grid;
+  gap: 10px;
+}
+.work-page .assets search label {
+  display: block;
+}
+.work-page .assets search input {
+  font-size: 15px;
+  padding: 12px;
+}
+.work-page .assets .asset-actions {
+  gap: 8px;
+}
+.work-page .assets .asset-actions select {
+  padding: 10px;
 }
 .first-actions button,
 .settings-page button {

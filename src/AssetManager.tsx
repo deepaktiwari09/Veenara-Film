@@ -127,25 +127,29 @@ export function AssetManager({
   );
   return (
     <div className="assets">
-      <h4>Save from selected shot</h4>
-      <div className="asset-actions">
-        <select
-          name="saveKind"
-          aria-label="Save as"
-          value={source}
-          disabled={!!c.media}
-          onChange={(e) => choose(e.target.value as typeof source)}
-        >
-          {kinds.map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-        <button disabled={locked} onClick={() => save(false)}>
-          <Bookmark />
-          Project
-        </button>
-        <button onClick={() => save(true)}>+ Global</button>
-      </div>
+      {!!t.clips.length && (
+        <>
+          <h4>Save from selected shot · {c.scene.title}</h4>
+          <div className="asset-actions">
+            <select
+              name="saveKind"
+              aria-label="Save as"
+              value={source}
+              disabled={!!c.media}
+              onChange={(e) => choose(e.target.value as typeof source)}
+            >
+              {kinds.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <button disabled={locked} onClick={() => save(false)}>
+              <Bookmark />
+              Project
+            </button>
+            <button onClick={() => save(true)}>+ Global</button>
+          </div>
+        </>
+      )}
       {locked && <p>Project catalog locked in Memory.</p>}
       <search aria-label="Asset library">
         <label htmlFor="asset-query">Find assets</label>
@@ -254,7 +258,11 @@ export function AssetManager({
                 </button>
               </div>
               {!a.archived && (
-                <button className="asset-use" onClick={() => use(a, global)}>
+                <button
+                  className="asset-use"
+                  disabled={!t.clips.length && !a.sound && a.kind !== "Clip"}
+                  onClick={() => use(a, global)}
+                >
                   {a.sound
                     ? "Add at playhead"
                     : a.kind === "Clip"
@@ -351,6 +359,7 @@ export function AssetManager({
                   ) : (
                     <button
                       disabled={
+                        !t.clips.length ||
                         readOnly ||
                         a.archived ||
                         (!!c.media && a.kind !== "Clip")

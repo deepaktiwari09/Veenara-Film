@@ -11,6 +11,8 @@ import {
   apply,
   check,
   proposal,
+  clip,
+  defaults,
 } from "./model";
 import type { z } from "zod";
 import { selectedIdea } from "./planning";
@@ -51,7 +53,7 @@ export function context(l: Library, pi: number, ti: number, index: number) {
       episode: linkedBrief(p.planning?.seriesPlan, ti),
       bible: p.bible,
       timeline: t.memory,
-      clip: c.memory,
+      clip: c?.memory,
       projectLocks: p.locks ?? [],
       continuity: t.clips.map((a, i) => ({
         index: i,
@@ -197,7 +199,7 @@ export function execute(
     t = p.timelines[ti],
     c = t.clips[index],
     plan = t.plan;
-  if (step && (!plan || plan.anchor !== c.id || data.plan))
+  if (step && (!c || !plan || plan.anchor !== c.id || data.plan))
     throw Error(
       "Select the plan’s original shot and return one action, not another plan.",
     );
@@ -213,7 +215,29 @@ export function execute(
         `${invalid} is outside the ${action} step. No changes applied.`,
       );
   }
-  apply(t, c, data, note, p);
+  if (
+    !c &&
+    (step ||
+      Object.keys(data).some(
+        (k) => !["message", "script", "assets", "shots"].includes(k),
+      ))
+  )
+    throw Error("Create a shot before requesting clip edits.");
+  apply(
+    t,
+    c ??
+      clip({
+        ...defaults,
+        prop: "None",
+        action: "Idle",
+        setting: "City",
+        prompt: "",
+        title: "Untitled",
+      }),
+    data,
+    note,
+    p,
+  );
   enforce(before, p);
   if (step && plan) {
     const prior = before.timelines[ti];

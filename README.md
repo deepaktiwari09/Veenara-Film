@@ -13,6 +13,8 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 
 ## Dashboard and independent project windows
 
+**Storyboard +** opens Video Agent. Describe what happens next and choose **Generate clip**. Assisted mode lets you play, regenerate or add the result. Autonomous mode appends the result directly. The new clip follows the last shot even if you were inspecting an earlier one. Select a storyboard card to reveal **Delete clip**. Undo restores a deleted clip, including the last one.
+
 For an existing timeline use **Video Agent → Direct all shot visuals**. Optionally enter a direction brief first. This requests one visual revision per animated shot (up to 100), skipping imported video. In Assisted mode review the proposal before applying. Incomplete coverage, script, audio or timing edits and lock violations block the batch.
 
 Video Agent can draw original vector sets and props for each brief. It places named drawings on independent depth planes, with editable motion and camera directions. **World Builder** edits the layers, geometry, travel and spin. Inspector → Environment → **Custom** hides built-in scenery; Character → **Off screen** hides the performer and hand prop for cutaways. Existing projects retain their original visuals until revised.
@@ -33,7 +35,7 @@ Choose a prompt example or write your own. Press Enter to send, Shift+Enter for 
 
 ## Studio Experience
 
-Choose a workspace from the top bar. **Edit** starts with the storyboard and inspector, **Write** pairs the script editor with Video Agent, **Assets** opens a wider catalog and **Review** pairs the viewer with quality findings. Switching workspaces keeps the project and playhead in place.
+Select **Timeline** in the left sidebar for the clip list, preview, inspector and editing tracks. **Storyboard**, **Catalog** and **Script** are full-page views with Video Agent pinned on the right, even before adding a shot. Each view keeps its own unsent prompt per timeline. Script and Catalog requests are restricted to writing the script and creating assets respectively. The top-bar workspaces remember their last view, keeping the project and playhead in place.
 
 Drag the dividers beside the viewer or above the timeline. Keyboard users can tab to a divider and use the arrow keys. Use the panel buttons to hide either side, the timeline chevron for a compact scrubber, or **F** for temporary focus mode. Each workspace remembers its panels, sizes, active tools, guides and timeline zoom on this device. The reset button restores just the current workspace. Layout changes do not create project revisions or travel in `.vagent` files.
 

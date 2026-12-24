@@ -64,6 +64,10 @@ export function directReply(value: unknown) {
   const direct = artDirector(drawings);
   if (reply.patch) reply.patch = direct(reply.patch);
   if (Array.isArray(reply.shots)) reply.shots = reply.shots.map(direct);
+  if (Array.isArray(reply.assets))
+    reply.assets = reply.assets.map((asset) =>
+      asset?.look ? { ...asset, look: direct(asset.look) } : asset,
+    );
   if (Array.isArray(reply.tools))
     reply.tools = reply.tools.map((tool) =>
       tool?.tool === "clip.revise"
