@@ -45,7 +45,11 @@ export function spatialAudit(
     const cam = lens(space, f, w, h),
       state = simulate3(space, f);
     let n = 0;
-    const sorted = state.people.slice().sort((a, b) => a.p[0] - b.p[0]);
+    const sorted = state.people
+      .filter(
+        (a) => f < (space.groups[a.group].fallAt ?? Infinity) + (a.id % 34),
+      )
+      .sort((a, b) => a.p[0] - b.p[0]);
     for (const [j, a] of sorted.entries()) {
       const d = len(sub(cam.eye, add(a.p, [0, 1.7, 0])));
       if (d < nearest) {

@@ -3,7 +3,44 @@ const number = z.number().min(-1000).max(1000);
 const vector = z.tuple([number, number, number]);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const time = z.int().min(0).max(17999);
+const hill = z
+  .strictObject({
+    height: z.number().min(1).max(250),
+    toe: number,
+    crest: number,
+    halfWidth: z.number().positive(),
+    back: number,
+    flank: z.number().positive(),
+  })
+  .refine((h) => h.toe < h.crest && h.crest < h.back);
+const dragon = z.strictObject({
+  name: z.string().max(64),
+  color,
+  wing: color,
+  flame: color,
+  scale: z.number().min(0.25).max(5),
+  path: z
+    .array(z.strictObject({ frame: time, p: vector }))
+    .min(2)
+    .max(256)
+    .refine((a) => a.every((k, i) => !i || k.frame > a[i - 1].frame)),
+  attacks: z
+    .array(
+      z
+        .strictObject({
+          from: time,
+          to: time,
+          a: vector,
+          b: vector,
+          power: z.number().min(0).max(100),
+        })
+        .refine((a) => a.to > a.from),
+    )
+    .max(64),
+});
 export const spaceSchema = z.strictObject({
+  hill: hill.optional(),
+  dragons: z.array(dragon).max(12).optional(),
   horizon: z.number().min(60).max(600).optional(),
   ceasefire: time.optional(),
   river: z
@@ -68,6 +105,13 @@ export const spaceSchema = z.strictObject({
         role: z.enum(["Commander", "Signal", "Guard"]).optional(),
         signals: z.array(time).max(64).optional(),
         addressUntil: time.optional(),
+        undead: z.boolean().optional(),
+        fallAt: time.optional(),
+        deck: z.int().min(0).max(511).optional(),
+        phases: z
+          .array(z.strictObject({ from: time, to: time, velocity: vector }))
+          .max(40)
+          .optional(),
         start: time,
         stop: time,
       }),
@@ -79,12 +123,28 @@ export const spaceSchema = z.strictObject({
     ),
   props: z
     .array(
-      z.strictObject({
-        at: vector,
-        size: vector.refine((v) => v.every((n) => n > 0)),
-        color,
-        kind: z.enum(["Block", "Pine", "Tent", "Beacon", "Gate"]),
-      }),
+      z
+        .strictObject({
+          at: vector,
+          size: vector.refine((v) => v.every((n) => n > 0)),
+          color,
+          kind: z.enum([
+            "Block",
+            "Pine",
+            "Tent",
+            "Beacon",
+            "Gate",
+            "Wall",
+            "Tower",
+            "House",
+          ]),
+          strength: z.number().min(1).max(10000).optional(),
+          bells: z.array(time).max(64).optional(),
+        })
+        .refine(
+          (o) => !o.strength || ["Tower", "House", "Wall"].includes(o.kind),
+          "Only masonry can fracture",
+        ),
     )
     .max(512),
   shots: z
@@ -108,6 +168,82 @@ export const spaceSchema = z.strictObject({
 });
 export type Space = z.infer<typeof spaceSchema>;
 export type V = [number, number, number];
+export function elevation(s: Space, x: number, z: number) {
+  const h = s.hill;
+  if (!h) return 0;
+  return (
+    h.height *
+    clamp(
+      Math.min(
+        (z - h.toe) / (h.crest - h.toe),
+        1 + (h.halfWidth - Math.abs(x)) / h.flank,
+        1 + (h.back - z) / h.flank,
+      ),
+    )
+  );
+}
+// Clip the ray to the five half-spaces of the mesa above the valley floor.
+export function groundRay(
+  h: NonNullable<Space["hill"]>,
+  eye: V,
+  dx: number,
+  dy: number,
+  dz: number,
+) {
+  let lo = 0,
+    hi = dy < 0 ? -eye[1] / dy : Infinity;
+  const floor = hi,
+    k = h.height / (h.crest - h.toe),
+    m = h.height / h.flank;
+  function clip(d: number, v: number) {
+    if (v < 0) lo = Math.max(lo, -d / v);
+    else if (v > 0) hi = Math.min(hi, -d / v);
+    else if (d > 0) hi = -1;
+  }
+  clip(eye[1] - h.height, dy);
+  clip(eye[1] - k * (eye[2] - h.toe), dy - k * dz);
+  clip(eye[1] - h.height + m * (eye[2] - h.back), dy + m * dz);
+  clip(eye[1] - h.height + m * (eye[0] - h.halfWidth), dy + m * dx);
+  clip(eye[1] - h.height - m * (eye[0] + h.halfWidth), dy - m * dx);
+  return lo <= hi && lo > 0 ? lo : floor;
+}
+export type Dragon = z.infer<typeof dragon>;
+export function flightPoint(d: Dragon, f: number): V {
+  const keys = d.path,
+    i = keys.findLastIndex((k) => k.frame <= f);
+  if (i < 0) return keys[0].p;
+  if (i === keys.length - 1) return keys[i].p;
+  const a = keys[i],
+    b = keys[i + 1],
+    pre = keys[i - 1] ?? a,
+    post = keys[i + 2] ?? b;
+  const span = b.frame - a.frame,
+    u = (f - a.frame) / span;
+  const p = mix(a.p, b.p, u * u * (3 - 2 * u));
+  return add(
+    p,
+    add(
+      mul(sub(b.p, pre.p), (u * (1 - u) ** 2 * span) / (b.frame - pre.frame)),
+      mul(sub(post.p, a.p), (-u * u * (1 - u) * span) / (post.frame - a.frame)),
+    ),
+  );
+}
+export function breath(d: Dragon, f: number) {
+  const action = d.attacks.find((a) => a.from <= f && a.to > f);
+  if (!action) return;
+  return {
+    ...action,
+    target: mix(
+      action.a,
+      action.b,
+      (f - action.from) / (action.to - action.from),
+    ),
+  };
+}
+export function drive(g: Space["groups"][number], f: number) {
+  if (g.phases) return g.phases.find((p) => p.from <= f && p.to > f)?.velocity;
+  if (f >= g.start && f < g.stop) return g.velocity;
+}
 export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mul = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
@@ -173,6 +309,8 @@ export type Event3 = {
   power: number;
 };
 type State = {
+  damage: Record<number, number>;
+  broken: Record<number, number>;
   people: Person[];
   shots: Shot[];
   bodies: Shot[];
@@ -202,6 +340,8 @@ function spawn(s: Space): State {
     }
   });
   return {
+    damage: {},
+    broken: {},
     people,
     shots: [],
     bodies: (s.bodies ?? []).map((b, id) => ({
@@ -212,7 +352,12 @@ function spawn(s: Space): State {
     events: [],
   };
 }
-function advanceBodies(s: Space, previous: Shot[], people: Person[]) {
+function advanceBodies(
+  s: Space,
+  previous: Shot[],
+  people: Person[],
+  broken: State["broken"],
+) {
   const bodies = previous.map((b) => ({
     ...b,
     p: [...b.p] as V,
@@ -282,7 +427,10 @@ function advanceBodies(s: Space, previous: Shot[], people: Person[]) {
         a.p[1] = Math.max(0, a.p[1]);
       }
       for (const o of s.props)
-        if (solid(b.p, o, r)) {
+        if (
+          (!o.strength || broken[s.props.indexOf(o)] === undefined) &&
+          solid(b.p, o, r)
+        ) {
           const center = add(o.at, [0, o.size[1] / 2, 0]),
             delta = sub(b.p, center);
           const margin = delta.map((v, k) => o.size[k] / 2 + r - Math.abs(v));
@@ -291,8 +439,9 @@ function advanceBodies(s: Space, previous: Shot[], people: Person[]) {
           b.p[axis] += margin[axis] * side;
           if (b.v[axis] * side < 0) b.v[axis] *= -bounce;
         }
-      if (b.p[1] < r) {
-        b.p[1] = r;
+      const base = elevation(s, b.p[0], b.p[2]) + r;
+      if (b.p[1] < base) {
+        b.p[1] = base;
         b.v[1] = Math.abs(b.v[1]) < 0.12 ? 0 : Math.abs(b.v[1]) * bounce;
         b.v[0] *= 1 - 2 * dt;
         b.v[2] *= 1 - 2 * dt;
@@ -343,29 +492,82 @@ function step(
   const events = old.events.filter(
     (e) => e.kind !== "step" && e.frame >= f - 65,
   );
+  const broken = { ...old.broken },
+    damage = { ...old.damage };
+  function strike(i: number, power: number) {
+    const o = s.props[i];
+    if (!o.strength || broken[i] !== undefined) return;
+    damage[i] = (damage[i] ?? 0) + power;
+    if (damage[i] >= o.strength) {
+      broken[i] = f;
+      events.push({
+        kind: "burst",
+        p: add(o.at, [0, o.size[1] * 0.5, 0]),
+        power: 24,
+        id: 10000 + i,
+        frame: f,
+      });
+    }
+  }
+  const flames: V[] = [];
+  for (const d of s.dragons ?? []) {
+    const fire = breath(d, f);
+    if (!fire) continue;
+    flames.push(fire.target);
+    if ((f - fire.from) % 15 === 0) {
+      events.push({
+        kind: "burst",
+        p: fire.target,
+        frame: f,
+        power: fire.power * 0.35,
+        id: 20000 + f,
+      });
+      s.props.forEach((o, i) => {
+        if (o.strength && solid(fire.target, o, 0.6)) strike(i, fire.power);
+      });
+    }
+  }
   const people = old.people.map((a) => {
     const g = s.groups[a.group],
-      run = f >= g.start && f < g.stop && f - a.hit > 30 && f - a.fight > 16;
+      run = drive(g, f);
+    if (f >= (g.fallAt ?? Infinity) + (a.id % 34))
+      return old.bodies.length
+        ? { ...a, p: [...a.p] as V, v: [...a.v] as V }
+        : a;
+    const active = run && f - a.hit > 30 && f - a.fight > 16;
     const v: V = [a.v[0] * 0.91, a.v[1] - s.gravity / 30, a.v[2] * 0.91];
-    const p = add(a.p, mul(run ? add(v, g.velocity) : v, 1 / 30));
-    if (p[1] <= 0) {
-      p[1] = 0;
+    const p = add(a.p, mul(active ? add(v, run) : v, 1 / 30));
+    const deck =
+      g.deck === undefined || broken[g.deck] !== undefined
+        ? undefined
+        : s.props[g.deck];
+    const floor =
+      deck &&
+      Math.abs(p[0] - deck.at[0]) <= deck.size[0] / 2 &&
+      Math.abs(p[2] - deck.at[2]) <= deck.size[2] / 2
+        ? deck.at[1] + deck.size[1]
+        : elevation(s, p[0], p[2]);
+    if (p[1] <= floor || (s.hill && v[1] <= 0 && p[1] - floor < 0.09)) {
+      p[1] = floor;
       v[1] = 0;
     }
-    if (run && p[1] === 0 && len(g.velocity) > 0.1 && (f + a.id * 7) % 10 === 0)
+    if (active && p[1] === floor && len(run) > 0.1 && (f + a.id * 7) % 10 === 0)
       events.push({ p: [...p], id: a.id, frame: f, kind: "step", power: 1 });
-    const yaw =
+    let yaw =
       g.addressUntil !== undefined && f < g.addressUntil + 30
         ? (g.heading * Math.PI) / 180 +
           Math.PI * clamp((g.addressUntil + 29 - f) / 30)
         : a.yaw;
-    return { ...a, p, v, yaw };
+    if (active && g.phases) yaw = Math.atan2(run[0], run[2]);
+    const hit = flames.some((t) => len(sub(t, p)) < 2.8) ? f : a.hit;
+    return { ...a, p, v, yaw, hit };
   });
   // Spatial hash on the ground plane; vertical capsule overlap is tested separately.
   for (let pass = 0; pass < 5; pass++) {
     let corrected = false;
     const cells = new Map<number, Person[]>();
     for (const a of people) {
+      if (f >= (s.groups[a.group].fallAt ?? Infinity) + (a.id % 34)) continue;
       const p = a.p;
       for (const o of near(p))
         if (
@@ -374,6 +576,7 @@ function step(
           p[1] + 1.8 > o.at[1] &&
           p[1] < o.at[1] + o.size[1]
         ) {
+          if (o.strength && broken[s.props.indexOf(o)] !== undefined) continue;
           if (
             o.kind === "Gate" &&
             Math.abs(p[0] - o.at[0]) < o.size[0] * 0.34 - 0.34 &&
@@ -443,7 +646,15 @@ function step(
     }
     if (!corrected) break;
   }
-  const bodies = advanceBodies(s, old.bodies, people);
+  if (s.hill)
+    for (const a of people)
+      if (
+        a.v[1] === 0 &&
+        s.groups[a.group].deck === undefined &&
+        f < (s.groups[a.group].fallAt ?? Infinity) + (a.id % 34)
+      )
+        a.p[1] = elevation(s, a.p[0], a.p[2]);
+  const bodies = advanceBodies(s, old.bodies, people, broken);
   const shots: Shot[] = [];
   s.shots.forEach((a, id) => {
     if (a.at === f) {
@@ -473,10 +684,16 @@ function step(
       v = add(v, [0, -s.gravity * dt, 0]);
       p = add(p, mul(v, dt));
       hit =
-        p[1] <= r ||
-        s.props.some((b) => solid(p, b, r)) ||
+        p[1] <= r + elevation(s, p[0], p[2]) ||
+        s.props.some((b, i) => {
+          if (broken[i] !== undefined || !solid(p, b, r)) return false;
+          strike(i, o.power);
+          return true;
+        }) ||
         bodies.some((b) => len(sub(b.p, p)) <= r + s.bodies![b.id].radius) ||
         people.some((a) => {
+          if (f >= (s.groups[a.group].fallAt ?? Infinity) + (a.id % 34))
+            return false;
           const dx = a.p[0] - p[0],
             dz = a.p[2] - p[2],
             dy = p[1] - a.p[1];
@@ -496,6 +713,7 @@ function step(
       );
     }
     for (const a of people) {
+      if (f >= (s.groups[a.group].fallAt ?? Infinity) + (a.id % 34)) continue;
       const d = sub(add(a.p, [0, 0.9, 0]), p),
         force = o.power / (1 + dot(d, d) * 0.4);
       if (force < 0.45) continue;
@@ -504,7 +722,7 @@ function step(
       if (force > 2) a.hit = f;
     }
   }
-  return { people, shots, events, bodies };
+  return { people, shots, events, bodies, damage, broken };
 }
 let cache:
   | {
@@ -527,6 +745,8 @@ export function simulate3(s: Space, frame: number) {
     s.gravity,
     s.bodies,
     s.ceasefire,
+    s.hill,
+    s.dragons,
   ]);
   if (cache?.key !== key)
     cache = { key, states: new Map([[-1, spawn(s)]]), near: scenery(s) };
@@ -539,7 +759,7 @@ export function simulate3(s: Space, frame: number) {
     if (i % 30 === 0 || i === Math.floor(frame)) states.set(i, state);
     if (i > 0 && (i - 1) % 30 !== 0) states.delete(i - 1);
     // Keep sparse checkpoints across the whole take as well as recent frames.
-    if (states.size > 48) {
+    if (states.size > (s.hill ? 80 : 48)) {
       const keys = [...states.keys()].filter((k) => k >= 0 && k !== i);
       states.delete(keys.find((k) => k % 150 !== 0) ?? keys[0]);
     }

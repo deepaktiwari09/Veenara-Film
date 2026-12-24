@@ -5,6 +5,9 @@ import {
   spaceSchema,
   simulate3,
   sequence3,
+  elevation,
+  groundRay,
+  flightPoint,
   lens,
   listen,
   type Space,
@@ -114,6 +117,105 @@ test("XYZ captions leave deliberate gaps instead of leaking the script", () => {
       f,
     );
   assert.deepEqual(seen, ["Stand together.", "Stand together."]);
+});
+test("Hill ray intersection matches walkers on the ascent, plateau, return slope and both flanks", () => {
+  const hill = {
+    toe: -40,
+    crest: 0,
+    back: 50,
+    height: 20,
+    halfWidth: 10,
+    flank: 20,
+  };
+  const world = { ...s, hill };
+  for (const [x, z, y] of [
+    [0, -20, 10],
+    [0, 10, 20],
+    [0, 60, 10],
+    [20, 10, 10],
+    [-25, 10, 5],
+    [0, -50, 0],
+  ]) {
+    assert.equal(elevation(world, x, z), y);
+    assert.equal(groundRay(hill, [x, 70, z], 0, -1, 0), 70 - y);
+  }
+  assert.equal(groundRay(hill, [0, 5, -50], 0, 0, 1), 20);
+  const walker = spaceSchema.parse({
+    ...world,
+    gravity: 9.81,
+    groups: [
+      {
+        origin: [0, 0, -40],
+        rows: 1,
+        columns: 1,
+        spacing: 1,
+        color: "#123456",
+        standard: 0,
+        velocity: [0, 0, 3],
+        start: 0,
+        stop: 450,
+        heading: 0,
+      },
+    ],
+  });
+  const climb = sequence3(walker);
+  for (let f = 0; f < 450; f++) {
+    const p = climb().people[0].p;
+    assert.equal(p[1], elevation(walker, p[0], p[2]));
+  }
+});
+test("An intact wall stops an army, two hits open the passage and seeking restores the wall", () => {
+  const siege = spaceSchema.parse({
+    ...s,
+    props: [
+      {
+        kind: "Wall",
+        at: [0, 0, 4],
+        size: [9, 7, 2],
+        strength: 40,
+        color: "#cccccc",
+      },
+    ],
+    groups: [
+      {
+        origin: [0, 0, 0],
+        rows: 1,
+        columns: 1,
+        spacing: 1,
+        color: "#aa2222",
+        standard: 0,
+        velocity: [0, 0, 3],
+        start: 0,
+        stop: 160,
+        heading: 0,
+      },
+    ],
+    dragons: [
+      {
+        name: "Ember",
+        scale: 1,
+        color: "#333344",
+        wing: "#662211",
+        flame: "#ff0022",
+        path: [
+          { frame: 0, p: [0, 8, 0] },
+          { frame: 60, p: [1, 10, 1] },
+          { frame: 120, p: [0, 8, 0] },
+        ],
+        attacks: [{ from: 60, to: 79, a: [0, 5, 3], b: [0, 5, 3], power: 20 }],
+      },
+    ],
+  });
+  assert.deepEqual(flightPoint(siege.dragons![0], 60), [1, 10, 1]);
+  const first = simulate3(siege, 74);
+  assert.equal(first.damage[0], 20);
+  assert.ok(first.people[0].p[2] <= 2.67);
+  const after = simulate3(siege, 120);
+  assert.equal(after.broken[0], 75);
+  assert.ok(after.people[0].p[2] > 5);
+  assert.equal(simulate3(siege, 50).damage[0], undefined);
+  assert.deepEqual(simulate3(siege, 120), after);
+  assert.ok(simulate3({ ...siege, dragons: [] }, 120).people[0].p[2] < 3);
 });
 test("XYZ perspective, depth order and actual Skia upload", async () => {
   const camera = lens(s, 0, 200, 200);

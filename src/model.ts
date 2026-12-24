@@ -381,6 +381,9 @@ export function revise(
           JSON.stringify(c.scene.space?.titles)) ||
       (group === "Performance" &&
         scene.space?.ceasefire !== c.scene.space?.ceasefire) ||
+      ((group === "Character" || group === "Performance") &&
+        JSON.stringify(scene.space?.dragons) !==
+          JSON.stringify(c.scene.space?.dragons)) ||
       (group === "Character" &&
         JSON.stringify(scene.space?.groups) !==
           JSON.stringify(c.scene.space?.groups)) ||

@@ -1,4 +1,4 @@
-import { listen, simulate3, type Space, type Event3 } from "./space";
+import { listen, sequence3, type Space, type Event3 } from "./space";
 export type Cue3 = {
   frame: number;
   source: string;
@@ -13,7 +13,9 @@ export type Cue3 = {
 export function spatialCues(
   space: Space,
   frames: number,
-  evaluate = (f: number) => simulate3(space, f),
+  evaluate: (f: number) => ReturnType<ReturnType<typeof sequence3>> = sequence3(
+    space,
+  ),
 ) {
   const cues: Cue3[] = [];
   const last = { step: -10, clash: -10 };

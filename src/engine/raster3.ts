@@ -9,10 +9,16 @@ import {
   noise,
   lens,
   simulate3,
+  groundRay,
+  elevation,
+  drive,
+  breath,
+  flightPoint,
   type Space,
   type V,
 } from "./space";
 import { banner } from "./fabric3";
+import { fortress, wyrm } from "./siegeArt";
 const rgb = (s: string) => parseInt(s.slice(1), 16);
 const ink = 0x171627,
   gold = 0xffb849;
@@ -74,6 +80,16 @@ export function raster3(
       });
     }
   for (const a of state.shots) glows.push({ p: a.p, r: 0.95, k: 0.85 });
+  const flyers = (s.dragons ?? []).filter(
+    (d) => f >= d.path[0].frame && f <= d.path.at(-1)!.frame,
+  );
+  for (const d of flyers) {
+    const strike = breath(d, f);
+    if (strike) {
+      lights.push({ p: strike.target, k: 16 });
+      glows.push({ p: strike.target, r: 6, k: 1.4 });
+    }
+  }
   function light(x: number, y: number, z: number) {
     let power = 0;
     for (const l of lights) {
@@ -99,7 +115,7 @@ export function raster3(
         dx = row[0] + t * cam.right[0],
         dy = row[1] + t * cam.right[1],
         dz = row[2] + t * cam.right[2];
-      const z = -eye[1] / dy;
+      const z = s.hill ? groundRay(s.hill, eye, dx, dy, dz) : -eye[1] / dy;
       if (z > 0 && z < (s.horizon ?? 120)) {
         const X = eye[0] + dx * z,
           Z = eye[2] + dz * z;
@@ -109,6 +125,23 @@ export function raster3(
           0.43 * Math.sin(X * 2.8 - Z * 3 + Math.cos(Z * 6));
         let path = clamp(1.8 - Math.abs(X + Math.sin(Z * 0.28)));
         let soil = ground;
+        const Y = s.hill ? eye[1] + dy * z : 0;
+        if (s.hill) {
+          const h = s.hill;
+          path = clamp(9 - Math.abs(X) + patch * 0.65);
+          soil =
+            Y > h.height - 0.01
+              ? 0x716478
+              : blend(ground, 0x584960, clamp(Y / h.height));
+          if (Math.abs(X) > h.halfWidth && Y > 0) soil = 0x383445;
+          if (path > 0) soil = blend(soil, 0x957264, path * 0.72);
+          if (
+            Y > h.height - 0.01 &&
+            Z > h.crest &&
+            ((X + 200) % 2 < 0.05 || (Z + 200) % 1.3 < 0.05)
+          )
+            soil = shade(soil, 0.68);
+        }
         if (river) {
           let edge = Infinity;
           for (const [mid, width] of river.crossings)
@@ -135,10 +168,10 @@ export function raster3(
         }
         const k = 0.68 + 0.06 * patch + 0.29 * grain + path * 0.19;
         if (s.horizon && x % 8 === 0) {
-          left = x ? right : light(X, 0, Z);
+          left = x ? right : light(X, Y, Z);
           right = light(
             X + (cam.right[0] * 8 * z) / scale,
-            0,
+            Y,
             Z + (cam.right[2] * 8 * z) / scale,
           );
         }
@@ -146,7 +179,7 @@ export function raster3(
           shade(
             soil,
             k,
-            s.horizon ? left + ((right - left) * (x % 8)) / 8 : light(X, 0, Z),
+            s.horizon ? left + ((right - left) * (x % 8)) / 8 : light(X, Y, Z),
           ),
           fog,
           haze(z),
@@ -164,6 +197,19 @@ export function raster3(
           sun > 0.9984
             ? 0xfff3cf
             : blend(base, 0xffdeae, 0.44 * Math.exp(110 * (sun - 1)));
+        if (s.hill) {
+          const a = dx * norm,
+            b = dz * norm,
+            ridge =
+              0.11 +
+              0.046 * Math.sin(15 * a + 8 * b) +
+              0.028 * Math.sin(a * 42 - b * 24) +
+              0.015 * Math.cos(a * 100 + b * 55);
+          if (elevation < ridge)
+            pixels[i] = blend(0x36334f, fog, clamp(0.64 - elevation * 2));
+          else if (elevation < ridge + 0.012)
+            pixels[i] = blend(0x80829b, fog, 0.75);
+        }
       }
     }
   }
@@ -262,7 +308,19 @@ export function raster3(
   }
   const ball = (p: V, r: number, c: number, line = false) =>
     rod(p, p, r, c, line);
-  for (const o of s.props) {
+  const brush = {
+    box,
+    ball,
+    rod,
+    shade,
+    face: (a: V, b: V, c: V, color: number) =>
+      tri(project(a), project(b), project(c), color),
+  };
+  for (const d of flyers) {
+    const p = flightPoint(d, f);
+    if (project(p)[2] > -15 * d.scale) wyrm(d, f, brush);
+  }
+  for (const [index, o] of s.props.entries()) {
     const [x, y, z] = o.at,
       [a, b, c] = o.size,
       col = rgb(o.color);
@@ -277,7 +335,16 @@ export function raster3(
       )
         continue;
     }
-    if (o.kind === "Pine") {
+    if (o.kind === "Wall" || o.kind === "Tower" || o.kind === "House") {
+      fortress(
+        o,
+        f,
+        state.broken[index],
+        (state.damage[index] ?? 0) / (o.strength ?? 1),
+        Math.min(1.45, light(x, y + b * 0.5, z)),
+        brush,
+      );
+    } else if (o.kind === "Pine") {
       rod(o.at, [x, y + b, z], 0.12, 0x302932);
       for (let j = 0; j < 3; j++) {
         const top = project([x, y + b * (0.68 + 0.16 * j), z]);
@@ -346,18 +413,27 @@ export function raster3(
         0,
       ) ?? 0;
     const angle =
-        a.yaw +
+        (talking
+          ? (g.heading * Math.PI) / 180 +
+            (g.addressUntil !== undefined && f < g.addressUntil ? Math.PI : 0)
+          : a.yaw) +
         Math.sin(id + f * (talking ? 0.041 : 0.093)) * (talking ? 0.31 : 0.09),
       sa = Math.sin(angle),
       ca = Math.cos(angle);
+    const route = drive(g, f),
+      down = clamp((f - (g.fallAt ?? Infinity) - (id % 34)) / 18);
     const pace =
-      f >= g.start && f < g.stop && f - a.fight > 16 && f - a.hit > 30
-        ? Math.min(1, len(g.velocity) * 0.5)
+      route && f - a.fight > 16 && f - a.hit > 30 && !down
+        ? Math.min(1, len(route) * 0.5)
         : 0;
     const cycle = ((f + id * 7) * Math.PI) / 10,
       walk = Math.sin(cycle) * pace;
-    const fall = clamp((f - a.hit) / 6) * clamp((31 - f + a.hit) / 13),
-      lean = fall * 1.38,
+    const fall = Math.max(
+        down,
+        clamp((f - a.hit) / 6) * clamp((31 - f + a.hit) / 13),
+      ),
+      lean =
+        fall * 1.38 - (g.undead && !down ? 0.13 + 0.065 * Math.sin(cycle) : 0),
       bob =
         0.057 * Math.abs(walk) +
         fall * 0.24 +
@@ -375,9 +451,13 @@ export function raster3(
         p[2] - x * sa + d * ca,
       ];
     }
-    const feet = project([p[0] + 0.17, 0.01, p[2] - 0.18]),
+    const feet = project([
+        p[0] + 0.17,
+        elevation(s, p[0], p[2]) + 0.01,
+        p[2] - 0.18,
+      ]),
       r = (scale * 0.56) / z,
-      ry = Math.max(1, r * clamp(eye[1] / z, 0.16, 1));
+      ry = Math.max(1, r * clamp((eye[1] - p[1]) / z, 0.16, 1));
     for (
       let y = Math.max(0, Math.floor(feet[1] - ry));
       y < Math.min(h, feet[1] + ry);
@@ -411,12 +491,26 @@ export function raster3(
       if (detail) rod(foot, add(foot, [sa * 0.14, 0, ca * 0.14]), 0.068, ink);
       const wrist = at(
         side * 0.38,
-        1.03 + hand * 0.26 + (side === 1 ? gesture * 0.98 : 0),
-        side * -0.11 * walk + 0.29 + hand * 0.22,
+        1.03 +
+          hand * 0.26 +
+          (side === 1 ? gesture * 0.98 : 0) +
+          (g.undead ? 0.31 + 0.14 * Math.sin(id + cycle) : 0),
+        side * -0.11 * walk + (g.undead ? 0.67 : 0.29) + hand * 0.22,
       );
       rod(at(side * 0.24, 1.34, 0), at(side * 0.42, 1.05, 0), 0.056, ink);
       rod(at(side * 0.42, 1.05, 0), wrist, 0.052, ink);
-      ball(wrist, 0.083, 0xffca91, true);
+      ball(wrist, 0.083, g.undead ? 0x96bfae : 0xffca91, true);
+      if (g.undead && !leader) {
+        if (detail)
+          for (let j = -1; j < 2; j++)
+            rod(
+              wrist,
+              add(wrist, [0.13 * sa + j * 0.046, 0.07, 0.13 * ca]),
+              0.022,
+              0xcde4c4,
+            );
+        continue;
+      }
       if (side === 1 && leader) {
         rod(wrist, at(0.5, 1.26 + gesture * 1.08, 0.37), 0.044, gold, true);
         rod(
@@ -470,11 +564,49 @@ export function raster3(
     ball(
       at(0, 1.715, 0),
       0.381,
-      shade(0xffdfb2, 0.79 + mood * 0.23, hot * 0.3),
+      shade(g.undead ? 0x9dbfb3 : 0xffdfb2, 0.79 + mood * 0.23, hot * 0.3),
       true,
     );
-    ball(at(0, 1.92, -0.045), 0.36, variant > 0.76 ? 0x53445c : 0x27344b, true);
-    if (detail) {
+    if (g.undead) {
+      ball(at(0, 1.8, -0.12), 0.346, 0x34434d, true);
+      if (leader)
+        for (let i = -2; i <= 2; i++)
+          rod(
+            at(i * 0.13, 1.91, 0.18),
+            at(i * 0.17, 2.43 - Math.abs(i) * 0.09, 0.16),
+            0.057,
+            0x99edff,
+            true,
+          );
+      if (z < 55)
+        for (const side of [-1, 1]) {
+          ball(at(side * 0.145, 1.73, 0.322), 0.104, ink);
+          ball(at(side * 0.145, 1.73, 0.405), 0.046, down ? ink : 0x6cffff);
+          rod(
+            at(side * 0.05, 1.78, 0.369),
+            at(side * 0.23, 1.86, 0.27),
+            0.032,
+            ink,
+          );
+        }
+      if (detail) {
+        rod(at(-0.125, 1.54, 0.308), at(0.125, 1.55, 0.308), 0.052, ink);
+        for (let i = -2; i <= 2; i++)
+          rod(
+            at(i * 0.044, 1.52, 0.356),
+            at(i * 0.044, 1.56, 0.356),
+            0.013,
+            0xe2d6a7,
+          );
+      }
+    } else
+      ball(
+        at(0, 1.92, -0.045),
+        0.36,
+        variant > 0.76 ? 0x53445c : 0x27344b,
+        true,
+      );
+    if (detail && !g.undead) {
       for (let j = 0; j < 10; j++) {
         const point = (i: number) =>
           at(
@@ -521,7 +653,7 @@ export function raster3(
           rod(at(0, 1.63, 0.37), at(side * 0.135, 1.593, 0.327), 0.031, ink);
       rod(at(0, 1.92, 0.33), at(0, 2.09, 0.29), 0.045, gold);
     }
-    if (leader) {
+    if (leader && !g.undead) {
       for (const side of [-1, 1]) {
         rod(
           at(side * 0.28, 1.38, 0),
@@ -545,15 +677,20 @@ export function raster3(
         );
       rod(at(-0.24, 1.38, 0.235), at(0.2, 0.82, 0.265), 0.047, gold);
     }
-    rod(
-      at(0, 2.19, 0),
-      at(0, 2.27 + 0.23 * variant, -0.15),
-      0.074,
-      a.flag ? gold : col,
-      true,
-    );
-    if (a.flag) {
-      const pole = at(-0.31 - signal * 0.85, 3.27 + signal * 0.66, -0.23);
+    if (!g.undead)
+      rod(
+        at(0, 2.19, 0),
+        at(0, 2.27 + 0.23 * variant, -0.15),
+        0.074,
+        a.flag ? gold : col,
+        true,
+      );
+    if (a.flag && !down) {
+      const pole = at(
+        -0.31 - signal * 0.85,
+        3.27 + signal * 0.66 + (g.role === "Signal" && s.hill?.height ? 1 : 0),
+        -0.23,
+      );
       rod(at(-0.31, 0.5, -0.23), pole, 0.035, 0x694731);
       const phase = id % 7;
       if (!flags.has(phase)) flags.set(phase, banner(f, s.wind, phase));

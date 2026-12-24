@@ -52,11 +52,11 @@ export function SoundDirector({
     try {
       const frames = total(t.clips);
       if (
-        frames > 3600 ||
+        frames > 9000 ||
         t.clips.some((c) => c.scene.space && c.timeMap?.length)
       )
         throw Error(
-          "Use up to 120 seconds and constant speed for spatial mixing.",
+          "Use up to five minutes and constant speed for XYZ spatial mixing.",
         );
       const cues: Cue3[] = [];
       let at = 0;
