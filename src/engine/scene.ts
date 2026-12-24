@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parts } from "./castOptions";
 export const sizes = {
   "16:9": [1920, 1080],
   "9:16": [1080, 1920],
@@ -310,7 +311,58 @@ export const wardrobe = {
   trim: color.optional(),
   fabricMotion: z.number().min(0).max(1).optional(),
 };
+export const puppet = z.strictObject({
+  age: z.int().min(0).max(130),
+  ears: z.enum(parts.Ears).optional(),
+  mouth: z.enum(parts.Mouth).optional(),
+  body: z.enum(parts.Body),
+  head: z.enum(parts.Head),
+  hair: z.enum(parts.Hair),
+  beard: z.enum(parts.Beard),
+  eyes: z.enum(parts.Eyes),
+  brows: z.enum(parts.Brows),
+  nose: z.enum(parts.Nose),
+  glasses: z.enum(parts.Glasses),
+  hat: z.enum(parts.Hat),
+  outfit: z.enum(parts.Outfit),
+  shoes: z.enum(parts.Shoes),
+  prop: z.enum(parts.Prop),
+  personality: z.enum(parts.Personality),
+  pants: color,
+  accent: color,
+  shoeColor: color,
+  height: z.number().min(0.75).max(1.25),
+  stride: z.number().min(0.5).max(1.5),
+  tempo: z.number().min(0.5).max(1.5),
+});
+export const cues = {
+  castBeats: z
+    .array(
+      z.strictObject({
+        frame: z.int().min(0).max(17999),
+        action: z.enum(parts.Action),
+        mood: z.enum(parts.Mood),
+        view: z.enum(parts.View),
+        prop: z.enum(parts.Prop),
+        turn: z.number().min(-8).max(8).optional(),
+      }),
+    )
+    .min(1)
+    .max(80)
+    .refine(
+      (list) => list.every((b, i) => !i || b.frame > list[i - 1].frame),
+      "Cast beats must be in ascending frame order",
+    )
+    .optional(),
+  angle: z.enum(parts.View).optional(),
+  turn: z.number().min(-8).max(8).optional(),
+  acting: z.enum(parts.Action).optional(),
+  expressionName: z.enum(parts.Mood).optional(),
+  fromMood: z.enum(parts.Mood).optional(),
+  heldItem: z.enum(parts.Prop).optional(),
+};
 export const anatomy = {
+  puppet: puppet.optional(),
   ...wardrobe,
   face: z.enum(["Soft", "Square", "Oval"]).optional(),
   eyes: z.enum(["Round", "Wide", "Narrow"]).optional(),
@@ -342,6 +394,7 @@ export const schema = z.strictObject({
   world: worldSchema.optional(),
   ...environments,
   ...behavior,
+  ...cues,
   ...motion,
   ...expression,
   ...rig,

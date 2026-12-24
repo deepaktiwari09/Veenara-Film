@@ -11,6 +11,46 @@ export const character = z.strictObject({
   ...anatomy,
 });
 export type Character = z.infer<typeof character>;
+export const castDirection = `For every Character asset create a distinct original full-body cast member. Set name and look.actor to the same unique name. Required look fields: actor, skin, hair (hex COLOR), coat (hex COLOR), puppet (complete nested object with ALL fields including hair STYLE, glasses, personality, clothes and prop). Use hex #RRGGBB. Don't copy an existing character or the selected shot. Express signature traits in visible components, not just prose. For long hair choose WildLong, Long, Waves, Braids, LongStraight, Ringlets, LongBraid, Dreadlocks or SilverMane. For a script cast, identify all visible roles, avoid duplicating recurring people and omit voice-only narrators. Include era, location, role, distinctive mannerism and costume in description. Use separate entries for each person.`;
+export function checkCast(
+  assets: { kind: string; name: string; look: Partial<Scene> }[] | undefined,
+  brief: string,
+) {
+  const cast = assets?.filter((a) => a.kind === "Character") ?? [];
+  const seen = new Set<string>();
+  for (const { name, look: s } of cast) {
+    if (!s.puppet || !s.skin || !s.coat || !s.hair || !s.actor?.trim())
+      throw Error(
+        `Incomplete character ${name}. Return actor, skin, coat, hair and the full puppet design.`,
+      );
+    if (seen.has(s.actor))
+      throw Error("Give each cast member a distinct identity.");
+    seen.add(s.actor);
+    if (
+      cast.length === 1 &&
+      /\blong(?:[\s-]+\w+){0,2}[\s-]+hair\b/i.test(brief) &&
+      !/\b(?:no|without|not) long\b/i.test(brief) &&
+      ![
+        "Long",
+        "WildLong",
+        "Waves",
+        "Braids",
+        "Ringlets",
+        "SilverMane",
+        "LongStraight",
+        "HighPony",
+        "TwinTails",
+        "Dreadlocks",
+        "LongBraid",
+        "Ponytail",
+      ].includes(s.puppet.hair)
+    )
+      throw Error(
+        "The requested long hair was missing. Choose a visibly long hairstyle.",
+      );
+  }
+  return cast.length;
+}
 export function look(scene: Scene) {
   return character.parse(
     Object.fromEntries(
@@ -19,7 +59,7 @@ export function look(scene: Scene) {
   );
 }
 export function characterRequest(s: Scene, idea: string) {
-  return `Design an original editable cartoon character from the brief. Return only one JSON object matching ${JSON.stringify(z.toJSONSchema(character))}. Fill all anatomy fields. No commands, external tools or files. Input: ${JSON.stringify({ current: look(s), idea })}`;
+  return `Design an original editable cartoon character from the brief. Return only one JSON object matching ${JSON.stringify(z.toJSONSchema(character))}. Always include the complete puppet object. Outer glasses must be lowercase. ${castDirection} Return just the look, no wrapper. No commands, external tools or files. Input: ${JSON.stringify({ current: look(s), idea })}`;
 }
 
 const colors: Record<string, string> = {

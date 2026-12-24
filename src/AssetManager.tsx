@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { get } from "idb-keyval";
+import { CastSheet } from "./CastSheet";
 import { Star, Music, Bookmark } from "lucide-react";
 import {
   capture,
@@ -127,6 +128,56 @@ export function AssetManager({
   );
   return (
     <div className="assets">
+      <button
+        disabled={locked}
+        onClick={() => {
+          const name = `Character ${p.assets.filter((a) => a.kind === "Character").length + 1}`;
+          add(
+            {
+              id: id(),
+              name,
+              kind: "Character",
+              scene: {
+                ...defaults,
+                actor: name,
+                title: name,
+                prompt: "",
+                prop: "None",
+                action: "Idle",
+                camera: "Still",
+                castMode: "On screen",
+                glasses: "none",
+                setting: "City",
+                puppet: {
+                  age: 30,
+                  head: "Oval",
+                  hair: "Short",
+                  body: "Average",
+                  beard: "None",
+                  eyes: "Round",
+                  brows: "Normal",
+                  nose: "Button",
+                  glasses: "None",
+                  hat: "None",
+                  outfit: "Shirt",
+                  shoes: "Sneakers",
+                  prop: "None",
+                  personality: "Calm",
+                  pants: "#35344c",
+                  accent: "#ffbc56",
+                  shoeColor: "#251c30",
+                  height: 1,
+                  stride: 1,
+                  tempo: 1,
+                },
+              },
+            },
+            false,
+          );
+        }}
+      >
+        + Build a character manually
+      </button>
       {!!t.clips.length && (
         <>
           <h4>Save from selected shot · {c.scene.title}</h4>
@@ -257,6 +308,23 @@ export function AssetManager({
                   <Star fill={a.favorite ? "var(--lime)" : "none"} />
                 </button>
               </div>
+              {a.kind === "Character" && a.scene.puppet && (
+                <CastSheet
+                  key={version(a)}
+                  identity={a.id}
+                  scene={a.scene}
+                  save={
+                    readOnly || a.archived
+                      ? undefined
+                      : (scene) =>
+                          update((b) => {
+                            if (b.scene.actor !== scene.actor)
+                              b.name = scene.actor;
+                            publish(b, { scene });
+                          })
+                  }
+                />
+              )}
               {!a.archived && (
                 <button
                   className="asset-use"

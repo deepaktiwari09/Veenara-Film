@@ -9,6 +9,7 @@ import { drawProp } from "./props";
 import { exterior, interior } from "./environment";
 import { legs } from "./motion";
 import { faceAt } from "./expression";
+import { castActor } from "./cast";
 import { sleeves } from "./rig";
 import { backHair, clothes, accessory, hat } from "./wardrobe";
 
@@ -259,6 +260,7 @@ export function paint(
         c.scale(-1, 1);
         const partner: Scene = {
           ...s,
+          puppet: undefined,
           interaction: "Off",
           hair: s.partnerHair ?? "#543628",
           coat: s.partnerCoat ?? "#ad4256",
@@ -340,6 +342,7 @@ function actor(
   { motion, lift, px, hand, bones }: ReturnType<typeof pose>,
   light: Light,
 ) {
+  if (s.puppet) return castActor(c, s, f, light);
   const ink = "#17182d",
     paper = "#fff0cf",
     t = f / fps;

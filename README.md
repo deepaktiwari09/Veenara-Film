@@ -11,6 +11,14 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
 6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
 
+## Modular cast
+
+In **Catalog**, describe a character to Video Agent, choose **Prepare cast from script** and send the request, or build a character manually. Review the turnaround and expressions before applying an agent proposal. Character proposals require review even in Autonomous mode. A character response missing the modular design or palette gets one correction attempt. For existing projects, old drawings still use their original renderer.
+
+**Edit character** changes a design and publishes a new version. Save PNG exports the displayed sheet; Save character JSON exports the editable look with its catalog ID. Apply a character to a selected clip, or use its exact project asset name in **Storyboard → New clip**. A named match pins the asset ID and version and copies the design into the clip. Publishing later versions does not overwrite approved shots. Lock Character to protect the design; use **Timeline → Inspector → Cast direction** to change acting, expressions, turn, or a temporary prop. Add beats at the playhead for successive actions. Each beat runs until the next one.
+
+The `cast/` C++ human rig is adapted from `animate-true-shorts` and compiled to WebAssembly. Its painter feeds the same Canvas and Skia paths used for preview and export. `node scripts/cast.mjs` rebuilds the checked-in module and part choices after C++ edits (Clang with wasm32 and wasm-ld; set `CAST_CXX` to the clang++ path). No compiler is needed to use the studio.
+
 ## Dashboard and independent project windows
 
 **Storyboard +** opens Video Agent. Describe what happens next and choose **Generate clip**. Assisted mode lets you play, regenerate or add the result. Autonomous mode appends the result directly. The new clip follows the last shot even if you were inspecting an earlier one. Select a storyboard card to reveal **Delete clip**. Undo restores a deleted clip, including the last one.

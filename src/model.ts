@@ -5,6 +5,7 @@ export const id = () => crypto.randomUUID();
 import {
   schema,
   anatomy,
+  cues,
   rig,
   expression,
   motion,
@@ -82,6 +83,7 @@ export const groups = {
     ...(Object.keys(propDesign) as (keyof typeof propDesign)[]),
   ],
   Performance: [
+    ...(Object.keys(cues) as (keyof typeof cues)[]),
     ...(Object.keys(interactions) as (keyof typeof interactions)[]),
     "action",
     "mood",
@@ -324,6 +326,8 @@ export function split(clips: Clip[], frame: number) {
   );
 }
 export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
+  if (k === "puppet" || k === "castBeats")
+    return JSON.stringify(a[k]) !== JSON.stringify(b[k]);
   if (k !== "world") return a[k] !== b[k];
   const left = a.world ?? [],
     right = b.world ?? [];
@@ -456,6 +460,36 @@ export const proposal = z.strictObject({
     .max(100)
     .optional(),
 });
+export function castClip(scene: Scene, assets: Asset[], actor?: string) {
+  const shot = clip(scene);
+  if (!actor || scene.castMode === "Off screen") return shot;
+  const catalog = assets.filter(
+    (a) => a.kind === "Character" && !a.archived && a.scene.puppet,
+  );
+  let matches = catalog.filter((a) => a.name === actor);
+  if (!matches.length) matches = catalog.filter((a) => a.scene.actor === actor);
+  if (matches.length > 1)
+    throw Error(
+      `Multiple characters named ${actor}. Give each asset a unique name.`,
+    );
+  const source = matches[0];
+  if (source) {
+    shot.scene = schema.parse({
+      ...scene,
+      ...Object.fromEntries(groups.Character.map((k) => [k, source.scene[k]])),
+      castMode: "On screen",
+    });
+    if (source.id)
+      shot.origins = {
+        Character: {
+          asset: source.id,
+          global: false,
+          version: 1 + (source.history?.length ?? 0),
+        },
+      };
+  }
+  return shot;
+}
 export function apply(
   t: Timeline,
   c: Clip,
@@ -480,8 +514,20 @@ export function apply(
     else project.bible = append(project.bible);
   }
   if (p.script !== undefined) t.script = p.script;
-  for (const shot of p.shots ?? [])
-    t.clips.push(clip(schema.parse({ ...c.scene, ...shot })));
+  function appendShot(shot: Partial<Scene>) {
+    return castClip(
+      schema.parse({
+        ...c.scene,
+        ...(shot.actor && shot.actor !== c.scene.actor
+          ? { puppet: undefined }
+          : {}),
+        ...shot,
+      }),
+      project?.assets ?? [],
+      shot.actor,
+    );
+  }
+  for (const shot of p.shots ?? []) t.clips.push(appendShot(shot));
   for (const edit of p.edits ?? []) {
     const { operation, index, to, start, end } = edit;
     const target = t.clips[index];
@@ -518,14 +564,30 @@ export function apply(
         ...(a.tags ? { tags: a.tags } : {}),
         ...(a.description ? { description: a.description } : {}),
         kind: a.kind,
-        scene: schema.parse({ ...c.scene, ...a.look }),
+        scene: schema.parse(
+          a.kind === "Character" && a.look.puppet
+            ? {
+                ...defaults,
+                ...a.look,
+                actor: a.look.actor || a.name,
+                castMode: "On screen",
+                setting: "City",
+                action: "Idle",
+                prop: "None",
+                camera: "Still",
+                caption: false,
+                prompt: a.description ?? "",
+                title: a.name,
+              }
+            : { ...c.scene, ...a.look },
+        ),
       });
     for (const e of p.episodes ?? [])
       project.timelines.push({
         name: e.name,
         ratio: t.ratio,
         script: e.script,
-        clips: e.shots.map((s) => clip(schema.parse({ ...c.scene, ...s }))),
+        clips: e.shots.map(appendShot),
       });
   }
   for (const call of p.tools ?? []) {
@@ -534,7 +596,7 @@ export function apply(
       continue;
     }
     if (call.tool === "clip.append") {
-      t.clips.push(clip(schema.parse({ ...c.scene, ...call.scene })));
+      t.clips.push(appendShot(call.scene));
       continue;
     }
     const target = t.clips[call.index];

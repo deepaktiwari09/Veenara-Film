@@ -1,0 +1,22 @@
+// Generated from cast/identity.hpp by scripts/cast.mjs
+export const parts = {
+  Species: ["Human","Cat","Dog"],
+  Body: ["Average","Slim","Broad","Round","Muscular","Small","Tall","Stooped"],
+  Head: ["Oval","Round","Long","Wide","Square","Heart","Pear","Diamond","Oblong","Compact"],
+  Hair: ["Short","Messy","Bob","Bun","Bald","Curls","Ponytail","Parted","Spikes","Fringe","Long","WildLong","Waves","Braids","Ringlets","SilverMane","LongStraight","HighPony","TwinTails","Afro","Mohawk","Pixie","Dreadlocks","SidePart","Undercut","Pompadour","TopKnot","Receding","LongBraid","Feathered"],
+  Beard: ["None","Moustache","Full","Goatee","Stubble","Handlebar","Pencil","Walrus","Chevron","Horseshoe","Imperial","VanDyke","Chinstrap","Anchor","Pointed","Bushy","Forked","Sideburns","SoulPatch","Boxed"],
+  Eyes: ["Round","Narrow","Wide","Dot","Sleepy","Bright","Large","Petite","Deep","Almond","Hooded","Tall"],
+  Brows: ["Normal","Thick","Thin","Arched","Bushy","Slanted","Flat","Raised","Angled","Short"],
+  Nose: ["Button","Long","Small","Hook","Upturned","Broad","Pointed","Round"],
+  Glasses: ["None","Round","Square","Oval","Tiny","Oversize","HalfMoon","Reading","Goggles","Monocle"],
+  Ears: ["Round","Small","Large","Pointed","Low","High"],
+  Mouth: ["Classic","Small","Wide","Bow","Tilted","Pout","Grin","Tight","Dimple","Crooked","Full","Tiny"],
+  Hat: ["None","Cap","Helmet","Beanie","Crown"],
+  Outfit: ["Shirt","Lab","Police","Apron","Flight","Rain","Suit","Dress","Hoodie","Scrubs","Overalls"],
+  Shoes: ["Boots","Sneakers","Formal"],
+  Prop: ["None","Tube","Baton","Book","Phone","Cup","Torch"],
+  Personality: ["Calm","Nervous","Confident","Angry","Lazy","Bouncy","Careful"],
+  View: ["Front","Right34","Right","RearRight","Back","RearLeft","Left","Left34"],
+  Mood: ["Neutral","Happy","Angry","Scared","Sad","Suspicious","Surprised","Serious","Crying","Worried","Disappointed","Excited","Frustrated","Smug","Embarrassed","Awkward","Laugh","Dizzy","Panic","Shocked","Confused","Curious","Thinking","Disgusted"],
+  Action: ["Idle","Walk","Run","Jump","Fall","Climb","Sit","Stand","Crawl","Sneak","Point","Wave","Scratch","Fold","PickUp","Throw","OpenDoor","Phone","Drink","DoubleTake","JawDrop","Facepalm","Slip","Glance","Shake","Realize","Faint","Talk"],
+} as const;

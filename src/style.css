@@ -896,6 +896,44 @@ dialog:has(.cast-studio) {
 .cast-studio button {
   margin: 6px 5px 0 0;
 }
+.cast-sheet {
+  margin: 12px 0;
+  padding: 12px;
+  background: #202532;
+  border-radius: 12px;
+  min-width: 0;
+}
+.cast-sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.cast-sheet p {
+  color: #c8d2df;
+  margin: 5px 0;
+}
+.cast-sheet label,
+.cast-sheet summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 6px 0;
+  text-transform: capitalize;
+}
+.cast-sheet summary {
+  cursor: pointer;
+  color: var(--lime);
+}
+.cast-sheet fieldset,
+.right fieldset {
+  min-width: 0;
+}
+.cast-sheet :is(input, select),
+.right fieldset select {
+  max-width: 55%;
+}
 dialog input[aria-invalid="true"] {
   border-color: #ff997e;
 }

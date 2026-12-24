@@ -107,8 +107,17 @@ import { fromIdea, setupRequest, resumeKey, reviewDirection } from "./setup";
 import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
+import { castDirection, checkCast } from "./character";
+import { CastSheet, Performance } from "./CastSheet";
 import { Wardrobe } from "./Wardrobe";
-import { anatomy, rig, expression, motion, behavior } from "./engine/scene";
+import {
+  anatomy,
+  cues,
+  rig,
+  expression,
+  motion,
+  behavior,
+} from "./engine/scene";
 import { ActingStudio, direct } from "./ActingStudio";
 import { WorldBuilder } from "./WorldBuilder";
 import { IdeaStudio } from "./IdeaStudio";
@@ -1432,7 +1441,7 @@ function Studio({
       tab === "Script"
         ? "Script workspace. Return only message and optionally script (full revised timeline text). Do not modify shots or assets."
         : tab === "Catalog"
-          ? "Catalog workspace. Return message and optionally assets. Design reusable looks from the request. You may supply top-level drawings with layers in assets[].look. Do not modify shots or script."
+          ? `Catalog workspace. Return message and assets for creation requests. ${castDirection} For environments you may supply top-level drawings with layers in assets[].look. Do not modify shots or script.`
           : !n
             ? "Empty storyboard. Return message and optionally shots with full scene fields and original drawings/layers. No other commands."
             : directing
@@ -1464,7 +1473,31 @@ function Studio({
             throw Error(
               "Selection, mode or project changed. Send again for the current shot.",
             );
-          const data = new ResponseStream(prefs.adapter).finish(raw);
+          const parse = (text: string) => {
+            const result = new ResponseStream(prefs.adapter).finish(text);
+            if (tab === "Catalog") checkCast(result.assets, prompt);
+            return result;
+          };
+          let data;
+          try {
+            data = parse(raw);
+          } catch (err) {
+            if (tab !== "Catalog") throw err;
+            streamText("Refining the design…");
+            const retry = await runAgent(
+              prefs,
+              request +
+                `\nCorrect the previous invalid design. Validation: ${String(err).slice(0, 520)}`,
+              active.job,
+              (text) => {
+                if (!active.cancelled) streamText(text);
+              },
+            );
+            if (active.cancelled) return "Cancelled. No changes applied.";
+            if (current.current !== lib || liveTarget.current !== target)
+              throw Error("Project changed. Send again.");
+            data = parse(retry);
+          }
           if (tab === "Script" || tab === "Catalog") {
             const allowed = tab === "Script" ? "script" : "assets";
             if (Object.keys(data).some((k) => k !== "message" && k !== allowed))
@@ -1487,7 +1520,14 @@ function Studio({
             summary: preview(p, ti, index, data, note, step),
             step,
           };
-          if (prefs.mode === "Autonomous") accept(d);
+          if (
+            prefs.mode === "Autonomous" &&
+            !(
+              tab === "Catalog" &&
+              data.assets?.some((a) => a.kind === "Character")
+            )
+          )
+            accept(d);
           else R(d);
           return "";
         } finally {
@@ -1522,6 +1562,7 @@ function Studio({
     }
   }
   function field(k: keyof Scene) {
+    if (k === "puppet" || k === "castBeats") return null;
     if (k === "world") return null;
     const raw = schema.shape[k];
     const spec = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
@@ -2862,6 +2903,18 @@ function Studio({
                             ? `Selected · ${s.title} / F${local}`
                             : "Empty storyboard"}
                       </p>
+                      {tab === "Catalog" && (
+                        <button
+                          disabled={!t.script.trim() || !!busy}
+                          onClick={() =>
+                            Q(
+                              "Create the complete visible cast for this timeline script as modular characters. Show character sheets for approval.",
+                            )
+                          }
+                        >
+                          Prepare cast from script
+                        </button>
+                      )}
                       <textarea
                         rows={5}
                         placeholder={
@@ -3022,6 +3075,14 @@ function Studio({
                       {draft && (
                         <>
                           <p>{draft.data.message}</p>
+                          {draft.data.assets?.map((a, i) =>
+                            a.kind === "Character" && a.look.puppet ? (
+                              <CastSheet
+                                key={i}
+                                scene={{ ...defaults, ...a.look }}
+                              />
+                            ) : null,
+                          )}
                           <details>
                             <summary>Show edit data</summary>
                             <pre>
@@ -3044,6 +3105,9 @@ function Studio({
                     </section>
                   ) : (
                     <section key={c.id}>
+                      {s.puppet && (
+                        <Performance scene={s} frame={local} change={change} />
+                      )}
                       <button
                         disabled={!!busy}
                         onClick={() => openModal("Component Locks")}
@@ -3184,7 +3248,7 @@ function Studio({
                                   Rig Studio
                                 </button>
                               )}
-                              {g === "Character" && (
+                              {g === "Character" && !s.puppet && (
                                 <button
                                   disabled={!!busy}
                                   onClick={() => openModal("Wardrobe Studio")}
@@ -3205,6 +3269,7 @@ function Studio({
                                   (k) =>
                                     k !== "sourceSpan" &&
                                     !Object.hasOwn(anatomy, k) &&
+                                    !Object.hasOwn(cues, k) &&
                                     !Object.hasOwn(rig, k) &&
                                     !Object.hasOwn(expression, k) &&
                                     !Object.hasOwn(motion, k) &&
@@ -3500,6 +3565,7 @@ function Studio({
             <NextClip
               key={liveTarget.current}
               timeline={t}
+              assets={p.assets}
               brief={p.bible}
               creator={effective(lib.creator, p.profile)}
               prefs={prefs}

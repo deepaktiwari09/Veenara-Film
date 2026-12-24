@@ -8,6 +8,7 @@ import {
   type Character,
 } from "./character";
 import { draw } from "./canvas";
+import { PartsEditor } from "./CastSheet";
 import { ResponseStream, runAgent } from "./agent";
 import { id, type Scene } from "./model";
 import type { defaultsForSettings } from "./storage";
@@ -36,6 +37,7 @@ export function CharacterStudio({
       {
         ...scene,
         ...draft,
+        castMode: "On screen",
         zoom: 0.86,
         camera: "Still",
         x: 0,
@@ -124,6 +126,7 @@ export function CharacterStudio({
         <small role="status">{busy ? "Designing…" : status}</small>
       </div>
       <fieldset disabled={busy}>
+        <legend>Character identity</legend>
         <label>
           Name
           <input
@@ -143,34 +146,46 @@ export function CharacterStudio({
             />
           </label>
         ))}
-        {(["face", "eyes", "ears", "nose", "glasses"] as const).map((k) => {
-          const options =
-            k === "glasses"
-              ? character.shape.glasses.options
-              : character.shape[k].unwrap().options;
-          return (
-            <label key={k}>
-              {k}
-              <select
-                value={draft[k] ?? options[0]}
-                onChange={(e) => set({ ...draft, [k]: e.target.value })}
-              >
-                {options.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-          );
-        })}
-        <label>
-          Freckles
-          <input
-            type="checkbox"
-            checked={!!draft.freckles}
-            onChange={(e) => set({ ...draft, freckles: e.target.checked })}
+        {draft.puppet ? (
+          <PartsEditor
+            value={draft.puppet}
+            set={(puppet) => set({ ...draft, puppet })}
           />
-        </label>
-        {(["headSize", "build", "torso", "reach"] as const).map((k) => {
+        ) : (
+          <>
+            {(["face", "eyes", "ears", "nose", "glasses"] as const).map((k) => {
+              const options =
+                k === "glasses"
+                  ? character.shape.glasses.options
+                  : character.shape[k].unwrap().options;
+              return (
+                <label key={k}>
+                  {k}
+                  <select
+                    value={draft[k] ?? options[0]}
+                    onChange={(e) => set({ ...draft, [k]: e.target.value })}
+                  >
+                    {options.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <label>
+              Freckles
+              <input
+                type="checkbox"
+                checked={!!draft.freckles}
+                onChange={(e) => set({ ...draft, freckles: e.target.checked })}
+              />
+            </label>
+          </>
+        )}
+        {(draft.puppet
+          ? (["headSize", "build"] as const)
+          : (["headSize", "build", "torso", "reach"] as const)
+        ).map((k) => {
           const spec = character.shape[k].unwrap();
           return (
             <label key={k}>

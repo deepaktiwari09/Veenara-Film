@@ -10,6 +10,7 @@ import type { defaultsForSettings } from "./storage";
 
 export function NextClip({
   timeline,
+  assets,
   brief,
   creator,
   prefs,
@@ -17,6 +18,7 @@ export function NextClip({
   enable,
 }: {
   timeline: Timeline;
+  assets: import("./model").Asset[];
   brief: string;
   creator: Profile;
   prefs: typeof defaultsForSettings;
@@ -51,7 +53,13 @@ export function NextClip({
     review(undefined);
     status("Starting Video Agent…");
     try {
-      const request = nextClipRequest(timeline, brief, text.trim(), creator);
+      const request = nextClipRequest(
+        timeline,
+        brief,
+        text.trim(),
+        creator,
+        assets,
+      );
       const raw = await runAgent(prefs, request, job, (value) => {
         if (active.current === job) status(value);
       });
@@ -59,6 +67,7 @@ export function NextClip({
       const shot = nextClip(
         new ResponseStream(prefs.adapter).json(raw),
         timeline,
+        assets,
       );
       if (prefs.mode === "Autonomous") add(shot);
       else {
