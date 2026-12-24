@@ -1,11 +1,34 @@
 import { groups, revise, type Scene, type Clip, fieldChanged } from "./model";
 import { effects } from "./engine/scene";
+import { sourceAt } from "./engine/remap";
 export const scopes = [
   "Location and layers",
   "Layers only",
   "Matching objects",
+  "Continue final world",
 ] as const;
 export type Scope = (typeof scopes)[number];
+export function finalWorld(c: Clip) {
+  const s = c.scene;
+  const u = Math.min(
+    1,
+    sourceAt(c, c.end - 1) / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
+  );
+  const weight = u * u * (3 - 2 * u);
+  // Bake local transforms only. Resolving parent transforms here would apply them twice.
+  return structuredClone(s.world)?.map(({ driftX, driftY, spin, ...n }) => ({
+    ...n,
+    x: Math.max(-1600, Math.min(1600, n.x + (driftX ?? 0) * weight)),
+    y: Math.max(-1000, Math.min(1000, n.y + (driftY ?? 0) * weight)),
+    angle: ((n.angle + (spin ?? 0) * weight + 900) % 360) - 180,
+  }));
+}
+export function continueWorld(c: Clip): Partial<Scene> {
+  return {
+    ...inherit(c.scene, c.scene, "Location and layers"),
+    world: finalWorld(c),
+  };
+}
 export function inherit(
   source: Scene,
   dest: Scene,
@@ -44,7 +67,10 @@ export function carry(
   for (let i = start; i <= end; i++) {
     const c = clips[i];
     if (c === origin || c.media || c.locks.includes("Environment")) continue;
-    const patch = inherit(origin.scene, c.scene, scope);
+    const patch =
+      scope === "Continue final world"
+        ? continueWorld(origin)
+        : inherit(origin.scene, c.scene, scope);
     if (
       !groups.Environment.some(
         (k) =>

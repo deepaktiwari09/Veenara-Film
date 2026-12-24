@@ -114,10 +114,10 @@ export function animationQA(t: Timeline): Report {
         s.simulation &&
         s.simulation !== "Off" &&
         f >= (s.releaseFrame ?? 0) &&
-        !p.interaction;
+        (!p.interaction || !s.interaction || s.interaction === "Off");
       if (free && s.prop !== "None") {
         released = true;
-        if (p.contacts?.body) hit = true;
+        if (p.contacts?.body || p.contacts?.world) hit = true;
         if (p.contacts && Object.keys(p.contacts).length && oldFrame !== f)
           contacts++;
         const radius = 36 * p.scale * (s.propScale ?? 1);
@@ -141,7 +141,8 @@ export function animationQA(t: Timeline): Report {
       ) {
         const left = s.attachment === "Left hand";
         const wrist = left
-          ? (p.bones?.left.wrist ?? {
+          ? (p.rig?.hands[0] ??
+            p.bones?.left.wrist ?? {
               x: -86 * (s.reach ?? 1) - p.motion.swing * 44,
               y: 174 * (s.reach ?? 1),
             })

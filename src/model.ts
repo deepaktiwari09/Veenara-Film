@@ -326,7 +326,12 @@ export function split(clips: Clip[], frame: number) {
   );
 }
 export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
-  if (k === "puppet" || k === "castBeats")
+  if (
+    k === "puppet" ||
+    k === "castBeats" ||
+    k === "partner" ||
+    k === "flightKeys"
+  )
     return JSON.stringify(a[k]) !== JSON.stringify(b[k]);
   if (k !== "world") return a[k] !== b[k];
   const left = a.world ?? [],

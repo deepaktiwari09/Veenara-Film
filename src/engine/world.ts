@@ -2,6 +2,69 @@ import type { Painter } from "./animation";
 import { drawProp } from "./props";
 import { gust } from "./living";
 import type { WorldNode, Scene } from "./scene";
+import type { Light } from "./lighting";
+export function receive(
+  base: string,
+  n: WorldNode,
+  nodes: WorldNode[],
+  light: Light,
+  pan: number,
+) {
+  if (!light || !n.surface || !/^#[0-9a-f]{6}$/i.test(base)) return base;
+  const dx = light.x - pan * 0.45 - n.x,
+    dy = light.y - n.y,
+    d2 = dx * dx + dy * dy;
+  const blocked = nodes.some((b) => {
+    if (
+      !b.collisionRadius ||
+      b.hidden ||
+      b.id === n.id ||
+      b.condition === "Broken" ||
+      b.surface === "Glass" ||
+      b.kind === "Group" ||
+      b.kind === "None"
+    )
+      return false;
+    const t = ((b.x - n.x) * dx + (b.y - n.y) * dy) / Math.max(1, d2);
+    return (
+      t > 0 &&
+      t < 1 &&
+      Math.hypot(n.x + t * dx - b.x, n.y + t * dy - b.y) <
+        b.collisionRadius * b.scale
+    );
+  });
+  const gloss = {
+    Metal: 0.84,
+    Glass: 0.65,
+    Wood: 0.26,
+    Stone: 0.15,
+    Fabric: 0.07,
+    Rubber: 0.19,
+  }[n.surface];
+  const theta = (n.angle * Math.PI) / 180;
+  const normal =
+    (dx * Math.sin(theta) - dy * Math.cos(theta)) / Math.sqrt(1 + d2);
+  const band = normal < -0.3 ? 0.12 : normal < 0.55 ? 0.46 : 1;
+  const strength = (light.power * (blocked ? 0.08 : 1)) / (1 + d2 / 90000);
+  const shine = gloss * Math.pow(Math.max(0, normal), 10) * strength;
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const albedo = parseInt(base.slice(i, i + 2), 16),
+          key = parseInt(light.color.slice(i, i + 2), 16);
+        return Math.min(
+          255,
+          Math.round(
+            albedo * (0.61 + (band * strength * key) / 330) + key * shine,
+          ),
+        )
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")
+  );
+}
 export function resolveWorld(nodes: WorldNode[], progress = 0) {
   const u = Math.min(1, Math.max(0, progress));
   const t = u * u * (3 - 2 * u);
@@ -43,6 +106,7 @@ export function paintWorld(
   pan: number,
   nodes: WorldNode[],
   front: boolean,
+  light: Light = null,
 ) {
   for (const n of nodes) {
     if (
@@ -59,7 +123,7 @@ export function paintWorld(
     );
     c.rotate((n.angle * Math.PI) / 180);
     c.scale(n.scale, n.scale);
-    const color = n.color;
+    const color = receive(n.color, n, nodes, light, pan);
     if (n.condition === "Broken") {
       for (let i = 0; i < 7; i++) {
         const x = i * 15 - 45,
@@ -72,7 +136,8 @@ export function paintWorld(
     } else
       switch (n.kind) {
         case "Artwork":
-          for (const [kind, ink, ...p] of n.art ?? []) {
+          for (const [kind, base, ...p] of n.art ?? []) {
+            const ink = receive(base, n, nodes, light, pan);
             const [x, y, a, b, width] = p;
             switch (kind) {
               case "box":
@@ -124,7 +189,10 @@ export function paintWorld(
               ...s,
               prop: n.kind,
               glow: color,
-              finish: "Glow",
+              finish:
+                n.surface === "Stone" || n.surface === "Rubber"
+                  ? "Wood"
+                  : (n.surface ?? "Glow"),
               actuation: "Manual",
               opening: 0,
             },

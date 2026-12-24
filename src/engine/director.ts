@@ -12,7 +12,7 @@ export function chooseShot(
     if (s.direction === "Insert" && !prop) return "Reaction";
     return s.direction;
   }
-  if (pair) return "Two shot";
+  if (pair || s.partner) return "Two shot";
   if (s.stimulus && s.stimulus !== "None") return "Reaction";
   if (prop && s.attention === "Prop") return "Insert";
   if (s.travel || s.gait === "Walk" || s.gait === "Run") return "Follow";

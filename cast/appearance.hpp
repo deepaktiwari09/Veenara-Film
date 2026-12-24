@@ -53,6 +53,26 @@ inline void hat(const Character& c,const Pose& p) {
     case Hat::Crown:
       poly({{-28,-17},{-32,-41},{-14,-29},{0,-47},{14,-29},{32,-41},{28,-17}},c.accent,2);
       oval(x,-25,4,5,0xe04c55,1); break;
+    case Hat::Fedora:case Hat::TopHat:case Hat::Cowboy: {
+      F h=c.hat==Hat::TopHat?-55:-43;
+      poly({{-29,-21},{-24,h},{0,h+(c.hat==Hat::TopHat?0:5.f)},{24,h},{29,-21}},c.pants,2);
+      line(-24,-26,24,-26,5,c.accent);
+      if(c.hat==Hat::Cowboy)curve(-43,-33,-41,-13,41,-13,43,-33,7,c.pants);
+      else oval(0,-20,38,4,c.pants,2);break;
+    }
+    case Hat::Beret: oval(-6,-29,37,13,c.top,2);line(-9,-41,-12,-46,4);line(-29,-20,29,-20,5);break;
+    case Hat::Chef: line(-23,-27,23,-27,16,0xfff5e8);for(int i=-1;i<=1;i++)oval(i*20.f,-42+abs(i)*5,16,15,0xfff5e8,1);break;
+    case Hat::Hardhat: oval(0,-28,34,18,c.accent,2);line(0,-45,0,-23,6,c.top);line(-37,-20,37,-20,7,c.accent);break;
+    case Hat::Sunhat: oval(0,-25,30,17,0xe3b660,2);oval(0,-20,52,7,0xffd988,2);line(-24,-28,24,-28,4,c.top);break;
+    case Hat::Bowler: oval(0,-31,27,19,c.pants,2);oval(0,-20,37,5,c.pants,2);break;
+    case Hat::Bucket: poly({{-40,-16},{-25,-42},{25,-42},{40,-16}},c.top,2);line(-30,-26,30,-26,3,c.accent);break;
+    case Hat::Visor: line(-31,-21,31,-21,8,c.top);oval(x,-18,26,4,c.accent,2);break;
+    case Hat::Fez: poly({{-22,-22},{-17,-50},{17,-50},{22,-22}},0xb93e49,2);line(0,-49,22,-38,3);line(22,-38,23,-25,5);break;
+    case Hat::Mortarboard: oval(0,-28,31,10,c.pants,2);poly({{-43,-38},{0,-51},{43,-38},{0,-25}},c.pants,2);line(34,-36,34,-12,3,c.accent);break;
+    case Hat::Turban: oval(0,-27,37,21,c.top,2);for(int i=0;i<3;i++)curve(-32,-38+i*6,-18,-41+i*6,6,-13+i*2,32,-34+i*5,3,c.accent);break;
+    case Hat::Sailor: oval(0,-32,37,13,0xfff6e2,2);line(-28,-23,28,-23,8,c.pants);oval(x,-24,4,5,c.accent);break;
+    case Hat::Winter: oval(0,-28,36,17,c.top,2);line(-31,-20,31,-20,9,0xffefd2);for(F i:{-1.f,1.f})oval(i*32,-6,6,17,0xffefd2,2);break;
+    case Hat::Headband: line(-30,-19,30,-19,7,c.accent);oval(-30,-18,6,6,c.accent,1);line(-32,-17,-40,2,5,c.accent);break;
     default: break;
   }
 }

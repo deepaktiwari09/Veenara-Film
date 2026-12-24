@@ -183,6 +183,39 @@ export function WorldBuilder({
                 </select>
               </label>
             )}
+            {node.kind !== "Group" && node.kind !== "None" && (
+              <fieldset>
+                <legend>Surface and collisions</legend>
+                <label htmlFor="world-surface">Material</label>
+                <select
+                  id="world-surface"
+                  value={node.surface ?? ""}
+                  onChange={(e) =>
+                    update({
+                      surface: worldNode.shape.surface.parse(
+                        e.target.value || undefined,
+                      ),
+                    })
+                  }
+                >
+                  <option value="">Original paint</option>
+                  {worldNode.shape.surface.unwrap().options.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+                <label htmlFor="world-radius">
+                  Collision radius · {node.collisionRadius || "Off"}
+                </label>
+                <input
+                  id="world-radius"
+                  type="range"
+                  min={0}
+                  max={240}
+                  value={node.collisionRadius ?? 0}
+                  onChange={(e) => update({ collisionRadius: +e.target.value })}
+                />
+              </fieldset>
+            )}
             {(["x", "y", "depth", "angle", "scale"] as const).map((k) => {
               const spec = worldNode.shape[k];
               return (

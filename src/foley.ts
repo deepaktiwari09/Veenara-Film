@@ -7,6 +7,22 @@ import { faceAt } from "./engine/expression";
 import { sway } from "./engine/wardrobe";
 import { opening } from "./engine/props";
 import { obstruction } from "./spatial";
+function shoeMaterial(shoes: string) {
+  if (
+    [
+      "Sneakers",
+      "Rubber",
+      "Trainers",
+      "HighTops",
+      "Cleats",
+      "Slippers",
+    ].includes(shoes)
+  )
+    return "rubber";
+  if (["Formal", "Loafers", "Flats", "Buckle", "Sandals"].includes(shoes))
+    return "leather";
+  return "boots";
+}
 export const buses = [
   "environment",
   "body",
@@ -71,18 +87,12 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
     };
     const custom = t.director?.performers.find((a) => a.name === s.actor);
     const profile = custom ?? performer(s.actor);
-    if (!custom && s.puppet)
-      profile.shoes =
-        s.puppet.shoes === "Sneakers"
-          ? "rubber"
-          : s.puppet.shoes === "Formal"
-            ? "leather"
-            : "boots";
+    if (!custom && s.puppet) profile.shoes = shoeMaterial(s.puppet.shoes);
     const cloth =
       profile.fabric === "Auto"
-        ? s.outfit === "Overalls"
+        ? s.puppet?.jacket === "Denim" || s.outfit === "Overalls"
           ? "denim"
-          : s.outfit === "Uniform"
+          : s.puppet?.jacket === "Biker" || s.outfit === "Uniform"
             ? "leather"
             : "cotton"
         : profile.fabric;
@@ -215,12 +225,16 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
         for (const [kind, speed] of Object.entries(p.contacts ?? {}))
           add(
             kind === "floor" ? "bounce" : "impact",
-            kind === "body" ? "metal" : surface,
+            kind === "world" && "surface" in p
+              ? (p.surface?.toLowerCase() ?? surface)
+              : kind === "body"
+                ? "metal"
+                : surface,
             speed / 280,
           );
         if (p.interaction?.flash === 1) {
           if (s.interaction === "High five")
-            add("hit", "skin", 1, actor + ".hand1");
+            add("hit", "skin", 1, actor + ".hand" + (p.rig?.hand ?? 1));
           else
             add(
               p.interaction.strike ? "impact" : "touch",
@@ -261,6 +275,56 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
           state,
         );
       if (rig) {
+        if (p.partner && p.interaction) {
+          const { rig: b, scene: other, rise } = p.partner;
+          const id = `b${index}`,
+            distance = p.interaction.distance;
+          const shoes = shoeMaterial(other.puppet!.shoes);
+          const preset = t.director?.performers.find(
+            (a) => a.name === other.actor,
+          );
+          cast[id] ??= {
+            species: "human",
+            shoes,
+            width: other.build ?? 1,
+            height: other.puppet!.height,
+            glasses: other.puppet!.glasses.toLowerCase(),
+            hat: other.puppet!.hat.toLowerCase(),
+            outfit: "cotton",
+          };
+          actors[id] ??= {
+            mass: preset?.mass ?? 65,
+            shoes: preset?.shoes ?? shoes,
+            comic_blinks: preset?.blinks ?? false,
+          };
+          const mark = (
+            name: string,
+            point: { x: number; y: number },
+            value = 0,
+          ) =>
+            emit(
+              `${id}.${name}`,
+              x + (distance - point.x) * p.scale,
+              y - (point.y + rise) * p.scale,
+              0,
+              value,
+            );
+          mark("root", b.hip, -b.tilt);
+          mark("head", b.head, -b.tilt);
+          mark("chest", b.chest);
+          mark("eyes", b.head, b.blink);
+          for (const i of [0, 1]) {
+            mark("hand" + i, b.hands[i]);
+            mark("elbow" + i, b.elbows[i]);
+            mark("knee" + i, b.knees[i]);
+            emit(
+              `${id}.foot${i}`,
+              x + (distance - b.feet[i].x) * p.scale,
+              (196 - b.feet[i].y) * p.scale,
+              0,
+            );
+          }
+        }
         const moving = ["Walk", "Run", "Sneak"].includes(rig.action);
         const inhale =
           profile.breathing &&

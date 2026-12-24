@@ -73,6 +73,7 @@ import { DeliveryStudio } from "./DeliveryStudio";
 import { Portability } from "./Portability";
 import { Recovery, enqueue } from "./Recovery";
 import { Production } from "./ProductionStudio";
+import {PairControls} from "./PairControls";
 import { BlenderStudio } from "./BlenderStudio";
 import { ComfyStudio } from "./ComfyStudio";
 import { HyperStudio } from "./HyperStudio";
@@ -1562,7 +1563,7 @@ function Studio({
     }
   }
   function field(k: keyof Scene) {
-    if (k === "puppet" || k === "castBeats") return null;
+    if (k === "puppet" || k === "castBeats" || k==="partner" || k==="flightKeys") return null;
     if (k === "world") return null;
     const raw = schema.shape[k];
     const spec = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
@@ -3113,6 +3114,7 @@ function Studio({
                       {s.puppet && (
                         <Performance scene={s} frame={local} change={change} />
                       )}
+                      <PairControls scene={s} assets={p.assets} change={change}/>
                       <button
                         disabled={!!busy}
                         onClick={() => openModal("Component Locks")}
@@ -4012,6 +4014,7 @@ function Studio({
             />
           ) : modal === "Storyboard Studio" ? (
             <BoardStudio
+              prefs={desktop && prefs.mode!=="Manual"?prefs:undefined}
               assets={p.assets}
               timeline={t}
               save={(board) => {

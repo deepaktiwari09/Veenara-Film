@@ -4,6 +4,7 @@ type Light = { color: string; power: number; direction: number } | null;
 import { faceAt } from "./expression";
 import { parts } from "./castOptions";
 import binary from "./castBinary";
+import { usesBothHands } from "./interaction";
 
 const rgb = (s: string) => parseInt(s.slice(1), 16);
 const hex = (n: number) => n.toString(16).padStart(2, "0");
@@ -155,7 +156,11 @@ function runtime() {
             : "Idle");
     const idx = (values: readonly string[], key: string) =>
       Math.max(0, values.indexOf(key));
-    const item = beat?.prop ?? s.heldItem ?? d.prop;
+    const paired = usesBothHands(s);
+    const item = paired ? "None" : (beat?.prop ?? s.heldItem ?? d.prop);
+    const phase = (f - (s.cue ?? 0)) / (s.duration ?? 24);
+    const u = Math.max(0, 1 - Math.abs(phase - 1));
+    const reach = paired ? u * u * (3 - 2 * u) : 0;
     c?.save();
     try {
       const size = Math.min(2.22, 2.28 / d.height, 2.35 / (s.headSize ?? 1));
@@ -201,6 +206,14 @@ function runtime() {
         idx(parts.Mouth, d.mouth ?? "Classic"),
         start,
         Number(!c),
+        idx(parts.Shirt, d.shirt ?? "Original"),
+        idx(parts.Jacket, d.jacket ?? "None"),
+        idx(parts.Trousers, d.trousers ?? "Straight"),
+        idx(parts.Neckwear, d.neckwear ?? "None"),
+        rgb(d.jacketColor ?? d.accent),
+        reach,
+        ((s.separation ?? 220) * 0.5) / size,
+        ((s.interaction === "High five" ? -28 : 50) - 196) / size,
       );
       if (c) return;
       // Copy into stage-local points immediately: the next sample reuses this buffer.

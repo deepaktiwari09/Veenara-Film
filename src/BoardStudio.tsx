@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { ResponseStream, runAgent } from "./agent";
+import type { defaultsForSettings } from "./storage";
+import { directBoard, directionRequest } from "./boardDirection";
 import { panelSchema, panels, panelScene, type Panel } from "./boards";
 import {
   castClip,
@@ -10,12 +14,15 @@ import {
   type Asset,
 } from "./model";
 import { ShotPreview } from "./ShotPreview";
+import { PairControls } from "./PairControls";
 export function BoardStudio({
+  prefs,
   assets,
   timeline: t,
   save,
 }: {
   timeline: Timeline;
+  prefs?: typeof defaultsForSettings;
   assets: Asset[];
   save: (board: Panel[]) => void;
 }) {
@@ -28,6 +35,42 @@ export function BoardStudio({
     (a) => a.kind === "Character" && a.scene.puppet && !a.archived,
   );
   const sets = assets.filter((a) => a.kind === "Environment" && !a.archived);
+  const job = useRef("");
+  const [busy, lock] = useState(false),
+    [message, report] = useState(""),
+    [before, remember] = useState<Panel[]>();
+  function stop() {
+    const key = job.current;
+    job.current = "";
+    if (key) void invoke("cancel_agent", { job: key }).catch(() => {});
+  }
+  useEffect(() => stop, []);
+  async function direct() {
+    if (!prefs || job.current) return;
+    const key = id();
+    job.current = key;
+    lock(true);
+    report("Video Agent is checking blocking and reactions…");
+    try {
+      const raw = await runAgent(prefs, directionRequest(board), key, () => {});
+      if (key !== job.current) return;
+      const next = directBoard(
+        board,
+        new ResponseStream(prefs.adapter).json(raw),
+      );
+      remember(board);
+      set(next);
+      jump(0);
+      report("Review the proposal panel by panel. Save storyboard to keep it.");
+    } catch (e) {
+      if (key === job.current) report(String(e).slice(0, 360));
+    } finally {
+      if (key === job.current) {
+        job.current = "";
+        lock(false);
+      }
+    }
+  }
   function jump(n: number) {
     select(n);
     seek(0);
@@ -43,20 +86,23 @@ export function BoardStudio({
     jump(i + delta);
   }
   return (
-    <div className="cast-studio">
-      <div>
+    <div className="cast-studio board-direction">
+      <div inert={busy}>
         {p && (
           <>
-            <ShotPreview
-              key={p.id}
-              scene={panelScene(p)}
-              at={at}
-              seek={seek}
-              aspect={w / h}
-            />
+            <div className="board-monitor">
+              <ShotPreview
+                key={p.id}
+                scene={panelScene(p)}
+                at={at}
+                seek={seek}
+                aspect={w / h}
+              />
+            </div>
             <p>
               Script line {p.line} · {p.source}
             </p>
+            {p.review && <p>Video Agent · {p.review}</p>}
             <label>
               Cast ·{" "}
               {p.scene.castMode === "Off screen" ? "Off screen" : p.scene.actor}
@@ -66,7 +112,12 @@ export function BoardStudio({
                 onChange={(e) => {
                   if (e.target.value === "hide") {
                     update({
-                      scene: { ...p.scene, castMode: "Off screen" },
+                      scene: {
+                        ...p.scene,
+                        castMode: "Off screen",
+                        partner: undefined,
+                        interaction: "Off",
+                      },
                       characterOrigin: undefined,
                     });
                     return;
@@ -123,6 +174,11 @@ export function BoardStudio({
                 </select>
               </label>
             )}
+            <PairControls
+              scene={p.scene}
+              assets={assets}
+              change={(patch) => update({ scene: { ...p.scene, ...patch } })}
+            />
             <label>
               Visual alternative
               <select
@@ -188,62 +244,95 @@ export function BoardStudio({
         )}
       </div>
       <div>
-        <button
-          disabled={!t.script.trim()}
-          onClick={() => {
-            set(panels(t, assets));
-            jump(0);
-          }}
-        >
-          Rebuild from script
-        </button>
-        <p>
-          {board.length} panels · Rebuild replaces this draft. Save to commit.{" "}
-          {board.length > 300 ? "Reduce to 300 panels before saving." : ""}
-        </p>
-        {p && (
-          <>
-            <button disabled={!i} onClick={() => move(-1)}>
-              Move earlier
-            </button>
-            <button disabled={i === board.length - 1} onClick={() => move(1)}>
-              Move later
-            </button>
-            <button
-              disabled={board.length >= 300}
-              onClick={() => {
-                const copy = board.slice();
-                copy.splice(i + 1, 0, { ...structuredClone(p), id: id() });
-                set(copy);
-                jump(i + 1);
-              }}
-            >
-              Duplicate panel
-            </button>
-            <button
-              onClick={() => {
-                set(board.filter((b) => b !== p));
-                jump(Math.max(0, i - 1));
-              }}
-            >
-              Remove panel
-            </button>
-          </>
+        {busy && (
+          <button
+            type="button"
+            onClick={() => {
+              stop();
+              lock(false);
+              report("Direction cancelled.");
+            }}
+          >
+            Cancel direction
+          </button>
         )}
-        <button
-          className="accent"
-          disabled={board.length > 300}
-          onClick={() => save(board)}
-        >
-          Save storyboard
-        </button>
-        {board.map((b, j) => (
-          <p key={b.id}>
-            <button aria-pressed={i === j} onClick={() => jump(j)}>
-              {j + 1} · {b.choice} · {b.scene.actor} · {b.source.slice(0, 40)}
+        <p role="status">{message}</p>
+        <div inert={busy}>
+          {prefs && board.length > 0 && (
+            <button type="button" onClick={() => void direct()}>
+              Direct and review with Video Agent
             </button>
+          )}
+          {before && (
+            <button
+              type="button"
+              onClick={() => {
+                set(before);
+                remember(undefined);
+                jump(0);
+                report("Restored the pre-direction draft.");
+              }}
+            >
+              Restore previous draft
+            </button>
+          )}
+          <button
+            disabled={!t.script.trim()}
+            onClick={() => {
+              set(panels(t, assets));
+              jump(0);
+            }}
+          >
+            Rebuild from script
+          </button>
+          <p>
+            {board.length} panels · Rebuild replaces this draft. Save to commit.{" "}
+            {board.length > 300 ? "Reduce to 300 panels before saving." : ""}
           </p>
-        ))}
+          {p && (
+            <>
+              <button disabled={!i} onClick={() => move(-1)}>
+                Move earlier
+              </button>
+              <button disabled={i === board.length - 1} onClick={() => move(1)}>
+                Move later
+              </button>
+              <button
+                disabled={board.length >= 300}
+                onClick={() => {
+                  const copy = board.slice();
+                  copy.splice(i + 1, 0, { ...structuredClone(p), id: id() });
+                  set(copy);
+                  jump(i + 1);
+                }}
+              >
+                Duplicate panel
+              </button>
+              <button
+                onClick={() => {
+                  set(board.filter((b) => b !== p));
+                  jump(Math.max(0, i - 1));
+                }}
+              >
+                Remove panel
+              </button>
+            </>
+          )}
+          <button
+            className="accent"
+            disabled={board.length > 300}
+            onClick={() => save(board)}
+          >
+            Save storyboard
+          </button>
+          {board.map((b, j) => (
+            <p key={b.id}>
+              <button aria-pressed={i === j} onClick={() => jump(j)}>
+                {j + 1} · {b.choice} · {b.scene.actor} · {b.source.slice(0, 40)}
+              </button>
+            </p>
+          ))}
+        </div>
       </div>
     </div>
   );

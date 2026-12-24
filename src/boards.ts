@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   defaults,
   castClip,
+  clip,
   type Asset,
   groups,
   id,
@@ -10,11 +11,14 @@ import {
   type Scene,
 } from "./model";
 import { currentLines } from "./writing";
+import { castPartner } from "./engine/ensemble";
+import { continueWorld } from "./continuity";
 export const panelSchema = z.strictObject({
   id: z.uuid(),
   line: z.int().positive(),
   source: z.string(),
   note: z.string(),
+  review:z.string().max(480).optional(),
   characterOrigin: z
     .object({
       asset: z.uuid(),
@@ -58,13 +62,22 @@ export function panels(t: Timeline, assets: Asset[] = []) {
     ...catalog.flatMap((a) => [a.name, a.scene.actor]),
     ...shots.map((c) => c.scene.actor),
   ];
-  let location = shots[0]?.scene;
+  let location = shots[0]
+    ? { ...shots[0].scene, ...continueWorld(shots[0]) }
+    : undefined;
+  let lastActor: string | undefined;
+  let setSource: Asset | undefined;
   return lines.flatMap((l, i): Panel[] => {
     if (!l.text.trim()) return [];
     const prompt = l.reveal || l.text;
     const name = l.speaker
       ? (mentioned(names, l.speaker, true) ?? l.speaker)
-      : (mentioned(names, prompt) ?? mentioned(names, l.text));
+      : (mentioned(names, prompt) ??
+        mentioned(names, l.text) ??
+        (/^(he|she|they|वह|वो)(?:\s|$)/iu.test(l.text)
+          ? lastActor
+          : undefined));
+    if (name) lastActor = name;
     const existing = shots.find(
       (c) => c.scene.actor === name && c.scene.castMode !== "Off screen",
     );
@@ -72,7 +85,10 @@ export function panels(t: Timeline, assets: Asset[] = []) {
       (a) =>
         a.kind === "Environment" && !a.archived && mentioned([a.name], prompt),
     );
-    if (set) location = set.scene;
+    if (set && setSource !== set) {
+      location = set.scene;
+      setSource = set;
+    }
     const appearance = Object.fromEntries([
       ...(existing ? groups.Character.map((k) => [k, existing.scene[k]]) : []),
       ...(location
@@ -108,6 +124,52 @@ export function panels(t: Timeline, assets: Asset[] = []) {
     );
     const cast = castClip(scene, matches.length === 1 ? matches : [], name);
     if (matches.length > 1) cast.scene.castMode = "Off screen";
+    if (cast.scene.puppet && cast.scene.castMode !== "Off screen") {
+      const other = catalog.filter(
+        (a) =>
+          a !== matches[0] &&
+          a.scene.actor !== cast.scene.actor &&
+          mentioned([a.name, a.scene.actor], prompt),
+      );
+      const prop = schema.shape.prop.options.find(
+        (v) => v !== "None" && mentioned([v], prompt),
+      );
+      if (prop) cast.scene.prop = prop;
+      const action = /\bruns?\b/i.test(prompt)
+        ? "Run"
+        : /\bwalks?\b/i.test(prompt)
+          ? "Walk"
+          : /\bpoints?\b/i.test(prompt)
+            ? "Point"
+            : /\bwaves?\b/i.test(prompt)
+              ? "Wave"
+              : l.kind === "Dialogue"
+                ? "Talk"
+                : undefined;
+      if (action) cast.scene.acting = action;
+      if (other.length === 1) {
+        const interaction = /high[- ]fives?/i.test(prompt)
+          ? "High five"
+          : prop && /\b(pass(es)?|hands?|gives?|throws?)\b/i.test(prompt)
+            ? "Pass"
+            : prop && /\b(catch(es)?|receives?)\b/i.test(prompt)
+              ? "Catch"
+              : "Off";
+        Object.assign(cast.scene, {
+          partner: castPartner(other[0]),
+          angle: "Right34",
+          interaction,
+          cue: Math.floor(scene.frames * 0.18),
+          duration: Math.min(60, Math.floor(scene.frames * 0.4)),
+        });
+        if (interaction === "High five") cast.scene.prop = "None";
+        if (prop === "Lantern")
+          Object.assign(cast.scene, { lightRig: "Prop", opening: 1 });
+      }
+    }
+    if (location?.world?.some((n) => n.driftX || n.driftY || n.spin)) {
+      location = { ...location, ...continueWorld(clip(cast.scene)) };
+    }
     return [
       {
         id: id(),
@@ -121,11 +183,13 @@ export function panels(t: Timeline, assets: Asset[] = []) {
           matches.length > 1
             ? undefined
             : (cast.origins?.Character ?? existing?.origins?.Character),
-        choice: l.hook
-          ? "Close-up"
-          : l.kind === "Action"
-            ? "Establishing"
-            : "Performance",
+        choice: cast.scene.partner
+          ? "Performance"
+          : l.hook
+            ? "Close-up"
+            : l.kind === "Action"
+              ? "Establishing"
+              : "Performance",
       },
     ];
   });
@@ -138,6 +202,8 @@ export function panelScene(p: Panel): Scene {
         ? "Establish"
         : p.choice === "Insert"
           ? "Insert"
-          : "Follow";
+          : p.scene.partner
+            ? "Two shot"
+            : "Follow";
   return { ...p.scene, direction };
 }

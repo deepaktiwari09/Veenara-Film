@@ -1,6 +1,7 @@
 import type { Painter } from "./animation";
 import type { Scene } from "./scene";
 import type { pose } from "./stage";
+import { opening } from "./props";
 type Position = ReturnType<typeof pose>;
 const phases = {
   Dawn: ["#7053a0", "#ffca9a", "#ffd195", -212, 12],
@@ -45,7 +46,11 @@ export function lightAt(s: Scene, f: number, p: Position) {
     y = p.y + p.propY * p.scale;
     color = s.glow;
   }
-  const power = s.keyPower ?? 0.8;
+  const aperture =
+    s.lightRig === "Prop" && s.prop === "Lantern"
+      ? 0.15 + 0.85 * opening(s, f)
+      : 1;
+  const power = (s.keyPower ?? 0.8) * aperture;
   const direction = x < actorX ? -1 : 1;
   return {
     x,
@@ -84,6 +89,18 @@ export function groundLight(c: Painter, s: Scene, p: Position, l: Light) {
       14 * p.scale,
     );
   if (p.rig) {
+    if (p.partner && p.interaction)
+      for (const foot of p.partner.rig.feet) {
+        const contact = Math.max(0, 1 - Math.abs(196 - foot.y) / 24);
+        if (contact)
+          c.dot(
+            l.actorX + (p.interaction.distance - foot.x) * p.scale,
+            p.y + 196 * p.scale,
+            24 * p.scale * contact,
+            "#030214",
+            5 * p.scale * contact,
+          );
+      }
     for (const foot of p.rig.feet) {
       const contact = Math.max(0, 1 - Math.abs(196 - foot.y) / 24);
       if (contact)

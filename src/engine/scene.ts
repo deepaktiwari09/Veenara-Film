@@ -28,7 +28,25 @@ export const lens = {
     .enum(["Smooth", "Linear", "Accelerate", "Decelerate"])
     .optional(),
   bridgeEdge: z.enum(["Left", "Right", "Top", "Bottom"]).optional(),
-  flight: z.enum(["Off", "Glide", "Fly through", "Rise"]).optional(),
+  flight: z
+    .enum(["Off", "Glide", "Fly through", "Rise", "Story journey"])
+    .optional(),
+  flightKeys: z
+    .array(
+      z.tuple([
+        z.number().min(0).max(1),
+        z.number().min(-100000).max(100000),
+        z.number().min(-100000).max(100000),
+        z.number().min(0.1).max(6),
+      ]),
+    )
+    .min(2)
+    .max(600)
+    .refine(
+      (keys) => keys.every((k, i) => !i || k[0] > keys[i - 1][0]),
+      "Journey keys must increase",
+    )
+    .optional(),
   flightOffset: z.int().min(-18000).max(18000).optional(),
   flightFrames: z.int().min(1).max(18000).optional(),
   flightSpan: z.number().min(-1000).max(1000).optional(),
@@ -177,6 +195,10 @@ export const drawing = z
   .min(1)
   .max(64);
 export const worldNode = z.strictObject({
+  collisionRadius: z.number().min(0).max(240).optional(),
+  surface: z
+    .enum(["Wood", "Metal", "Glass", "Fabric", "Stone", "Rubber"])
+    .optional(),
   art: drawing.optional(),
   driftX: z.number().min(-1600).max(1600).optional(),
   driftY: z.number().min(-1000).max(1000).optional(),
@@ -312,6 +334,11 @@ export const wardrobe = {
   fabricMotion: z.number().min(0).max(1).optional(),
 };
 export const puppet = z.strictObject({
+  shirt: z.enum(parts.Shirt).optional(),
+  jacket: z.enum(parts.Jacket).optional(),
+  jacketColor: color.optional(),
+  trousers: z.enum(parts.Trousers).optional(),
+  neckwear: z.enum(parts.Neckwear).optional(),
   age: z.int().min(0).max(130),
   ears: z.enum(parts.Ears).optional(),
   mouth: z.enum(parts.Mouth).optional(),
@@ -336,6 +363,24 @@ export const puppet = z.strictObject({
   tempo: z.number().min(0.5).max(1.5),
 });
 export const cues = {
+  partner: z
+    .strictObject({
+      name: z.string().min(1).max(80),
+      asset: z.uuid().optional(),
+      version: z.int().positive(),
+      puppet,
+      skin: color,
+      hair: color,
+      coat: color,
+      build: z.number().min(0.7).max(1.4).optional(),
+      headSize: z.number().min(0.7).max(1.3).optional(),
+      action: z.enum(parts.Action),
+      mood: z.enum(parts.Mood),
+      view: z.enum(parts.View),
+      reaction: z.enum(parts.Mood).optional(),
+      reactionFrame: z.int().min(0).max(17999).optional(),
+    })
+    .optional(),
   castBeats: z
     .array(
       z.strictObject({

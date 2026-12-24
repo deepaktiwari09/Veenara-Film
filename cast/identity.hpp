@@ -15,10 +15,14 @@ enum class Nose { Button, Long, Small, Hook, Upturned, Broad, Pointed, Round };
 enum class Glasses { None, Round, Square, Oval, Tiny, Oversize, HalfMoon, Reading, Goggles, Monocle };
 enum class Ears { Round, Small, Large, Pointed, Low, High };
 enum class Mouth { Classic, Small, Wide, Bow, Tilted, Pout, Grin, Tight, Dimple, Crooked, Full, Tiny };
-enum class Hat { None, Cap, Helmet, Beanie, Crown };
+enum class Hat { None, Cap, Helmet, Beanie, Crown, Fedora, TopHat, Beret, Chef, Hardhat, Sunhat, Bowler, Bucket, Visor, Fez, Mortarboard, Turban, Cowboy, Sailor, Winter, Headband };
 enum class Outfit { Shirt, Lab, Police, Apron, Flight, Rain, Suit, Dress, Hoodie, Scrubs, Overalls };
-enum class Shoes { Boots, Sneakers, Formal };
+enum class Shoes { Boots, Sneakers, Formal, Sandals, Slippers, HighTops, Loafers, Hiking, Rubber, Trainers, Cleats, Flats, Work, Buckle, Clogs };
 enum class Prop { None, Tube, Baton, Book, Phone, Cup, Torch };
+enum class Shirt { Original, Stripe, Polo, Henley, Check, Sailor, Chevron, Vneck, Bib, Pocket, Ribbed, Varsity, Band, Turtleneck, Ringer, Star, Dots, Plaid, Diagonal, Panel };
+enum class Jacket { None, Blazer, Vest, Bomber, Parka, Trench, Bolero, Biker, Cardigan, Peacoat, Field, Varsity, Raincoat, Poncho, Denim, Puffer };
+enum class Trousers { Straight, Cuffed, Cargo, Track, Patched, Shorts, Pinstripe, Riding, Tactical, Distressed, Flared, Joggers, Cropped, Quilted, Panel };
+enum class Neckwear { None, Scarf, Tie, Bow, Lanyard, Medal, Bandana };
 enum class Personality { Calm, Nervous, Confident, Angry, Lazy, Bouncy, Careful };
 struct Character {
   // Identity keys and names live in the project catalog.
@@ -40,6 +44,11 @@ struct Character {
   F height,width,headSize,stride,tempo;
   Ears ears;
   Mouth mouth;
+  Shirt shirt;
+  Jacket jacket;
+  Trousers trousers;
+  Neckwear neckwear;
+  U jacketColor;
 };
 struct Build { F chest,waist,leg,spine,size,lean,arm; };
 inline Build build(const Character& c) {

@@ -896,6 +896,29 @@ dialog:has(.cast-studio) {
 .cast-studio button {
   margin: 6px 5px 0 0;
 }
+.board-direction > div {
+  min-width: 0;
+  max-height: 68vh;
+  overflow-y: auto;
+  padding: 4px 10px 12px 4px;
+  overflow-wrap: anywhere;
+}
+.board-monitor {
+  position: sticky;
+  inset-block-start: 0;
+  background: #171a21;
+  padding-block-end: 8px;
+  z-index: 1;
+}
+.board-monitor canvas {
+  max-height: 25vh;
+}
+.board-direction fieldset > select,
+.board-direction fieldset > input {
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: 8px;
+}
 .cast-sheet {
   margin: 12px 0;
   padding: 12px;

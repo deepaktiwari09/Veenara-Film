@@ -1,6 +1,117 @@
 import type { Scene } from "./scene";
 import { resolveWorld } from "./world";
-type Segment = { start: number; end: number; scene: Scene };
+import { pose } from "./stage";
+import type { MapPoint } from "./remap";
+type Segment = {
+  start: number;
+  end: number;
+  scene: Scene;
+  timeMap?: MapPoint[];
+};
+type Keys = NonNullable<Scene["flightKeys"]>;
+function journey(clips: Segment[], frames: number, avoid: boolean) {
+  if (frames < 2 || clips.length > 200)
+    throw Error("Choose 2 or more frames and up to 200 shots.");
+  const keys: Keys = [];
+  let offset = 0;
+  for (const c of clips) {
+    const s = c.scene;
+    const cue = Math.min(
+      c.end - 1,
+      Math.max(c.start, (s.cue ?? 0) + (s.duration ?? 24)),
+    );
+    const focus = s.partner ? cue : Math.floor((c.start + c.end - 1) / 2);
+    for (const f of [...new Set([c.start, focus, c.end - 1])]) {
+      const p = pose(s, f, 1080, 1920);
+      const pair = p.interaction;
+      const insert = f === focus && p.hasProp;
+      const reaction = f === c.end - 1 && p.partner && pair;
+      const catchLead = reaction && s.interaction === "Catch";
+      const head = p.rig?.head;
+      let x =
+        p.x +
+        (insert
+          ? p.propX
+          : catchLead
+            ? (head?.x ?? 0)
+            : reaction
+              ? reaction.distance - p.partner!.rig.head.x
+              : pair
+                ? pair.distance / 2
+                : (head?.x ?? 0)) *
+          p.scale;
+      let y =
+        p.y +
+        (insert
+          ? p.propY
+          : catchLead
+            ? (head?.y ?? 0)
+            : reaction
+              ? p.partner!.rig.head.y
+              : pair
+                ? 0
+                : (head?.y ?? 0)) *
+          p.scale;
+      let zoom = insert ? 1.65 : reaction ? 1.25 : pair ? 0.72 : 0.96;
+      if (reaction && p.hasProp && !insert) {
+        // Leave room for the item the receiver is now holding under their face.
+        const bottom = p.y + (p.propY + 54 * (s.propScale ?? 1)) * p.scale;
+        y = Math.max(y, bottom - 245 / zoom);
+      }
+      if (s.castMode === "Off screen" || (!offset && f === c.start)) {
+        x = 0;
+        y = 0;
+        zoom = 0.72;
+      }
+      if (avoid)
+        for (const n of resolveWorld(
+          s.world ?? [],
+          f / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
+        )) {
+          if (
+            n.hidden ||
+            n.depth <= 0 ||
+            n.kind === "Group" ||
+            n.kind === "None"
+          )
+            continue;
+          const r = (n.collisionRadius || 75) * n.scale + 20;
+          if (Math.hypot(x - n.x, y - n.y) < r) y = n.y - r;
+        }
+      if (offset && f === c.start && c.end - c.start > 2) continue;
+      keys.push([(offset + f - c.start) / (frames - 1), x, y, zoom]);
+    }
+    offset += c.end - c.start;
+  }
+  return keys;
+}
+function sampleJourney(keys: Keys, u: number) {
+  const b = keys.findIndex((k) => k[0] > u);
+  if (b <= 0) return keys[b === 0 ? 0 : keys.length - 1];
+  const left = keys[b - 1],
+    right = keys[b],
+    dt = right[0] - left[0];
+  const t = (u - left[0]) / dt;
+  const before = keys[b - 2] ?? left,
+    after = keys[b + 1] ?? right;
+  const channel = (i: number) => {
+    const slope = (a: number[], b: number[]) =>
+      (b[i] - a[i]) / Math.max(1e-9, b[0] - a[0]);
+    const tangent = (a: number, b: number) =>
+      a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+    const d = slope(left, right);
+    return (
+      left[i] +
+      (right[i] - left[i]) * t * t * (3 - 2 * t) +
+      dt *
+        t *
+        (1 - t) *
+        ((1 - t) * tangent(slope(before, left), d) -
+          t * tangent(d, slope(right, after)))
+    );
+  };
+  return [u, channel(1), channel(2), channel(3)];
+}
 export function planFlight(
   clips: Segment[],
   flight: NonNullable<Scene["flight"]>,
@@ -9,11 +120,20 @@ export function planFlight(
   avoid: boolean,
 ) {
   const frames = clips.reduce((total, c) => total + c.end - c.start, 0);
+  if (
+    flight !== "Off" &&
+    (frames > 18000 || clips.some((c) => c.timeMap?.length))
+  )
+    throw Error(
+      "Use up to 18,000 frames without speed remapping for one continuous camera.",
+    );
+  const keys =
+    flight === "Story journey" ? journey(clips, frames, avoid) : undefined;
   const path = Array.from(
     { length: 65 },
     (_, i) => altitude - (flight === "Rise" ? (180 * i) / 64 : 0),
   );
-  if (avoid && flight !== "Off") {
+  if (avoid && flight !== "Off" && !keys) {
     for (const clip of clips)
       for (const node of resolveWorld(clip.scene.world ?? [])) {
         if (
@@ -54,9 +174,10 @@ export function planFlight(
   return clips.map((c) => {
     const patch: Partial<Scene> =
       flight === "Off"
-        ? { flight }
+        ? { flight, flightKeys: undefined }
         : {
             flight,
+            flightKeys: keys,
             flightOffset: offset - c.start,
             flightFrames: frames,
             flightSpan: span,
@@ -76,6 +197,16 @@ export function flightView(s: Scene, f: number, w: number, h: number) {
         Math.max(1, (s.flightFrames ?? s.sourceSpan ?? s.frames) - 1),
     ),
   );
+  if (s.flight === "Story journey" && s.flightKeys) {
+    const [, x, y, zoom] = sampleJourney(s.flightKeys, u);
+    return {
+      x,
+      y,
+      z: Math.min(w / 410, h / 540) * zoom,
+      angle: 0,
+      parallax: 0,
+    };
+  }
   const t = u * u * (3 - 2 * u),
     at = t * 64,
     i = Math.min(63, Math.floor(at)),

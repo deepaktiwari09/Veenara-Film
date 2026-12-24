@@ -32,10 +32,16 @@ export function PartsEditor({
       <legend>Body, face, wardrobe & personality</legend>
       {(Object.keys(puppet.shape) as (keyof Design)[]).map((k) => {
         const spec =
-            k === "ears" || k === "mouth"
+            k === "ears" ||
+            k === "mouth" ||
+            k === "shirt" ||
+            k === "jacket" ||
+            k === "trousers" ||
+            k === "neckwear" ||
+            k === "jacketColor"
               ? puppet.shape[k].unwrap()
               : puppet.shape[k],
-          v = value[k];
+          v = value[k] ?? (k === "jacketColor" ? value.accent : undefined);
         return (
           <label key={k}>
             {k}
@@ -95,6 +101,8 @@ function panel(canvas: HTMLCanvasElement, scene: Scene, expressions: boolean) {
       {
         ...scene,
         castBeats: undefined,
+        partner: undefined,
+        interaction: "Off",
         angle: expressions ? "Front" : parts.View[i],
         expressionName: expressions ? parts.Mood[i] : "Neutral",
         acting: "Idle",

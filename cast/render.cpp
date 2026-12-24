@@ -63,14 +63,21 @@ void poly(std::initializer_list<Point> pts,U color,F stroke=0){polygon(pts.data,
 using namespace night::cast;
 extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,int brows,int nose,
   int glasses,int hatStyle,int outfit,int shoes,int prop,int persona,U skin,U hairColor,U top,U pants,U accent,U shoeColor,
-  F height,F width,F headSize,F stride,F tempo,int frame,int duration,int view,int action,int mood,int previous,F gaze,F speech,F turn,F tilt,F blink,int ears,int mouth,int offset,int sample){
+  F height,F width,F headSize,F stride,F tempo,int frame,int duration,int view,int action,int mood,int previous,F gaze,F speech,F turn,F tilt,F blink,int ears,int mouth,int offset,int sample,
+  int shirt,int jacket,int trousers,int neckwear,U jacketColor,F reach,F goalX,F goalY){
   Character c{Species::Human,Body(body),Head(head),Hair(hairStyle),Beard(beard),Eyes(eyes),Brows(brows),Nose(nose),
     Glasses(glasses),Hat(hatStyle),Outfit(outfit),Shoes(shoes),Prop(prop),Personality(persona),
-    skin,hairColor,top,pants,accent,shoeColor,height,width,headSize,stride,tempo,Ears(ears),Mouth(mouth)};
+    skin,hairColor,top,pants,accent,shoeColor,height,width,headSize,stride,tempo,Ears(ears),Mouth(mouth),
+    Shirt(shirt),Jacket(jacket),Trousers(trousers),Neckwear(neckwear),jacketColor};
   Cue q{frame,0,duration,0,View(view),Action(action),Mood(mood),Mood(previous),gaze,speech,mood!=previous};
   q.turn=turn;
   q.offset=offset;
   auto p=pose(c,q);
+  if(reach>0){
+    auto& arm=p.arms[p.hand];
+    Point goal=arm.end+(Point{goalX,goalY}-arm.end)*reach;
+    arm=bend(arm.root,goal,build(c).spine*.54f,p.hand?1.f:-1.f);
+  }
   p.tilt+=tilt;
   if(blink>=0)p.blink=blink;
   if(q.mood==Mood::Shocked){

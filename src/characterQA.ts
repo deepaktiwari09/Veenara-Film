@@ -80,7 +80,17 @@ export function characterQA(t: Timeline): Report {
         }) as (keyof typeof design)[]) {
           if (k === "prop" || k === "stride" || k === "tempo") continue;
           const fallback =
-            k === "ears" ? "Round" : k === "mouth" ? "Classic" : undefined;
+            k === "ears"
+              ? "Round"
+              : k === "mouth"
+                ? "Classic"
+                : k === "shirt"
+                  ? "Original"
+                  : k === "trousers"
+                    ? "Straight"
+                    : k === "jacket" || k === "neckwear"
+                      ? "None"
+                      : undefined;
           const a = original[k] ?? fallback,
             b = design[k] ?? fallback;
           if (a === b) continue;
@@ -91,6 +101,11 @@ export function characterQA(t: Timeline): Report {
                   "outfit",
                   "shoes",
                   "shoeColor",
+                  "shirt",
+                  "trousers",
+                  "jacket",
+                  "jacketColor",
+                  "neckwear",
                   "pants",
                   "accent",
                 ].includes(k)

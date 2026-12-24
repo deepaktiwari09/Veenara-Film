@@ -102,6 +102,7 @@ export function FlightStudio({
           <input
             type="range"
             aria-label="Travel"
+            disabled={mode === "Story journey"}
             min={-1000}
             max={1000}
             value={span}
@@ -116,6 +117,7 @@ export function FlightStudio({
             max={300}
             value={altitude}
             onChange={(e) => height(+e.target.value)}
+            disabled={mode === "Story journey"}
           />
         </label>
         <label>
@@ -127,6 +129,8 @@ export function FlightStudio({
           />
         </label>
         <p>
+          {mode === "Story journey" &&
+            "Follows blocking, prop contact and the receiver’s reaction. "}
           One camera path overrides individual cameras. Use matching worlds for
           a seamless set. Reapply after trimming or moving obstacles.
         </p>

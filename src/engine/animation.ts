@@ -213,7 +213,7 @@ export function paint(
     gears(c, s, f);
     c.rect(-1200, 191, 2400, 950, ink);
   }
-  paintWorld(c, s, f, pan, world, false);
+  paintWorld(c, s, f, pan, world, false, light);
   c.translate(-view.parallax, 0);
   c.blur?.(blurAt(s, "Actor", view.z));
   if (s.castMode !== "Off screen") {
@@ -221,14 +221,20 @@ export function paint(
     if (light && (s.reflection ?? 0.26) > 0) {
       c.save();
       c.opacity(s.reflection ?? 0.26);
-      const feet =
-        42 + (s.torso ?? 1) * 225 + (position.motion.moving ? 120 : 0);
+      const feet = position.rig
+        ? 196
+        : 42 + (s.torso ?? 1) * 225 + (position.motion.moving ? 120 : 0);
       c.translate(
         light.actorX,
         191 + Math.max(feet * scale, 191 - actorY) * 0.28,
       );
       c.scale(scale, -0.28 * scale);
       actor(c, s, f, position, null);
+      if (pair && position.partner) {
+        c.translate(pair.distance, position.partner.rise);
+        c.scale(-1, 1);
+        castActor(c, position.partner.scene, f, null);
+      }
       c.restore();
     }
     if (s.behindActor) effectLayer(c, s, f, position);
@@ -251,9 +257,9 @@ export function paint(
           f,
         );
       } else {
-        c.translate(pair.distance, 0);
+        c.translate(pair.distance, position.partner?.rise ?? 0);
         c.scale(-1, 1);
-        const partner: Scene = {
+        const partner: Scene = position.partner?.scene ?? {
           ...s,
           puppet: undefined,
           interaction: "Off",
@@ -295,7 +301,7 @@ export function paint(
       drawProp(c, { ...s, prop: "Orb", glow: "#ffb758", finish: "Metal" }, f);
       c.restore();
     }
-    if (pair?.flash) {
+    if (pair?.flash && (!position.partner || s.interaction === "High five")) {
       c.save();
       c.translate(
         pair.strike
@@ -321,7 +327,7 @@ export function paint(
   }
   c.blur?.(blurAt(s, "Foreground", view.z));
   c.translate(-view.parallax * 0.7, 0);
-  paintWorld(c, s, f, pan, world, true);
+  paintWorld(c, s, f, pan, world, true, light);
   c.translate(view.parallax * 0.7, 0);
   if (!s.behindActor || s.castMode === "Off screen")
     effectLayer(c, s, f, position);

@@ -5,6 +5,7 @@ import { contact } from "./interaction";
 import { simulate } from "./physics";
 import { motionAt } from "./motion";
 import { sampleCast } from "./cast";
+import { blockPair } from "./ensemble";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   const current = { ...attached(s, f, w, h), frame: f, width: w, height: h };
@@ -12,7 +13,9 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     !s.simulation ||
     s.simulation === "Off" ||
     s.prop === "None" ||
-    current.interaction
+    (current.interaction &&
+      s.interaction !== "Off" &&
+      s.interaction !== undefined)
   )
     return { ...current, obstacle: null, contacts: undefined };
   const release = s.releaseFrame ?? 0;
@@ -28,7 +31,13 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     current.propX = (body.x + current.pan - current.x) / current.scale;
     current.propY = (body.y - current.y) / current.scale;
   }
-  return { ...current, obstacle: obstacle ?? null, contacts: body.contacts };
+  return {
+    ...current,
+    obstacle: obstacle ?? null,
+    contacts: body.contacts,
+    surface: body.surface,
+    struck: body.struck,
+  };
 }
 function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = coast(s, f),
@@ -66,10 +75,16 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   }
   const py = hand - 42 + (s.action === "Float" ? Math.sin(4 * t) * 16 : 0);
   const interaction = contact(s, f, px, hand);
+  const partner =
+    s.partner && rig && interaction && !interaction.strike
+      ? blockPair(s, f, interaction, rig)
+      : undefined;
   if (interaction) {
     px = interaction.px;
     hand = interaction.hand;
   }
+  const scale =
+    (s.actorScale ?? 1) * (motion.moving ? 0.74 : interaction ? 0.76 : 1);
   const x =
       s.x +
       pan -
@@ -77,9 +92,9 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
         ? interaction.distance * 0.5 * (s.actorScale ?? 1) * 0.76
         : 32) +
       motion.dx,
-    y = (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
-  const scale =
-    (s.actorScale ?? 1) * (motion.moving ? 0.74 : interaction ? 0.76 : 1);
+    y = partner
+      ? 191 - 196 * scale + (s.y ?? 0) + motion.dy
+      : (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
   const left = rig?.hands[0] ??
     bones?.left.wrist ?? {
       x: -86 * (s.reach ?? 1) - motion.swing * 44,
@@ -99,6 +114,7 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const propX = target?.x ?? interaction?.propX ?? anchor.x + (s.propX ?? 0),
     propY = target?.y ?? interaction?.propY ?? anchor.y + (s.propY ?? 0);
   return {
+    partner,
     rig,
     hasProp: !!held || (s.prop !== "None" && s.interaction !== "High five"),
     z,

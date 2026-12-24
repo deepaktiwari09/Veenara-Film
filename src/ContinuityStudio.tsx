@@ -1,5 +1,11 @@
 import { useState, useMemo } from "react";
-import { scopes, inherit, carry, type Scope } from "./continuity";
+import {
+  scopes,
+  inherit,
+  carry,
+  continueWorld,
+  type Scope,
+} from "./continuity";
 import { type Clip } from "./model";
 import { ShotPreview } from "./ShotPreview";
 export function Continuity({
@@ -64,7 +70,12 @@ export function Continuity({
           scene={
             before || !changed.includes(start)
               ? preview
-              : { ...preview, ...inherit(clips[source].scene, preview, scope) }
+              : {
+                  ...preview,
+                  ...(scope === "Continue final world"
+                    ? continueWorld(clips[source])
+                    : inherit(clips[source].scene, preview, scope)),
+                }
           }
           at={at}
           seek={seek}

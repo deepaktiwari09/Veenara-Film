@@ -1,12 +1,23 @@
 import type { Scene } from "./scene";
+export function usesBothHands(s: Scene) {
+  return (
+    !!s.partner &&
+    (s.interaction === "High five" ||
+      (s.prop !== "None" &&
+        (s.interaction === "Pass" || s.interaction === "Catch")))
+  );
+}
 
 // Choreograph in actor coordinates so a camera move or body transform
 // carries both performers and their contact point together.
 export function contact(s: Scene, f: number, wristX: number, wristY: number) {
   const mode = s.interaction ?? "Off";
-  if (mode === "Off" || (mode !== "High five" && s.prop === "None"))
+  if (
+    (!s.partner || !s.puppet || s.castMode === "Off screen") &&
+    (mode === "Off" || (mode !== "High five" && s.prop === "None"))
+  )
     return null;
-  const distance = s.separation ?? 260,
+  const distance = s.separation ?? (s.partner ? 220 : 260),
     duration = s.duration ?? 24;
   const phase = (f - (s.cue ?? 0)) / duration;
   const t = Math.max(0, Math.min(1, phase)),
@@ -42,6 +53,7 @@ export function contact(s: Scene, f: number, wristX: number, wristY: number) {
         ((strike ? targetY : endY) - originY) * weight -
         72 * 4 * u * (1 - u);
   return {
+    reach,
     px,
     hand,
     partnerX,

@@ -21,9 +21,11 @@ export function animatic(
       });
       if (p.characterOrigin)
         shot.origins = { Character: { ...p.characterOrigin } };
-      shot.notes = [`Script line ${p.line}: ${p.source}`, p.note].filter(
-        Boolean,
-      );
+      shot.notes = [
+        `Script line ${p.line}: ${p.source}`,
+        p.note,
+        p.review ?? "",
+      ].filter(Boolean);
       return shot;
     }),
   };

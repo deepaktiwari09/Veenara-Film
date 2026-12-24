@@ -21,6 +21,13 @@ import { trace } from "../src/foley";
 import { panels } from "../src/boards";
 import { produce } from "../src/production";
 import { characterQA } from "../src/characterQA";
+import { planFlight, flightView } from "../src/engine/flight";
+import { simulate } from "../src/engine/physics";
+import { receive, resolveWorld } from "../src/engine/world";
+import { continueWorld } from "../src/continuity";
+import { stagingQA } from "../src/stagingQA";
+import { directBoard, directionRequest } from "../src/boardDirection";
+import { pack, unpack } from "../src/pack";
 
 const scene = schema.parse({
   ...defaults,
@@ -152,6 +159,206 @@ test("Character QA separates temporary held items from modular identity changes"
       .findings.map((f) => f.code)
       .sort(),
     ["character-anatomy", "character-identity", "character-wardrobe"],
+  );
+});
+test("Each wardrobe layer changes geometry independently of catalog identity", () => {
+  for (const [key, options] of Object.entries({
+    shirt: parts.Shirt,
+    jacket: parts.Jacket,
+    trousers: parts.Trousers,
+    neckwear: parts.Neckwear,
+    hat: parts.Hat,
+    shoes: parts.Shoes,
+  })) {
+    const renders = options.map((value) =>
+      render({ ...scene, puppet: { ...scene.puppet!, [key]: value } }),
+    );
+    assert.equal(new Set(renders).size, options.length, key);
+  }
+});
+test("Agent staging is a bounded draft, with identity and annotation kept independently", () => {
+  const t = blankProject("Review").timelines[0];
+  t.script = "Nila: Look over here!";
+  const board = panels(t, [
+    { name: "Nila", kind: "Character", scene, id: id() },
+  ]);
+  board[0].note = "Creator note";
+  assert.match(directionRequest(board), /Nila/);
+  const reply = {
+    index: 0,
+    framing: "Close-up",
+    acting: "Point",
+    review: "Check the turn on mute.",
+  };
+  const next = directBoard(board, { panels: [reply] });
+  assert.equal(next[0].note, "Creator note");
+  assert.equal(next[0].scene.acting, "Point");
+  assert.equal(board[0].scene.acting, "Talk");
+  assert.deepEqual(next[0].characterOrigin, board[0].characterOrigin);
+  for (const extra of [
+    { actor: "Other" },
+    { partnerAction: "Walk" },
+    { reactionFrame: 999 },
+    { index: 1 },
+  ]) {
+    assert.throws(() =>
+      directBoard(board, { panels: [{ ...reply, ...extra }] }),
+    );
+  }
+});
+test("Two named performers exchange one lantern and meet palms across a shared camera journey", async () => {
+  const p = blankProject("Relay"),
+    t = p.timelines[0];
+  p.assets = [
+    { name: "Nila", id: id(), kind: "Character", scene },
+    {
+      name: "Arun",
+      id: id(),
+      kind: "Character",
+      scene: {
+        ...scene,
+        actor: "Arun",
+        puppet: { ...scene.puppet!, body: "Round" },
+      },
+    },
+  ];
+  t.script = "[Nila passes the lantern to Arun.]\n[Nila and Arun high five.]";
+  const result = await produce(
+    t,
+    3,
+    600,
+    new AbortController().signal,
+    () => {},
+    undefined,
+    p.assets,
+  );
+  const [a, b] = result.clips;
+  assert.equal(a.scene.partner?.asset, p.assets[1].id);
+  assert.equal(a.scene.interaction, "Pass");
+  const review = structuredClone(result.board!);
+  review[0].scene.heldItem = "Tube";
+  assert.doesNotMatch(
+    directionRequest(review).split("Input: ").at(-1)!,
+    /Tube/,
+  );
+  const contact = (s: Scene) => (s.cue ?? 0) + (s.duration ?? 24);
+  const sample = (s: Scene) =>
+    evaluateFrame(s, contact(s), 1080, 1920).position;
+  const pass = sample(a.scene),
+    high = sample(b.scene);
+  assert.equal(pass.rig?.item, "None");
+  assert.equal(
+    pass.propX,
+    pass.interaction!.distance - pass.interaction!.partnerX,
+  );
+  assert.equal(
+    pass.propY,
+    pass.interaction!.partnerY + pass.partner!.rise + 39,
+  );
+  assert.ok(
+    Math.abs(
+      high.px + high.interaction!.partnerX - high.interaction!.distance,
+    ) < 0.001,
+  );
+  assert.ok(
+    Math.abs(high.hand - high.interaction!.partnerY - high.partner!.rise) <
+      0.001,
+  );
+  assert.match(trace(result).csv, /b0\.hand1/);
+  const path = planFlight(result.clips, "Story journey", 440, 0, true);
+  result.clips.forEach(
+    (c, i) => (c.scene = schema.parse({ ...c.scene, ...path[i] })),
+  );
+  assert.deepEqual(
+    flightView(a.scene, a.end, 1080, 1920),
+    flightView(b.scene, 0, 1080, 1920),
+  );
+  assert.equal(
+    flightView(a.scene, contact(a.scene), 1080, 1920).x,
+    pass.x + pass.scale * pass.propX,
+  );
+  p.timelines = [result];
+  assert.deepEqual(
+    (await unpack(await pack(p))).timelines[0].clips[1].scene.flightKeys,
+    b.scene.flightKeys,
+  );
+  a.scene.prop = "None";
+  assert.ok(
+    stagingQA(result).findings.some((f) => f.code === "empty-exchange"),
+  );
+});
+test("Trimmed moving parent carries local transforms; solid response and material shading are seekable", () => {
+  const base = {
+    id: id(),
+    parent: null,
+    name: "Root",
+    kind: "Group" as const,
+    hidden: false,
+    x: 0,
+    y: 0,
+    angle: 0,
+    scale: 1,
+    color: "#888888",
+    depth: 0,
+    driftX: 100,
+    spin: 90,
+  };
+  const rock = {
+    ...base,
+    id: id(),
+    parent: base.id,
+    kind: "Rock" as const,
+    x: 10,
+    driftX: 0,
+    spin: 0,
+    collisionRadius: 25,
+    surface: "Metal" as const,
+  };
+  const c = clip({ ...scene, world: [base, rock], frames: 101 });
+  c.end = 51;
+  const copy = continueWorld(c).world!;
+  assert.equal(resolveWorld(copy)[1].x, resolveWorld(c.scene.world!, 0.5)[1].x);
+  assert.equal(resolveWorld(copy, 1)[1].angle, 45);
+  const obstacle = { ...rock, parent: null, x: 0, y: 80 };
+  const speed = (surface: "Metal" | "Fabric", f: number) =>
+    simulate(
+      {
+        ...scene,
+        world: [{ ...obstacle, surface }],
+        throwX: 0,
+        throwY: 300,
+        gravity: 0,
+      },
+      f,
+      0,
+      0,
+      10,
+    )[0];
+  assert.ok(speed("Metal", 6).vy < speed("Fabric", 6).vy);
+  assert.equal(speed("Metal", 5).struck, rock.id);
+  const light = {
+    x: 0,
+    y: -120,
+    color: "#ffffff",
+    power: 1,
+    direction: 1,
+    actorX: 0,
+    cast: 0,
+  };
+  const lit = receive(obstacle.color, obstacle, [], light, 0);
+  assert.notEqual(
+    lit,
+    receive(obstacle.color, { ...obstacle, surface: "Fabric" }, [], light, 0),
+  );
+  assert.notEqual(
+    lit,
+    receive(
+      obstacle.color,
+      obstacle,
+      [{ ...obstacle, id: id(), y: 0 }],
+      light,
+      0,
+    ),
   );
 });
 function render(s: Scene, f = 17) {
