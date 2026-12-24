@@ -34,22 +34,106 @@ export function supporting(asset: Asset, i: number) {
     view: i % 2 ? ("Left34" as const) : ("Right34" as const),
   };
 }
-export function ensembleAt(s: Scene, f: number) {
+export function relayPlan(s: Scene) {
+  const steps: { i: number; launch: number; land: number }[] = [];
+  if (
+    !s.partner ||
+    !s.puppet ||
+    s.castMode === "Off screen" ||
+    s.prop === "None" ||
+    !["Pass", "Catch"].includes(s.interaction ?? "")
+  )
+    return steps;
+  let free = (s.cue ?? 0) + (s.duration ?? 24) + 4;
+  const ordered = (s.ensemble ?? [])
+    .flatMap((a, i) =>
+      a.receiveAt === undefined
+        ? []
+        : [{ i, land: a.receiveAt, launch: a.receiveAt - (a.airtime ?? 18) }],
+    )
+    .sort((a, b) => a.land - b.land);
+  for (const step of ordered) {
+    if (step.launch < free || step.land >= (s.sourceSpan ?? s.frames)) continue;
+    steps.push(step);
+    free = step.land + 4;
+  }
+  return steps;
+}
+function reachAt(
+  f: number,
+  at: number,
+  sign: number,
+  throwing: boolean,
+  span = 8,
+) {
+  const u = Math.max(0, 1 - Math.abs(f - at) / span);
+  if (!u) return;
+  return {
+    x: sign * (throwing ? 108 : 96),
+    y: throwing ? -12 : 24,
+    weight: u * u * (3 - 2 * u),
+  };
+}
+export function releaseGoal(s: Scene, f: number, partner: boolean) {
+  const first = relayPlan(s)[0];
+  if (!first || partner !== (s.interaction === "Pass")) return;
+  const gap = first.launch - (s.cue ?? 0) - (s.duration ?? 24);
+  const side = s.ensemble![first.i].x < s.x ? -1 : 1;
+  return reachAt(
+    f,
+    first.launch,
+    partner ? -side : side,
+    true,
+    Math.min(gap, 9),
+  );
+}
+export function ensembleAt(s: Scene, f: number, only?: number) {
   if (s.castMode === "Off screen") return [];
+  const route = relayPlan(s);
   const u = Math.min(1, f / Math.max(1, (s.sourceSpan ?? s.frames) - 1));
   return (s.ensemble ?? [])
-    .map((a, i) => {
+    .flatMap((a, i) => (only === undefined || only === i ? [{ a, i }] : []))
+    .map(({ a, i }) => {
+      const step = route.findIndex((r) => r.i === i);
+      const receiver = route[step],
+        next = step >= 0 ? route[step + 1] : undefined;
       const scene: Scene = {
-        ...partnerScene({ ...s, partner: a }, f),
+        ...partnerScene(
+          {
+            ...s,
+            partner: { ...a, reactionFrame: a.reactionFrame ?? receiver?.land },
+          },
+          f,
+        ),
         partner: undefined,
         ensemble: undefined,
         interaction: "Off",
-        heldItem: a.puppet.prop,
+        heldItem: receiver ? "None" : a.puppet.prop,
         blinkPeriod: 71 + i * 3,
         prop: "None",
       };
       const x = a.x + a.travel * u,
         y = 191 - 196 * a.size;
+      const prev = route[step - 1];
+      const receive =
+        receiver &&
+        reachAt(
+          f,
+          receiver.land,
+          (prev ? s.ensemble![prev.i].x : s.x) < x ? -1 : 1,
+          false,
+          next ? Math.min(8, (next.launch - receiver.land) / 2) : 8,
+        );
+      const goal =
+        receive ||
+        (next &&
+          reachAt(
+            f,
+            next.launch,
+            s.ensemble![next.i].x < x ? -1 : 1,
+            true,
+            Math.min(8, (next.launch - receiver.land) / 2),
+          ));
       return {
         i,
         x,
@@ -57,7 +141,8 @@ export function ensembleAt(s: Scene, f: number) {
         size: a.size,
         front: a.front,
         scene,
-        rig: sampleCast(scene, f)!,
+        goal,
+        rig: sampleCast(scene, f, goal)!,
       };
     })
     .sort((a, b) => a.size - b.size);
@@ -96,7 +181,8 @@ export function blockPair(
   lead: NonNullable<ReturnType<typeof sampleCast>>,
 ) {
   const scene = partnerScene(s, f);
-  const rig = sampleCast(scene, f)!;
+  const goal = releaseGoal(s, f, true);
+  const rig = sampleCast(scene, f, goal)!;
   const a = lead.hands[lead.hand],
     b = rig.hands[rig.hand];
   pair.px = a.x;
@@ -128,5 +214,5 @@ export function blockPair(
     pair.propX = a.x + (s.propX ?? 0);
     pair.propY = a.y - 42 + (s.propY ?? 0);
   }
-  return { scene, rig, rise };
+  return { scene, rig, rise, goal };
 }

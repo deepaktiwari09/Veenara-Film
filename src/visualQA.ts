@@ -4,7 +4,13 @@ import { type Timeline, total } from "./model";
 import { bounds } from "./engine/stage";
 import { sourceAt } from "./engine/remap";
 import { evaluate } from "./engine/curves";
-import { measure, flash } from "./pixelQA";
+import { measure, flash, contribution } from "./pixelQA";
+import { canvasPainter } from "./canvas";
+import { paint } from "./engine/animation";
+import { evaluateFrame } from "./engine/frame";
+import { rotatePoint } from "./engine/camera";
+import { relayPlan } from "./engine/ensemble";
+import { usesBothHands } from "./engine/interaction";
 import { signature } from "./regression";
 export async function visualQA(
   t: Timeline,
@@ -20,6 +26,10 @@ export async function visualQA(
     n = 0,
     lum = 0;
   const offsets: number[] = [];
+  const probe = document.createElement("canvas");
+  let checks = 0,
+    still = 0,
+    last: Uint8ClampedArray | undefined;
   let start = 0;
   for (const c of t.clips) {
     offsets.push(start);
@@ -32,6 +42,8 @@ export async function visualQA(
         a = NaN;
         b = NaN;
         previous = index;
+        last = undefined;
+        still = 0;
       }
       const w = canvas.width,
         h = canvas.height,
@@ -66,10 +78,100 @@ export async function visualQA(
       lum += b;
       n++;
       const c = t.clips[index];
+      if (last && data.every((v, i) => v === last![i])) still++;
+      else still = 0;
+      last = data;
+      if (still === 14)
+        flag(
+          "frozen-picture",
+          "15 identical composited frames. Confirm this hold is intentional.",
+          f - 14,
+        );
       if (c.media) return;
       const local = sourceAt(c, c.start + f - offsets[index]),
         k = evaluate(c.keys, local),
         angle = (k.rotation * Math.PI) / 180;
+      const s = c.scene,
+        contact = (s.cue ?? 0) + (s.duration ?? 24);
+      const route = relayPlan(s);
+      const exchange =
+        usesBothHands(s) &&
+        s.prop !== "None" &&
+        s.interaction !== "High five" &&
+        (local === contact ||
+          route.some(
+            (r) =>
+              r.land === local ||
+              r.launch === local ||
+              Math.round((r.launch + r.land) / 2) === local,
+          ));
+      const reactions =
+        s.ensemble?.flatMap((a, i) =>
+          a.reaction &&
+          local ===
+            (a.reactionFrame ?? route.find((r) => r.i === i)?.land ?? contact)
+            ? [i]
+            : [],
+        ) ?? [];
+      if (exchange || reactions.length) {
+        const {
+          position: p,
+          view: v,
+          ensemble,
+        } = evaluateFrame(s, local, w, h);
+        const image = (omit?: "prop" | number) => {
+          probe.width = w;
+          probe.height = h;
+          paint(canvasPainter(probe), w, h, s, local, omit);
+          return probe.getContext("2d")!.getImageData(0, 0, w, h).data;
+        };
+        const original = image();
+        const check = (
+          id: "prop" | number,
+          name: string,
+          x: number,
+          y: number,
+          r: number,
+        ) => {
+          checks++;
+          const q = rotatePoint(x - v.x, y - v.y, v.angle);
+          const evidence = contribution(
+            original,
+            image(id),
+            w,
+            h,
+            w / 2 + q.x * v.z,
+            h / 2 + q.y * v.z,
+            Math.max(3, r * v.z),
+          );
+          if (
+            evidence.visible < 12 ||
+            evidence.coverage < 0.08 ||
+            evidence.contrast < 5
+          )
+            flag(
+              `obscured-${id}-${local}`,
+              `${name}: only ${evidence.visible} distinct pixels in the source shot at phone scale. Check overlap, focus and contrast.`,
+            );
+        };
+        if (exchange)
+          check(
+            "prop",
+            s.prop,
+            p.x + p.scale * p.propX,
+            p.y + p.scale * p.propY,
+            40 * p.scale * (s.propScale ?? 1),
+          );
+        for (const a of ensemble)
+          if (reactions.includes(a.i))
+            check(
+              a.i,
+              `${a.scene.actor} reaction`,
+              a.x + p.pan + a.size * a.rig.head.x,
+              a.y + a.size * a.rig.head.y,
+              48 * a.size,
+            );
+      }
       for (const target of ["Actor", "Prop"] as const) {
         if (target === "Prop" && c.scene.prop === "None") continue;
         const box = bounds(c.scene, local, w, h, target);
@@ -106,7 +208,7 @@ export async function visualQA(
   }
   return {
     stage: "Visual QA",
-    summary: `${n}/${total(t.clips)} composited frames · Canvas 320 px long edge · mean luma ${n ? (lum / n).toFixed(1) : "unavailable"} · V1 subject bounds`,
+    summary: `${n}/${total(t.clips)} composited frames · Canvas 320 px long edge · mean luma ${n ? (lum / n).toFixed(1) : "unavailable"} · ${checks} source-shot visibility comparisons`,
     findings,
   };
 }

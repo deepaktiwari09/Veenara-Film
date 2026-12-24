@@ -1,11 +1,17 @@
 import { locate, revise, length, type Timeline, type Scene } from "./model";
 import { inspect, type Finding } from "./quality";
 import { sourceAt } from "./engine/remap";
+import { relayPlan } from "./engine/ensemble";
 
 export const remedies: Record<
   string,
   { cause: string; changes: Partial<Scene>[] }
 > = {
+  "invalid-relay": {
+    cause:
+      "The next throw starts too early or lands outside this shot. Keep the cast and reorder the throws by catch time with a four-frame hold.",
+    changes: [],
+  },
   "arm-reach": {
     cause:
       "The wrist target lies outside the two-bone reach envelope. Bring the targets nearer the shoulders.",
@@ -55,10 +61,32 @@ export function repair(t: Timeline, issue: Finding) {
   )
     throw Error("Finding changed. Recheck first.");
   const prev = t.clips[index - 1]?.scene;
-  const choices =
+  const choices: Partial<Scene>[] =
     issue.code === "body-jump" && prev
       ? [{ x: prev.x, y: prev.y }]
-      : rule.changes;
+      : [...rule.changes];
+  if (issue.code === "invalid-relay" && c.scene.ensemble) {
+    const ensemble = structuredClone(c.scene.ensemble);
+    let free = (c.scene.cue ?? 0) + (c.scene.duration ?? 24) + 4;
+    const ordered = ensemble
+      .filter((a) => a.receiveAt !== undefined)
+      .sort((a, b) => a.receiveAt! - b.receiveAt!);
+    for (const a of ordered) {
+      a.receiveAt = Math.max(a.receiveAt!, free + (a.airtime ?? 18));
+      free = a.receiveAt + 4;
+    }
+    let end =
+      Math.min(c.scene.frames, c.scene.sourceSpan ?? c.scene.frames) - 1;
+    for (const a of [...ordered].reverse()) {
+      a.receiveAt = Math.min(a.receiveAt!, end);
+      end = a.receiveAt - (a.airtime ?? 18) - 4;
+    }
+    if (
+      ordered.length &&
+      relayPlan({ ...c.scene, ensemble }).length === ordered.length
+    )
+      choices.push({ ensemble });
+  }
   const signature = (f: Finding) =>
     JSON.stringify([f.code, f.frame, f.message]);
   const known = new Set(before.map(signature));

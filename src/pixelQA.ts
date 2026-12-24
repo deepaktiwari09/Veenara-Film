@@ -24,3 +24,43 @@ export function measure(data: Uint8ClampedArray) {
 export function flash(a: number, b: number, c: number) {
   return Math.abs(b - a) > 40 && Math.abs(c - b) > 40 && Math.abs(c - a) < 14;
 }
+
+// Pixels contributed by a single subject, after foreground occlusion and blur.
+export function contribution(
+  full: Uint8ClampedArray,
+  without: Uint8ClampedArray,
+  w: number,
+  h: number,
+  x: number,
+  y: number,
+  r: number,
+) {
+  let count = 0,
+    visible = 0,
+    energy = 0;
+  for (
+    let row = Math.max(0, Math.floor(y - r));
+    row < Math.min(h, y + r);
+    row++
+  )
+    for (
+      let col = Math.max(0, Math.floor(x - r));
+      col < Math.min(w, x + r);
+      col++
+    ) {
+      const i = 4 * (row * w + col);
+      const delta = Math.max(
+        Math.abs(full[i] - without[i]),
+        Math.abs(full[i + 1] - without[i + 1]),
+        Math.abs(full[i + 2] - without[i + 2]),
+      );
+      count++;
+      if (delta >= 16) visible++;
+      energy += delta;
+    }
+  return {
+    visible,
+    contrast: energy / Math.max(1, count),
+    coverage: visible / Math.max(1, count),
+  };
+}

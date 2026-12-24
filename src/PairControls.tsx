@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { castPartner, supporting } from "./engine/ensemble";
+import { castPartner, supporting, relayPlan } from "./engine/ensemble";
 import { parts } from "./engine/castOptions";
 import type { Asset, Scene } from "./model";
 
@@ -22,6 +22,7 @@ export function PairControls({
       a.scene.actor !== s.actor,
   );
   const group = s.ensemble ?? [];
+  const route = relayPlan(s);
   if (!s.puppet || (!choices.length && !other && !group.length)) return null;
   function edit(i: number, patch: Partial<(typeof group)[number]>) {
     change({
@@ -221,6 +222,59 @@ export function PairControls({
               />{" "}
               Foreground
             </label>
+            <fieldset>
+              <legend>Prop relay</legend>
+              <input
+                type="checkbox"
+                id={`${prefix}-catch-${i}`}
+                checked={a.receiveAt !== undefined}
+                onChange={(e) =>
+                  edit(i, {
+                    receiveAt: e.target.checked
+                      ? Math.min(
+                          s.frames - 1,
+                          (route.at(-1)?.land ??
+                            (s.cue ?? 0) + (s.duration ?? 24)) + 26,
+                        )
+                      : undefined,
+                  })
+                }
+              />
+              <label htmlFor={`${prefix}-catch-${i}`}>
+                Catch the scene prop
+              </label>
+              {a.receiveAt !== undefined && (
+                <>
+                  <label htmlFor={`${prefix}-land-${i}`}>
+                    Catch frame · {a.receiveAt}
+                  </label>
+                  <input
+                    type="range"
+                    id={`${prefix}-land-${i}`}
+                    min={0}
+                    max={s.frames - 1}
+                    value={a.receiveAt}
+                    onChange={(e) => edit(i, { receiveAt: +e.target.value })}
+                  />
+                  <label htmlFor={`${prefix}-air-${i}`}>
+                    Flight frames · {a.airtime ?? 18}
+                  </label>
+                  <input
+                    type="range"
+                    id={`${prefix}-air-${i}`}
+                    min={4}
+                    max={90}
+                    value={a.airtime ?? 18}
+                    onChange={(e) => edit(i, { airtime: +e.target.value })}
+                  />
+                  <p role="status">
+                    {route.some((r) => r.i === i)
+                      ? `Release at frame ${a.receiveAt - (a.airtime ?? 18)}`
+                      : "Inactive. Choose Pass or Catch with a scene prop. Allow four frames after the last catch before release."}
+                  </p>
+                </>
+              )}
+            </fieldset>
             <button
               type="button"
               onClick={() =>

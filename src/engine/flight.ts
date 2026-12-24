@@ -2,7 +2,7 @@ import type { Scene } from "./scene";
 import { resolveWorld } from "./world";
 import { worldAt } from "./physics";
 import { pose } from "./stage";
-import { ensembleAt } from "./ensemble";
+import { ensembleAt, relayPlan } from "./ensemble";
 import type { MapPoint } from "./remap";
 type Segment = {
   start: number;
@@ -23,6 +23,9 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
       Math.max(c.start, (s.cue ?? 0) + (s.duration ?? 24)),
     );
     const focus = s.partner ? cue : Math.floor((c.start + c.end - 1) / 2);
+    const passes = relayPlan(s)
+      .flatMap((r) => [r.launch, Math.round((r.land + r.launch) / 2), r.land])
+      .filter((f) => f >= c.start && f < c.end);
     const reactions = (s.ensemble ?? []).flatMap((a) =>
       a.reaction &&
       a.reactionFrame !== undefined &&
@@ -33,7 +36,7 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
         : [],
     );
     for (const f of [
-      ...new Set([c.start, focus, c.end - 1, ...reactions]),
+      ...new Set([c.start, focus, c.end - 1, ...reactions, ...passes]),
     ].sort((a, b) => a - b)) {
       const p = pose(s, f, 1080, 1920);
       const pair = p.interaction;
@@ -80,6 +83,23 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
         // Leave room for the item the receiver is now holding under their face.
         const bottom = p.y + (p.propY + 54 * (s.propScale ?? 1)) * p.scale;
         y = Math.max(y, bottom - 245 / zoom);
+      }
+      if (p.relay) {
+        const a = ensembleAt(s, f).find((a) => a.i === p.relay!.receiver)!;
+        const px = p.x + p.scale * p.propX,
+          py = p.y + p.scale * p.propY;
+        const hx = a.x + a.size * a.rig.head.x,
+          hy = a.y + a.size * a.rig.head.y;
+        x = (px + hx) / 2;
+        y = (py + hy) / 2;
+        zoom = Math.max(
+          0.1,
+          Math.min(
+            1.15,
+            350 / (Math.abs(px - hx) + 150),
+            460 / (Math.abs(py - hy) + 160),
+          ),
+        );
       }
       if (s.castMode === "Off screen" || (!offset && f === c.start)) {
         x = 0;

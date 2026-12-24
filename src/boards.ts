@@ -152,7 +152,8 @@ export function panels(t: Timeline, assets: Asset[] = []) {
           normalized(prompt).indexOf(
             normalized(mentioned([a.name, a.scene.actor], prompt)!),
           );
-        const recipient = prompt.split(/\b(?:to|from|with)\s+/i).at(-1)!;
+        const [opening, ...later] = prompt.split(/\bthen\b/i);
+        const recipient = opening.split(/\b(?:to|from|with)\s+/i).at(-1)!;
         const first = mentioned(
           other.flatMap((a) => [a.name, a.scene.actor]),
           recipient,
@@ -177,6 +178,22 @@ export function panels(t: Timeline, assets: Asset[] = []) {
           duration: Math.min(60, Math.floor(scene.frames * 0.4)),
         });
         if (interaction === "High five") cast.scene.prop = "None";
+        if (interaction === "Pass" || interaction === "Catch") {
+          let at = cast.scene.cue! + cast.scene.duration!;
+          for (const part of later) {
+            const receives = part.match(
+              /\b(?:toss(?:es)?|pass(?:es)?|throws?)\b.*?\bto\s+(.+)/i,
+            )?.[1];
+            const member =
+              receives &&
+              cast.scene.ensemble?.find((a) => mentioned([a.name], receives));
+            if (member && member.receiveAt === undefined) {
+              member.receiveAt = at += 26;
+              member.view = member.x < 0 ? "Right34" : "Left34";
+              cast.scene.frames = Math.max(cast.scene.frames, at + 15);
+            }
+          }
+        }
         if (prop === "Lantern")
           Object.assign(cast.scene, { lightRig: "Prop", opening: 1 });
       }

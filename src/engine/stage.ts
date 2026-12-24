@@ -5,10 +5,12 @@ import { contact } from "./interaction";
 import { simulate } from "./physics";
 import { motionAt } from "./motion";
 import { sampleCast } from "./cast";
-import { blockPair } from "./ensemble";
+import { blockPair, ensembleAt, relayPlan, releaseGoal } from "./ensemble";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
-  const current = { ...attached(s, f, w, h), frame: f, width: w, height: h };
+  const base = attached(s, f, w, h);
+  const relay = transfer(s, f, w, h, base);
+  const current = { ...base, relay, frame: f, width: w, height: h };
   if (
     !s.simulation ||
     s.simulation === "Off" ||
@@ -39,6 +41,55 @@ export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
     struck: body.struck,
   };
 }
+// Endpoints are sampled at their own source frames. Panning or scrubbing during
+// flight must not move either end of the ballistic arc.
+function transfer(
+  s: Scene,
+  f: number,
+  w: number,
+  h: number,
+  p: ReturnType<typeof attached>,
+) {
+  const steps = relayPlan(s);
+  if (!steps.length || f < steps[0].launch) return;
+  const grip = (s.prop === "Lantern" ? 39 : -36) * (s.propScale ?? 1) * p.scale;
+  function hand(i: number, time: number) {
+    const a = ensembleAt(s, time, i)[0];
+    const q = a.rig.hands[a.rig.hand];
+    return { x: a.x + q.x * a.size, y: a.y + q.y * a.size + grip };
+  }
+  const index = steps.findLastIndex((r) => r.launch <= f);
+  const { i, launch, land } = steps[index];
+  const end = hand(i, Math.max(land, f));
+  let { x, y } = end;
+  if (f < land) {
+    const start = attached(s, launch, w, h);
+    const from = index
+      ? hand(steps[index - 1].i, launch)
+      : {
+          x: start.x - start.pan + start.propX * start.scale,
+          y: start.y + start.propY * start.scale,
+        };
+    const t = (f - launch) / (land - launch);
+    x = from.x + (end.x - from.x) * t;
+    y =
+      from.y +
+      (end.y - from.y) * t -
+      0.5 * (s.gravity ?? 960) * ((land - launch) / fps) ** 2 * t * (1 - t);
+  }
+  p.propX = (x + p.pan - p.x) / p.scale;
+  p.propY = (y - p.y) / p.scale;
+  if (p.interaction) {
+    p.interaction.propX = p.propX;
+    p.interaction.propY = p.propY;
+  }
+  return {
+    receiver: i,
+    airborne: f < land,
+    contact: f === land,
+    release: f === launch,
+  };
+}
 function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const u = coast(s, f),
     t = f / fps;
@@ -63,7 +114,8 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const motion = motionAt(s, f, px, hand);
   px = motion.px;
   hand = motion.hand;
-  const rig = sampleCast(s, f);
+  const goal = releaseGoal(s, f, false);
+  const rig = sampleCast(s, f, goal);
   const bones = s.ik && !rig ? skeleton(s, px, hand) : null;
   if (rig) {
     px = rig.hands[rig.hand].x;
@@ -114,6 +166,7 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const propX = target?.x ?? interaction?.propX ?? anchor.x + (s.propX ?? 0),
     propY = target?.y ?? interaction?.propY ?? anchor.y + (s.propY ?? 0);
   return {
+    goal,
     partner,
     rig,
     hasProp: !!held || (s.prop !== "None" && s.interaction !== "High five"),

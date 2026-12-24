@@ -1,6 +1,7 @@
 import type { Painter } from "./animation";
 import type { Scene } from "./scene";
 type Light = { color: string; power: number; direction: number } | null;
+export type ReachCue = { x: number; y: number; weight: number };
 import { faceAt } from "./expression";
 import { parts } from "./castOptions";
 import binary from "./castBinary";
@@ -125,7 +126,13 @@ function runtime() {
     },
   );
   const render = wasm.exports.render as (...args: number[]) => number;
-  return (c: Painter | null, s: Scene, f: number, l: Light) => {
+  return (
+    c: Painter | null,
+    s: Scene,
+    f: number,
+    l: Light,
+    goal?: ReachCue,
+  ) => {
     if (c) painter = c;
     light = l;
     skin = rgb(s.skin);
@@ -211,9 +218,9 @@ function runtime() {
         idx(parts.Trousers, d.trousers ?? "Straight"),
         idx(parts.Neckwear, d.neckwear ?? "None"),
         rgb(d.jacketColor ?? d.accent),
-        reach,
-        ((s.separation ?? 220) * 0.5) / size,
-        ((s.interaction === "High five" ? -28 : 50) - 196) / size,
+        goal?.weight ?? reach,
+        (goal?.x ?? (s.separation ?? 220) * 0.5) / size,
+        ((goal?.y ?? (s.interaction === "High five" ? -28 : 50)) - 196) / size,
         s.wind ?? 0,
         s.fabricMotion ?? 0.85,
       );
@@ -266,10 +273,16 @@ function runtime() {
   };
 }
 let draw: ReturnType<typeof runtime> | undefined;
-export function sampleCast(s: Scene, f: number) {
+export function sampleCast(s: Scene, f: number, goal?: ReachCue) {
   if (!s.puppet || s.castMode === "Off screen") return;
-  return (draw ??= runtime())(null, s, f, null);
+  return (draw ??= runtime())(null, s, f, null, goal);
 }
-export function castActor(c: Painter, s: Scene, f: number, l: Light) {
-  (draw ??= runtime())(c, s, f, l);
+export function castActor(
+  c: Painter,
+  s: Scene,
+  f: number,
+  l: Light,
+  goal?: ReachCue,
+) {
+  (draw ??= runtime())(c, s, f, l, goal);
 }

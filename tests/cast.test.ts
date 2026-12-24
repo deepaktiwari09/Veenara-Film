@@ -28,6 +28,9 @@ import { continueWorld } from "../src/continuity";
 import { stagingQA } from "../src/stagingQA";
 import { directBoard, directionRequest } from "../src/boardDirection";
 import { pack, unpack } from "../src/pack";
+import { relayPlan } from "../src/engine/ensemble";
+import { contribution } from "../src/pixelQA";
+import { repair } from "../src/repair";
 
 const scene = schema.parse({
   ...defaults,
@@ -361,6 +364,80 @@ test("Trimmed moving parent carries local transforms; solid response and materia
     ),
   );
 });
+test("Four actors relay one lit prop between moving grips on a seekable camera clock", async () => {
+  const p = blankProject("Arc"),
+    t = p.timelines[0];
+  p.assets = ["Nila", "Arun", "Jo", "Ira"].map((name) => ({
+    id: id(),
+    kind: "Character",
+    name,
+    scene: { ...scene, actor: name },
+  }));
+  t.script =
+    "[Nila passes the lantern to Arun, then Arun throws it to Jo, then Jo tosses it to Ira.]";
+  const result = await produce(
+    t,
+    3,
+    600,
+    new AbortController().signal,
+    () => {},
+    undefined,
+    p.assets,
+  );
+  const c = result.clips[0],
+    s = c.scene;
+  assert.equal(s.partner?.name, "Arun");
+  const steps = relayPlan(s);
+  assert.deepEqual(
+    steps.map((r) => s.ensemble![r.i].name),
+    ["Jo", "Ira"],
+  );
+  s.ensemble![0].travel = 45;
+  Object.assign(s, planFlight([c], "Story journey", 0, 0, false)[0]);
+  const sample = (f: number) => evaluateFrame(s, f, 1280, 720);
+  for (const { i, launch, land } of steps) {
+    const { position: q, ensemble, light } = sample(land);
+    const a = ensemble.find((a) => a.i === i)!;
+    const wrist = a.rig.hands[a.rig.hand];
+    assert.equal(q.relay?.contact, true);
+    assert.ok(Math.abs(light!.x - a.x - wrist.x * a.size) < 1e-5);
+    assert.ok(
+      Math.abs(light!.y - a.y - wrist.y * a.size - 39 * q.scale) < 1e-5,
+    );
+    const mid = sample((launch + land) / 2);
+    const first = sample(launch);
+    assert.ok(mid.position.relay?.airborne);
+    assert.ok(mid.light!.y < (first.light!.y + light!.y) / 2);
+    assert.deepEqual(sample(land).light, light);
+    assert.ok(
+      trace(result).reactions.some(
+        (r) => r.frame === land && r.sound === "touch",
+      ),
+    );
+  }
+  p.timelines = [result];
+  assert.deepEqual(
+    relayPlan((await unpack(await pack(p))).timelines[0].clips[0].scene),
+    steps,
+  );
+  s.ensemble![1].receiveAt = steps[0].land;
+  const issue = stagingQA(result).findings.find(
+    (f) => f.code === "invalid-relay",
+  )!;
+  const fixed = repair(result, issue);
+  assert.equal(relayPlan(fixed.clip.scene).length, 2);
+  assert.equal(relayPlan(s).length, 1);
+  c.locks.push("Performance");
+  assert.throws(() => repair(result, issue));
+});
+test("Phone-scale visibility isolates the target rather than unrelated changes elsewhere", () => {
+  const base = new Uint8ClampedArray(32 * 32 * 4),
+    picture = base.slice();
+  picture.fill(255, 0, 32 * 4 * 8);
+  assert.equal(contribution(picture, base, 32, 32, 16, 16, 4).visible, 0);
+  picture.fill(180, 32 * 4 * 12, 32 * 4 * 20);
+  assert.equal(contribution(picture, base, 32, 32, 16, 16, 4).coverage, 1);
+});
 test("Supporting cast retain snapshots, separate cues, visibility checks and spatial traces", async () => {
   const p = blankProject("Witness"),
     t = p.timelines[0];
@@ -494,6 +571,25 @@ test("Wind-driven scarf is deterministic and can be pinned", () => {
     render({ ...s, fabricMotion: 0, wind: -1 }, 36),
   );
   assert.equal(frame, render(s, 36));
+});
+test("Jacket mesh responds without a scarf and remains pinned when fabric motion is disabled", () => {
+  const s = {
+    ...scene,
+    puppet: {
+      ...scene.puppet!,
+      jacket: "Trench" as const,
+      neckwear: "None" as const,
+    },
+    wind: 1,
+    acting: "Run" as const,
+  };
+  const shot = render(s, 41);
+  assert.notEqual(shot, render({ ...s, wind: -1 }, 41));
+  assert.equal(
+    render({ ...s, fabricMotion: 0 }, 12),
+    render({ ...s, fabricMotion: 0, wind: -1 }, 12),
+  );
+  assert.equal(shot, render(s, 41));
 });
 test("Journey clearance catches a moving foreground crossing between keys", () => {
   const s = {

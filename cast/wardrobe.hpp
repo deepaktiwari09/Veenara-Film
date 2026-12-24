@@ -93,12 +93,27 @@ inline void layers(const Character& c,const Pose& p,F a,F w,Point t,Point h) {
     F hem=o==J::Bolero?y+20:o==J::Trench?b+18:o==J::Parka?b+10:o==J::Raincoat?b+14:b;
     if(o==J::Parka||o==J::Raincoat)oval(x,y,a+6,10,j,2);
     for(F side:{-1.f,1.f}){
-      F edge=x+side*a,base=h.x+side*(w+(o==J::Poncho?13:3))+tail;
+      F edge=x+side*a,base=h.x+side*(w+(o==J::Poncho?13:3));
       F inner=h.x+side*(p.front<0?0:o==J::Vest?9:4);
-      poly({{edge,y},{x+side*(p.front<0?0:8),y},{inner,hem},{base,hem}},j,1.5f);
+      Point panel[5][3];
+      for(int r=0;r<=4;r++)for(int k=0;k<=2;k++){
+        F q=r*.25f,u=k*.5f;
+        F left=ler(x+side*(p.front<0?0:8),inner,q);
+        panel[r][k]=Point{ler(left,ler(edge,base,q),u),ler(y,hem,q)}+p.drape[r][2+int(side)*k]*min(1.f,abs(hem-y)/48);
+      }
+      auto seam=[&](Point a,Point b,F width){line(a.x,a.y,b.x,b.y,width,ink);};
+      for(int r=1;r<=4;r++){
+        auto& top=panel[r-1];auto& row=panel[r];
+        poly({top[0],top[1],top[2],row[2],row[1],row[0]},j);
+        seam(top[0],row[0],1.5f);seam(top[2],row[2],1.5f);
+        for(int k=0;k<2;k++){
+          if(r==1)seam(top[k],top[k+1],1.5f);
+          if(r==4||o==J::Puffer)seam(row[k],row[k+1],1.3f);
+          else line(row[k].x,row[k].y,row[k+1].x,row[k+1].y,.9f,j);
+        }
+      }
       if(o==J::Blazer||o==J::Peacoat)poly({{edge,y},{x+side*6,y},{x+side*6,y+22}},v,1);
       if(o==J::Field||o==J::Denim)oval(x+side*a*.67f,y+(o==J::Field?24:11),4,5,j,1);
-      if(o==J::Puffer)for(F n:{.25f,.5f,.75f})line(ler(edge,base,n),ler(y,hem,n),inner,ler(y,hem,n),1,ink);
       if(o==J::Cardigan||o==J::Peacoat)for(int k=1;k<=3;k++)oval(x+side*8,y+9*k,1.7f,1.7f,v);
     }
     if(o==J::Bomber||o==J::Varsity||o==J::Trench)stripe(.9f,o==J::Trench?5:3,o==J::Varsity?v:ink);

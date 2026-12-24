@@ -51,14 +51,18 @@ export function directionRequest(board: Panel[]) {
       ? s.castBeats?.map((b) => ({ ...b, prop: "None" }))
       : s.castBeats,
     partner: s.partner?.name,
-    supporting: s.ensemble?.map(({ name, x, travel, size, action }, index) => ({
-      index,
-      name,
-      x,
-      travel,
-      size,
-      action,
-    })),
+    supporting: s.ensemble?.map(
+      ({ name, x, travel, size, action, receiveAt, airtime }, index) => ({
+        index,
+        name,
+        x,
+        travel,
+        receiveAt,
+        airtime,
+        size,
+        action,
+      }),
+    ),
     interaction: s.interaction,
     contact: usesBothHands(s) ? (s.cue ?? 0) + (s.duration ?? 24) : undefined,
     prop: s.prop,

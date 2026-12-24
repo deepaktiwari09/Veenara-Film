@@ -390,6 +390,8 @@ export const cues = {
   ensemble: z
     .array(
       performer.extend({
+        receiveAt: z.int().min(0).max(17999).optional(),
+        airtime: z.int().min(4).max(90).optional(),
         x: z.number().min(-1600).max(1600),
         travel: z.number().min(-1600).max(1600),
         size: z.number().min(0.2).max(1.5),

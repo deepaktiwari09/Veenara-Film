@@ -17,6 +17,7 @@ struct Pose {
   F yaw,front,tilt,phase,look,blink,size,roll;
   int hand;
   Point cloth[7];
+  Point drape[5][5];
 };
 // Reconstruct a short local history instead of carrying mutable state across seeks.
 inline F cycle(const Character& c,const Cue& q) {

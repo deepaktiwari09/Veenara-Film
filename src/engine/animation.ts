@@ -72,6 +72,7 @@ export function paint(
   h: number,
   s: Readonly<Scene>,
   f: number,
+  omit?: "prop" | number,
 ) {
   if (!Number.isSafeInteger(f) || f < 0 || f >= s.frames)
     throw RangeError("Invalid source frame");
@@ -218,7 +219,7 @@ export function paint(
   c.blur?.(blurAt(s, "Actor", view.z));
   function extras(front: boolean) {
     for (const a of ensemble) {
-      if (a.front !== front) continue;
+      if (a.front !== front || a.i === omit) continue;
       const x = a.x + pan * 0.45;
       c.save();
       c.translate(x, a.y);
@@ -230,6 +231,7 @@ export function paint(
         a.scene,
         f,
         light ? { ...light, direction: light.x < x ? -1 : 1 } : null,
+        a.goal,
       );
       c.restore();
     }
@@ -252,7 +254,7 @@ export function paint(
       if (pair && position.partner) {
         c.translate(pair.distance, position.partner.rise);
         c.scale(-1, 1);
-        castActor(c, position.partner.scene, f, null);
+        castActor(c, position.partner.scene, f, null, position.partner.goal);
       }
       c.restore();
     }
@@ -297,6 +299,7 @@ export function paint(
           f,
           {
             ...position,
+            goal: position.partner?.goal,
             px: pair.partnerX,
             hand: pair.partnerY,
           },
@@ -336,7 +339,12 @@ export function paint(
       }
       c.restore();
     }
-    if (s.prop !== "None" && s.interaction !== "High five") {
+    if (
+      omit !== "prop" &&
+      !position.relay &&
+      s.prop !== "None" &&
+      s.interaction !== "High five"
+    ) {
       c.translate(propX, propY);
       c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
       c.scale(s.propScale ?? 1, s.propScale ?? 1);
@@ -345,6 +353,15 @@ export function paint(
     c.restore();
   }
   extras(true);
+  if (position.relay && omit !== "prop") {
+    c.save();
+    c.translate(actorX - pan * 0.55 + propX * scale, actorY + propY * scale);
+    c.rotate(((s.propAngle ?? 0) * Math.PI) / 180);
+    const size = scale * (s.propScale ?? 1);
+    c.scale(size, size);
+    drawProp(c, s, f);
+    c.restore();
+  }
   c.blur?.(blurAt(s, "Foreground", view.z));
   c.translate(-view.parallax * 0.7, 0);
   paintWorld(c, s, f, pan, world, true, light);
@@ -360,10 +377,10 @@ function actor(
   c: Painter,
   s: Scene,
   f: number,
-  { motion, lift, px, hand, bones }: ReturnType<typeof pose>,
+  { motion, lift, px, hand, bones, goal }: ReturnType<typeof pose>,
   light: Light,
 ) {
-  if (s.puppet) return castActor(c, s, f, light);
+  if (s.puppet) return castActor(c, s, f, light, goal);
   const ink = "#17182d",
     paper = "#fff0cf",
     t = f / fps;

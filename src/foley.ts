@@ -264,6 +264,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
                 : surface,
             speed / 280,
           );
+        if (p.relay?.contact) add("touch", "skin", 0.95);
         if (p.interaction?.flash === 1) {
           if (s.interaction === "High five")
             add("hit", "skin", 1, actor + ".hand" + (p.rig?.hand ?? 1));

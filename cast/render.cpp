@@ -100,11 +100,50 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
   }
   if(c.neckwear!=Neckwear::None || c.jacket!=Jacket::None){
     Point old[7];
+    Point last[5][5],prior{};
+    const F stiffness=c.jacket==Jacket::Denim||c.jacket==Jacket::Biker?.86f:
+      c.jacket==Jacket::Cardigan||c.jacket==Jacket::Poncho?.36f:.63f;
     Cue history=q;
     int first=max(0,frame-24);
     for(int j=first;j<=frame;j++){
       history.frame=j;
-      Point root=pose(c,history).chest+Point{8,0};
+      auto past=pose(c,history);
+      Point root=past.chest+Point{8,0};
+      if(c.jacket!=Jacket::None){
+        // Pinned shoulder row, stretch and shear constraints, with torso
+        // clearance. Solve in garment space before projecting onto the cut.
+        auto& mesh=p.drape;
+        Point inertia=j==first?Point{0,0}:prior-root;
+        prior=root;
+        for(int r=0;r<=4;r++)for(int k=0;k<=4;k++){
+          Point& v=mesh[r][k];
+          Point rest{8.f*(k-2),12.f*r};
+          if(j==first||!r){last[r][k]=v=rest;continue;}
+          Point prev=v;
+          F draft=wind*(.9f+.55f*sin((j+offset)*.24f+r*.8f+k*.31f));
+          v=v+(v-last[r][k])*.8f+Point{draft,.58f}+inertia*.14f;
+          last[r][k]=prev;
+          v=v+(rest-v)*(stiffness*.16f);
+        }
+        auto link=[&](int r,int k,int row,int col,F length,F tension){
+          Point& a=mesh[r][k];Point& b=mesh[row][col];
+          Point d=b-a;
+          Point correction=d*((1-length/max(.001f,hypotf(d.x,d.y)))*tension);
+          if(r)a=a+correction*.5f;
+          b=b-correction*(r?.5f:1.f);
+        };
+        for(int pass=0;pass<5;pass++)for(int r=1;r<=4;r++)for(int k=0;k<=4;k++){
+          link(r-1,k,r,k,12,.93f);
+          if(k){
+            link(r,k-1,r,k,8,.9f);
+            link(r-1,k-1,r,k,14.4222f,stiffness);
+            link(r-1,k,r,k-1,14.4222f,stiffness);
+          }
+          Point& v=mesh[r][k];
+          if(r<=2)v.x=clamp(v.x,8.f*(k-2)-r,8.f*(k-2)+r);
+          v.y=max(v.y,mesh[r-1][k].y+4);
+        }
+      }
       p.cloth[0]=root;
       for(int k=1;k<=6;k++){
         Point& v=p.cloth[k];
@@ -122,6 +161,8 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
         b=b-fix*(k==1?1.f:.5f);
       }
     }
+    for(int r=0;r<=4;r++)for(int k=0;k<=4;k++)
+      p.drape[r][k]=(p.drape[r][k]-Point{8.f*(k-2),12.f*r})*fabric;
     for(int k=1;k<=6;k++){
       Point rest=p.cloth[0]+Point{0,5.f*k};
       p.cloth[k]=rest+(p.cloth[k]-rest)*fabric;

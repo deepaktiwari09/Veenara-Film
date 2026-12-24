@@ -4,6 +4,7 @@ import { sourceAt } from "./engine/remap";
 import { rotatePoint } from "./engine/camera";
 import { worldAt } from "./engine/physics";
 import { usesBothHands } from "./engine/interaction";
+import { relayPlan } from "./engine/ensemble";
 import type { Finding, Report } from "./quality";
 
 // Composition evidence is advisory: a deliberate crop or repetition may serve a gag.
@@ -80,11 +81,26 @@ export function stagingQA(t: Timeline): Report {
       c.end - 1,
     ]);
     const wanted = new Set(
-      (s.ensemble ?? []).map((a) => a.reactionFrame ?? contact),
+      (s.ensemble ?? []).map((a) => a.reactionFrame ?? a.receiveAt ?? contact),
     );
     if (usesBothHands(s)) wanted.add(contact);
+    const route = relayPlan(s);
+    for (const r of route) wanted.add(r.land);
     for (let i = c.start; i < c.end && wanted.size; i++)
       if (wanted.delete(sourceAt(c, i))) frames.add(i);
+    s.ensemble?.forEach((a, i) => {
+      if (a.receiveAt === undefined) return;
+      if (!route.some((r) => r.i === i))
+        flag(
+          "invalid-relay",
+          `${a.name}: inactive catch. Check prop, release order and shot length.`,
+        );
+      else if (wanted.has(a.receiveAt))
+        flag(
+          "trimmed-relay",
+          `${a.name}: the trim or speed map skips the catch.`,
+        );
+    });
     if (usesBothHands(s) && wanted.has(contact))
       flag(
         "missed-contact",
@@ -107,7 +123,7 @@ export function stagingQA(t: Timeline): Report {
         const member = s.ensemble![a.i];
         if (
           member.reaction &&
-          f === (member.reactionFrame ?? contact) &&
+          f === (member.reactionFrame ?? member.receiveAt ?? contact) &&
           !inside(
             (a.x + p.pan + a.rig.head.x * a.size - p.x) / p.scale,
             (a.y + a.rig.head.y * a.size - p.y) / p.scale,
