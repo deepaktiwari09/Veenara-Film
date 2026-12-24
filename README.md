@@ -13,6 +13,12 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 
 ## Dashboard and independent project windows
 
+For an existing timeline use **Video Agent → Direct all shot visuals**. Optionally enter a direction brief first. This requests one visual revision per animated shot (up to 100), skipping imported video. In Assisted mode review the proposal before applying. Incomplete coverage, script, audio or timing edits and lock violations block the batch.
+
+Video Agent can draw original vector sets and props for each brief. It places named drawings on independent depth planes, with editable motion and camera directions. **World Builder** edits the layers, geometry, travel and spin. Inspector → Environment → **Custom** hides built-in scenery; Character → **Off screen** hides the performer and hand prop for cutaways. Existing projects retain their original visuals until revised.
+
+Dashboard setup checks for empty custom inserts and repeated staging. An invalid draft can trigger one corrective provider request. Assisted mode previews shot images before creation. The sparkle button pauses the decorative animation; the elapsed clock and status reflect the actual request. Direction checks are not a substitute for reviewing rendered motion, recorded voice, sound and delivery.
+
 Open **Settings → Video Agent** to select a provider, working mode and executable. OpenCode reads available chat models and their variants from the local CLI. Choose a model first, then a supported variant such as Medium or High. Older CLIs that only list model names use the model default. Refresh after changing a custom executable or signing in. Test CLI version checks the executable without making a model request.
 
 The desktop app starts on Home. Choose **New project** for a name and format, **Open .vagent** to import a copy, or click a preview to resume. Search by name and sort by recent activity or title. Set an optional display name in Settings to personalize the greeting. Turn off **Resume timeline** to start each project at its first frame.

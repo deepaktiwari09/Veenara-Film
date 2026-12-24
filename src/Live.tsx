@@ -185,7 +185,7 @@ export function Live({
   return (
     <>
       {children(playing ? scene : s)}
-      {!playing && (
+      {!playing && s.castMode !== "Off screen" && (
         <div
           className="object-layer"
           onPointerDown={(e) => {

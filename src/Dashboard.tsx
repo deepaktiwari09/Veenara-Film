@@ -152,17 +152,30 @@ const Cover = memo(function Cover({
     <canvas ref={ref} width={640} height={360} aria-hidden />
   );
 });
-function GenerationStatus({
+const spells = [
+  "Cooking up a story…",
+  "A little camera magic…",
+  "Finding the right angle…",
+  "Mixing light and shadow…",
+  "Adding a pinch of drama…",
+  "Giving the details some love…",
+];
+export function GenerationStatus({
   progress,
   cancel,
   mode,
+  editor = false,
 }: {
+  editor?: boolean;
   progress: string;
   cancel: () => void;
   mode: string;
 }) {
   const [start] = useState(() => performance.now());
   const [elapsed, tick] = useState(0);
+  const [paused, pause] = useState(
+    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   useEffect(() => {
     const timer = setInterval(
       () => tick(Math.floor((performance.now() - start) / 1000)),
@@ -173,34 +186,61 @@ function GenerationStatus({
   const stopping = progress.startsWith("Cancelling");
   const waiting =
     progress.startsWith("Waiting for assistant text") ||
-    progress.startsWith("Starting Video Agent");
+    progress.startsWith("Starting ");
   return (
-    <div className="idea-progress">
-      <div className="row">
-        <strong role="status">
-          {stopping
-            ? "Cancelling request…"
-            : waiting
-              ? "Waiting for the storyboard"
-              : "Receiving storyboard…"}
-        </strong>
-        <div className="grow" />
-        <time>
-          {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
-        </time>
-        <button onClick={cancel} disabled={stopping}>
-          Cancel
-        </button>
+    <div className="idea-progress" data-still={paused || stopping}>
+      <button
+        className="magic"
+        disabled={stopping}
+        onClick={() => pause(!paused)}
+        title={paused ? "Play animation" : "Pause animation"}
+        aria-label={paused ? "Play animation" : "Pause animation"}
+      >
+        <Sparkles aria-hidden />
+        <span aria-hidden>✦</span>
+        <span aria-hidden>✧</span>
+      </button>
+      <div className="grow">
+        {!stopping && !paused && (
+          <div className="spell" aria-hidden key={Math.floor(elapsed / 5)}>
+            {spells[Math.floor(elapsed / 5) % spells.length]}
+          </div>
+        )}
+        <div className="row">
+          <strong role="status">
+            {stopping
+              ? "Cancelling request…"
+              : editor
+                ? waiting
+                  ? "Waiting for Video Agent"
+                  : "Receiving reply…"
+                : progress === "Revising storyboard…"
+                  ? progress
+                  : waiting
+                    ? "Waiting for the storyboard"
+                    : "Receiving storyboard…"}
+          </strong>
+          <time>
+            {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+          </time>
+        </div>
+        <progress
+          aria-label={editor ? "Video Agent working" : "Generating storyboard"}
+        />
+        {!editor && (
+          <p>
+            {elapsed >= 60 && waiting
+              ? "Still waiting for the model. Some providers send all shots together. "
+              : ""}
+            {mode === "Autonomous"
+              ? "Studio will check the shots and open your project in a new window."
+              : "You’ll review the shots before creating the project."}
+          </p>
+        )}
       </div>
-      <progress aria-label="Generating storyboard" />
-      <p>
-        {elapsed >= 60 && waiting
-          ? "Still waiting for the model. Some providers send all shots together. "
-          : ""}
-        {mode === "Autonomous"
-          ? "Studio will check the shots and open your project in a new window."
-          : "You’ll review the shots before creating the project."}
-      </p>
+      <button onClick={cancel} disabled={stopping}>
+        Cancel
+      </button>
     </div>
   );
 }
@@ -376,13 +416,22 @@ export function Dashboard({
                 Review {proposal.timelines[0].clips.length} shots
               </summary>
               {proposal.timelines[0].clips.map((c) => (
-                <p key={c.id}>
-                  <strong>
-                    {c.scene.title} · {c.end}f
-                  </strong>
-                  <br />
-                  {c.scene.script}
-                </p>
+                <div key={c.id} className="shot-review">
+                  <Cover
+                    t={{ ...proposal.timelines[0], clips: [c] }}
+                    frame={0}
+                  />
+                  <p>
+                    <strong>
+                      {c.scene.title} · {c.end}f ·{" "}
+                      {c.scene.cameraMove && c.scene.cameraMove !== "Off"
+                        ? c.scene.cameraMove
+                        : c.scene.camera}
+                    </strong>
+                    <br />
+                    {c.scene.script}
+                  </p>
+                </div>
               ))}
             </details>
             <button

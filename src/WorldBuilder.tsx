@@ -23,7 +23,10 @@ export function WorldBuilder({
     [at, seek] = useState(frame),
     [error, report] = useState("");
   const node = nodes.find((n) => n.id === selected);
-  const resolved = resolveWorld(nodes),
+  const resolved = resolveWorld(
+      nodes,
+      at / Math.max(1, (scene.sourceSpan ?? scene.frames) - 1),
+    ),
     position = resolved.find((n) => n.id === selected);
   function update(patch: Partial<WorldNode>) {
     const result = worldSchema.safeParse(
@@ -118,12 +121,31 @@ export function WorldBuilder({
                 }
               >
                 {worldNode.shape.kind.options
-                  .filter((v) => v !== "None")
+                  .filter((v) => v !== "None" && (v !== "Artwork" || node.art))
                   .map((v) => (
                     <option key={v}>{v}</option>
                   ))}
               </select>
             </label>
+            {node.kind === "Artwork" && node.art && (
+              <details key={node.id}>
+                <summary>Edit {node.art.length} vector shapes</summary>
+                <textarea
+                  aria-label="Vector shapes"
+                  rows={6}
+                  defaultValue={JSON.stringify(node.art, null, 1)}
+                  onBlur={(e) => {
+                    try {
+                      update({ art: JSON.parse(e.target.value) });
+                    } catch {
+                      report(
+                        "Invalid vector JSON. Correct the shapes to apply.",
+                      );
+                    }
+                  }}
+                />
+              </details>
+            )}
             <label>
               Parent
               <select
@@ -178,14 +200,31 @@ export function WorldBuilder({
                 </label>
               );
             })}
-            <label>
-              Color
-              <input
-                type="color"
-                value={node.color}
-                onChange={(e) => update({ color: e.target.value })}
-              />
-            </label>
+            {(["driftX", "driftY", "spin"] as const).map((k) => {
+              const spec = worldNode.shape[k].unwrap();
+              return (
+                <label key={k}>
+                  {k} · {node[k] ?? 0}
+                  <input
+                    type="range"
+                    min={spec.minValue!}
+                    max={spec.maxValue!}
+                    value={node[k] ?? 0}
+                    onChange={(e) => update({ [k]: +e.target.value })}
+                  />
+                </label>
+              );
+            })}
+            {node.kind !== "Artwork" && (
+              <label>
+                Color
+                <input
+                  type="color"
+                  value={node.color}
+                  onChange={(e) => update({ color: e.target.value })}
+                />
+              </label>
+            )}
             <label>
               Hidden
               <input

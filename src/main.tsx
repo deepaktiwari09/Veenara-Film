@@ -78,7 +78,13 @@ import { HyperStudio } from "./HyperStudio";
 import { PluginStudio } from "./PluginStudio";
 import { windowed } from "./large";
 import type { ProxyMode } from "./proxies";
-import { instructions, preview, ResponseStream, runAgent } from "./agent";
+import {
+  instructions,
+  preview,
+  ResponseStream,
+  runAgent,
+  checkVisualPass,
+} from "./agent";
 import "./style.css";
 import {
   clock,
@@ -94,8 +100,8 @@ import { compile, importScene } from "./runtimeBridge";
 import { source } from "./media";
 import { Live } from "./Live";
 import { renderer, type Backend, type Renderer } from "./skia";
-import { Dashboard } from "./Dashboard";
-import { fromIdea, setupRequest, resumeKey } from "./setup";
+import { Dashboard, GenerationStatus } from "./Dashboard";
+import { fromIdea, setupRequest, resumeKey, reviewDirection } from "./setup";
 import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
@@ -657,19 +663,34 @@ function Studio({
     streamText("Starting Video Agent…");
     task("Setting up your project…", async () => {
       try {
-        const raw = await runAgent(
-          prefs,
-          setupRequest(idea, lib.creator),
-          active.job,
-          (text) => {
-            if (!active.cancelled) streamText(text);
-          },
-        );
-        if (active.cancelled) return "Cancelled. No project created.";
-        const next = fromIdea(
-          new ResponseStream(prefs.adapter).json(raw),
-          idea,
-        );
+        const request = setupRequest(idea, lib.creator);
+        let next: Project;
+        let repair = "";
+        for (;;) {
+          const raw = await runAgent(
+            prefs,
+            request + repair,
+            active.job,
+            (text) => {
+              if (!active.cancelled && !repair) streamText(text);
+            },
+          );
+          if (active.cancelled) return "Cancelled. No project created.";
+          const response = new ResponseStream(prefs.adapter).json(raw);
+          try {
+            next = fromIdea(response, idea);
+            const issues = reviewDirection(next);
+            if (issues.length) throw Error(issues.join(" "));
+            break;
+          } catch (e) {
+            if (repair)
+              throw Error(
+                "Storyboard needs revision: " + String(e).slice(0, 440),
+              );
+            streamText("Revising storyboard…");
+            repair = `\nRepair this draft once. Preserve its script and timing. Fix: ${String(e).slice(0, 550)}. Return the full corrected project. Draft data: ${JSON.stringify(response).slice(0, 65000)}`;
+          }
+        }
         if (prefs.mode === "Autonomous") await createProject(next);
         else review(next);
         return "";
@@ -1208,8 +1229,8 @@ function Studio({
     if (
       !edit(
         (_, p, t, c) => {
-          execute(p, ti, index, d.data, d.note, d.step);
-          p.chat.push(d.note, d.data.message);
+          const applied = execute(p, ti, index, d.data, d.note, d.step);
+          p.chat.push(d.note, `${d.data.message}\nStudio · ${applied}`);
           c.notes.push(d.note);
         },
         d.step ? 0 : frame,
@@ -1262,7 +1283,7 @@ function Studio({
     streamText("Cancelling…");
     invoke("cancel_agent", { job: active.job }).catch((e) => S(String(e)));
   }
-  function ask(kind: "request" | "plan" | "step" = "request") {
+  function ask(kind: "request" | "plan" | "step" | "direct" = "request") {
     if (activeAgent.current || busy || !desktop) {
       if (!desktop) S("Open the desktop app for terminal agents.");
       return;
@@ -1270,7 +1291,13 @@ function Studio({
     const step = kind === "step",
       planning = kind === "plan",
       plan = t.plan;
-    if (!n || (!step && !prompt.trim()) || prefs.mode === "Manual") return;
+    const directing = kind === "direct";
+    if (
+      !n ||
+      (!step && !directing && !prompt.trim()) ||
+      prefs.mode === "Manual"
+    )
+      return;
     if (
       step &&
       (!plan ||
@@ -1279,9 +1306,11 @@ function Studio({
     )
       return;
     jump(frame);
-    const note = step
-      ? `Step ${plan!.results.length + 1}: ${taskRequest(plan!).step.instruction}`
-      : `${s.title} · F${local}: ${prompt}`;
+    const note = directing
+      ? `Direct all shot visuals. ${prompt}`
+      : step
+        ? `Step ${plan!.results.length + 1}: ${taskRequest(plan!).step.instruction}`
+        : `${s.title} · F${local}: ${prompt}`;
     const context = {
       ...creativeContext(lib, pi, ti, index),
       task: step ? taskRequest(plan!) : undefined,
@@ -1292,6 +1321,18 @@ function Studio({
       shots: cs.map((c, index) => ({
         index,
         title: c.scene.title,
+        visuals: {
+          actor: c.scene.actor,
+          castMode: c.scene.castMode,
+          setting: c.scene.setting,
+          backdrop: c.scene.backdrop,
+          layers: c.scene.world?.map((n) => n.name),
+          prop: c.scene.prop,
+          camera: c.scene.camera,
+          cameraMove: c.scene.cameraMove,
+          framing: c.scene.framing,
+          script: c.scene.script,
+        },
         start: c.start,
         end: c.end,
         locks: c.locks,
@@ -1322,11 +1363,13 @@ function Studio({
       history: p.chat.slice(-6),
       note,
     };
-    const directive = planning
-      ? "Return ONLY message and plan. Break the goal into 1–8 ordered tasks with one measurable output per task. Use script to change timeline text, catalog to create assets, shots to append shots, edit to revise or reorder shots, format to change ratio, series to create timelines, notes to add frame notes, memory to remember a decision. Refer to existing shots by index. Do not request changes to locked components."
-      : step
-        ? `Execute only task.step now. Return message and changes using only these fields or tools: ${stepOutputs[taskRequest(plan!).step.action].join(", ")}. Keep the selected anchor shot.`
-        : "Respond directly. Do not include plan.";
+    const directive = directing
+      ? "Redesign the visuals of the entire current timeline from the spoken beats. Return only message, reusable drawings, and tools with exactly one clip.revise per non-imported index. For each, compose specific layered art, choose cast visibility, prop None unless intentional, acting and camera movement. Preserve existing identities where appropriate. Never change title, prompt, captions, script, timing or audio. Respect locks."
+      : planning
+        ? "Return ONLY message and plan. Break the goal into 1–8 ordered tasks with one measurable output per task. Use script to change timeline text, catalog to create assets, shots to append shots, edit to revise or reorder shots, format to change ratio, series to create timelines, notes to add frame notes, memory to remember a decision. Refer to existing shots by index. Do not request changes to locked components."
+        : step
+          ? `Execute only task.step now. Return message and changes using only these fields or tools: ${stepOutputs[taskRequest(plan!).step.action].join(", ")}. Keep the selected anchor shot.`
+          : "Respond directly. Do not include plan.";
     const request = `${instructions}\n${directive} Use the explicit asset index, not its position. catalog.use places Sound at the target shot start. catalog.version saves the indexed shot as a new version of an existing non-Sound asset only when requested. Use creative preferences and continuity as guidance. Project locks apply across existing shots and timelines. Only use remember when explicitly asked to retain a decision. It appends to the chosen scope. Bible lock protects project and series memory.\n${JSON.stringify(context)}`;
     const target = liveTarget.current;
     const active = { job: id(), cancelled: false };
@@ -1350,6 +1393,7 @@ function Studio({
               "Selection, mode or project changed. Send again for the current shot.",
             );
           const data = new ResponseStream(prefs.adapter).finish(raw);
+          if (directing) checkVisualPass(data, t);
           if (planning !== !!data.plan)
             throw Error(
               planning
@@ -1379,8 +1423,15 @@ function Studio({
   const choose = (i: number) => jump(total(cs.slice(0, i)));
   function field(k: keyof Scene) {
     if (k === "world") return null;
-    const v = s[k] ?? (k === "actorScale" || k === "propScale" ? 1 : 0),
-      spec = schema.shape[k];
+    const raw = schema.shape[k];
+    const spec = raw instanceof z.ZodOptional ? raw.unwrap() : raw;
+    const v =
+      s[k] ??
+      (spec instanceof z.ZodEnum
+        ? spec.options[0]
+        : k === "actorScale" || k === "propScale"
+          ? 1
+          : 0);
     const input =
       spec instanceof z.ZodEnum ? (
         <select
@@ -2600,6 +2651,19 @@ function Studio({
                           Send <ArrowUp />
                         </button>
                       </div>
+                      <button
+                        disabled={
+                          !!busy ||
+                          prefs.mode === "Manual" ||
+                          cs.every((c) => !!c.media) ||
+                          cs.filter((c) => !c.media).length > 100
+                        }
+                        title="Re-stage animated shots using your brief and existing script. Keep timing and audio."
+                        onClick={() => ask("direct")}
+                      >
+                        <Sparkles />
+                        Direct all shot visuals
+                      </button>
                       {t.plan && (
                         <>
                           <h4>
@@ -2669,19 +2733,12 @@ function Studio({
                         </>
                       )}
                       {activeAgent.current && (
-                        <>
-                          <progress
-                            aria-label="Waiting for Video Agent"
-                            style={{
-                              width: "100%",
-                              accentColor: "var(--lime)",
-                            }}
-                          />
-                          <pre style={{ maxHeight: 200, overflow: "auto" }}>
-                            {output}
-                          </pre>
-                          <button onClick={stopAgent}>Cancel request</button>
-                        </>
+                        <GenerationStatus
+                          editor
+                          progress={output}
+                          cancel={stopAgent}
+                          mode={prefs.mode}
+                        />
                       )}
                       <small role="status">
                         {draft ? `Proposal ready · ${draft.summary}` : ""}
@@ -2689,13 +2746,16 @@ function Studio({
                       {draft && (
                         <>
                           <p>{draft.data.message}</p>
-                          <pre>
-                            {JSON.stringify(
-                              { ...draft.data, message: undefined },
-                              null,
-                              2,
-                            )}
-                          </pre>
+                          <details>
+                            <summary>Show edit data</summary>
+                            <pre>
+                              {JSON.stringify(
+                                { ...draft.data, message: undefined },
+                                null,
+                                2,
+                              )}
+                            </pre>
+                          </details>
                           <button
                             className="accent"
                             onClick={() => accept(draft)}
@@ -3108,8 +3168,12 @@ function Studio({
                         onClick={() => choose(i)}
                       >
                         <Volume2 />
-                        {a.media ? "Source" : a.scene.setting} ·{" "}
-                        {Math.round(a.scene.volume * 100)}%
+                        {a.media
+                          ? "Source"
+                          : a.scene.backdrop && a.scene.backdrop !== "Standard"
+                            ? a.scene.backdrop
+                            : a.scene.setting}{" "}
+                        · {Math.round(a.scene.volume * 100)}%
                       </button>
                     ))}
                     {!!visibleShots.after && (
@@ -3128,22 +3192,23 @@ function Studio({
           )}
         </>
       )}
-      {(status || busy) && !(home && activeAgent.current && busy && !creating.current) && (
-        <div className="notice" role="status">
-          {busy || status}
-          {activeAgent.current && !creating.current ? (
-            <button onClick={stopAgent}>Cancel</button>
-          ) : busy.startsWith("Rendering") ? (
-            <button onClick={() => cancel.current.abort()}>Cancel</button>
-          ) : (
-            !busy && (
-              <button onClick={() => S("")}>
-                <X />
-              </button>
-            )
-          )}
-        </div>
-      )}
+      {(status || busy) &&
+        !(home && activeAgent.current && busy && !creating.current) && (
+          <div className="notice" role="status">
+            {busy || status}
+            {activeAgent.current && !creating.current ? (
+              <button onClick={stopAgent}>Cancel</button>
+            ) : busy.startsWith("Rendering") ? (
+              <button onClick={() => cancel.current.abort()}>Cancel</button>
+            ) : (
+              !busy && (
+                <button onClick={() => S("")}>
+                  <X />
+                </button>
+              )
+            )}
+          </div>
+        )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
           {modal === "Seamless Continuation" ? (

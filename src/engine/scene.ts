@@ -160,13 +160,33 @@ export const objectKinds = z.enum([
   "Fan",
   "None",
 ]);
+export const drawing = z
+  .array(
+    z
+      .tuple([z.enum(["box", "oval", "line", "poly", "ring", "halo"]), color])
+      .rest(z.number().min(-2400).max(2400))
+      .refine(([kind, , ...n]) => {
+        if (kind === "poly")
+          return n.length >= 6 && n.length <= 48 && n.length % 2 === 0;
+        if (kind === "line") return n.length === 5 && n[4] > 0;
+        if (kind === "halo") return n.length === 3 && n[2] > 0;
+        return n.length === 4 && n[2] > 0 && n[3] > 0;
+      }, "Check shape coordinates and positive sizes"),
+  )
+  .min(1)
+  .max(64);
 export const worldNode = z.strictObject({
+  art: drawing.optional(),
+  driftX: z.number().min(-1600).max(1600).optional(),
+  driftY: z.number().min(-1000).max(1000).optional(),
+  spin: z.number().min(-720).max(720).optional(),
   condition: z.enum(["Intact", "Cracked", "Scorched", "Broken"]).optional(),
   id: z.uuid(),
   parent: z.uuid().nullable(),
   name: z.string().max(80),
   kind: z.enum([
     "Group",
+    "Artwork",
     "Tree",
     "Pillar",
     "Rock",
@@ -189,6 +209,7 @@ export const worldSchema = z
     const byId = new Map(nodes.map((n) => [n.id, n]));
     if (byId.size !== nodes.length) return false;
     for (const n of nodes) {
+      if (n.kind === "Artwork" && !n.art) return false;
       let parent = n.parent,
         levels = 0;
       while (parent) {
@@ -328,6 +349,8 @@ export const schema = z.strictObject({
   script: z.string(),
   prompt: z.string(),
   actor: z.string().min(1).max(48),
+  castMode: z.enum(["On screen", "Off screen"]).optional(),
+  backdrop: z.enum(["Standard", "Custom"]).optional(),
   hair: color,
   skin: color,
   coat: color,

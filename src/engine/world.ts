@@ -2,7 +2,16 @@ import type { Painter } from "./animation";
 import { drawProp } from "./props";
 import { gust } from "./living";
 import type { WorldNode, Scene } from "./scene";
-export function resolveWorld(nodes: WorldNode[]) {
+export function resolveWorld(nodes: WorldNode[], progress = 0) {
+  const u = Math.min(1, Math.max(0, progress));
+  const t = u * u * (3 - 2 * u);
+  if (t)
+    nodes = nodes.map((n) => ({
+      ...n,
+      x: n.x + (n.driftX ?? 0) * t,
+      y: n.y + (n.driftY ?? 0) * t,
+      angle: n.angle + (n.spin ?? 0) * t,
+    }));
   const index = new Map(nodes.map((n) => [n.id, n]));
   const resolved = new Map<string, WorldNode>();
   function resolve(n: WorldNode): WorldNode {
@@ -62,6 +71,31 @@ export function paintWorld(
       }
     } else
       switch (n.kind) {
+        case "Artwork":
+          for (const [kind, ink, ...p] of n.art ?? []) {
+            const [x, y, a, b, width] = p;
+            switch (kind) {
+              case "box":
+                c.rect(x, y, a, b, ink);
+                break;
+              case "oval":
+                c.dot(x, y, a, ink, b);
+                break;
+              case "line":
+                c.line(x, y, a, b, width, ink);
+                break;
+              case "ring":
+                c.ring(x, y, a, b, ink);
+                break;
+              case "halo":
+                c.halo(x, y, a, ink);
+                break;
+              case "poly":
+                c.poly(p, ink);
+                break;
+            }
+          }
+          break;
         case "Tree":
           c.translate(0, 92);
           c.rotate(gust(s, f) * 0.15);

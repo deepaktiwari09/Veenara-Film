@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromIdea, setupRequest, destination } from "../src/setup";
+import {
+  fromIdea,
+  setupRequest,
+  destination,
+  reviewDirection,
+} from "../src/setup";
 import { mergeWindow, parseLibrary } from "../src/storage";
 import { project, defaults, id, type Library } from "../src/model";
 import { ResponseStream } from "../src/agent";
+import { paint, type Painter } from "../src/engine/animation";
+import { resolveWorld } from "../src/engine/world";
 
 const setup = {
   name: "Outpost",
@@ -21,6 +28,72 @@ const setup = {
     },
   ],
 };
+test("Agent drawings replace stock scenery, animate independently and survive edits", () => {
+  const drawings = [
+    { name: "ribbon", art: [["poly", "#f3a020", -18, 5, 0, -12, 25, 16]] },
+  ];
+  const shot = {
+    ...setup.shots[0],
+    castMode: "Off screen",
+    layers: [{ name: "ribbon", x: -60, driftX: 120 }],
+  };
+  const p = fromIdea({ ...setup, drawings, shots: [shot] }, "test");
+  const s = p.timelines[0].clips[0].scene;
+  assert.equal(s.prop, "None");
+  assert.equal(resolveWorld(s.world!, 1)[0].x, 60);
+  assert.equal(resolveWorld(s.world!, 0)[0].x, -60);
+  const calls: string[] = [];
+  const painter = new Proxy(
+    {},
+    { get: (_, key) => () => calls.push(String(key)) },
+  ) as Painter;
+  paint(painter, 960, 540, s, 0);
+  assert.equal(calls.filter((x) => x === "poly").length, 1);
+  assert.ok(!calls.includes("dot") && !calls.includes("rect"));
+  assert.deepEqual(
+    parseLibrary(JSON.stringify({ projects: [p], global: [] })).projects[0],
+    p,
+  );
+  const edit = new ResponseStream("stdin").finish(
+    JSON.stringify({
+      message: "edit",
+      drawings,
+      tools: [
+        { tool: "clip.revise", index: 0, changes: { layers: shot.layers } },
+      ],
+    }),
+  );
+  const call = edit.tools![0];
+  assert.ok(
+    call.tool === "clip.revise" && call.changes.world?.[0].art?.length === 1,
+  );
+  assert.throws(
+    () => fromIdea({ ...setup, drawings: [], shots: [shot] }, "test"),
+    /Missing drawing/,
+  );
+  assert.throws(() =>
+    fromIdea(
+      {
+        ...setup,
+        drawings: [{ name: "ribbon", art: [["oval", "#112233", 0, 0, -1, 5]] }],
+        shots: [shot],
+      },
+      "test",
+    ),
+  );
+});
+test("Narration, names and camera changes alone cannot conceal repeated staging", () => {
+  const shots = ["Push", "Pull", "Pan"].map((camera, i) => ({
+    ...setup.shots[0],
+    camera,
+    script: String(i),
+    title: String(i),
+  }));
+  assert.match(
+    reviewDirection(fromIdea({ ...setup, shots }, "test")).join(),
+    /Identical staging/,
+  );
+});
 test("Dashboard setup builds editable shots, a script and reusable cast without an extra demo shot", () => {
   const raw = new ResponseStream("stdin").json(JSON.stringify(setup));
   const p = fromIdea(raw, "A four-second short");
@@ -40,9 +113,9 @@ test("Dashboard setup builds editable shots, a script and reusable cast without 
 });
 test("Setup asks for compact storyboard choices and still accepts richer scene replies", () => {
   const request = setupRequest("test");
-  assert.ok(request.length < 3500);
+  assert.ok(request.length < 8000);
   assert.match(request, /"camera"/);
-  assert.doesNotMatch(request, /"blinkPeriod"/);
+  assert.match(request, /"cameraMove"/);
   const shot = { ...setup.shots[0], blinkPeriod: 137 };
   assert.equal(
     fromIdea({ ...setup, shots: [shot] }, "test").timelines[0].clips[0].scene

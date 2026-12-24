@@ -112,14 +112,138 @@
   overflow: auto;
   margin-bottom: 12px;
 }
+.shot-review {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 10px 0;
+}
+.shot-review canvas {
+  width: 144px;
+  max-width: 32%;
+  border-radius: 8px;
+}
+.idea-progress {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background:
+    radial-gradient(circle at 7% 45%, #49336966, transparent 29%),
+    linear-gradient(115deg, #211e30, #16191f);
+  border-color: #494158;
+  min-height: 132px;
+}
 .idea-progress progress {
-  margin-top: 12px;
-  width: 100%;
-  accent-color: var(--lime);
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+.idea-progress strong {
+  color: #ccc7db;
+  font-size: 13px;
+  font-weight: 500;
+}
+.spell {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.idea-progress .magic {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  color: #e2c7ff;
+  background: #ad84ff15;
+  border: 1px solid #c9a3ff48;
+  box-shadow: 0 0 22px #9966ee2b;
+}
+.magic svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.5;
+}
+.magic span {
+  position: absolute;
+  inset: -4px;
+  color: var(--lime);
+  text-align: right;
+  font-size: 16px;
+}
+.magic span + span {
+  color: #fbbafe;
+  text-align: left;
+  inset: 4px -3px;
+  transform: rotate(-60deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .idea-progress[data-still="false"] .magic svg {
+    animation: twinkle 2.6s ease-in-out infinite;
+  }
+  .idea-progress[data-still="false"] .magic span {
+    animation: stardust 7s linear infinite;
+  }
+  .idea-progress[data-still="false"] .magic span + span {
+    animation-direction: reverse;
+    animation-duration: 5s;
+  }
+  .spell {
+    animation: reveal-spell 5s ease both;
+  }
+}
+@keyframes twinkle {
+  50% {
+    transform: scale(1.16) rotate(12deg);
+    opacity: 0.72;
+  }
+}
+@keyframes stardust {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes reveal-spell {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  10%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
 }
 .idea-progress time {
   font-variant-numeric: tabular-nums;
   color: var(--lime);
+}
+aside .idea-progress {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+}
+aside .idea-progress .magic {
+  width: 42px;
+  height: 42px;
+}
+aside .idea-progress .magic svg {
+  width: 22px;
+  height: 22px;
+}
+aside .idea-progress .grow {
+  flex-basis: 130px;
+}
+aside .idea-progress .row {
+  flex-wrap: wrap;
+}
+aside .idea-progress .spell {
+  font-size: 14px;
+  min-height: 36px;
 }
 .idea-progress p,
 .idea-review.row p {

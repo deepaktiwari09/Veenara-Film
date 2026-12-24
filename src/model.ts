@@ -52,6 +52,7 @@ export const defaults: Scene = {
 };
 export const groups = {
   Character: [
+    "castMode",
     "actor",
     "hair",
     "skin",
@@ -61,6 +62,7 @@ export const groups = {
   ],
   Lighting: [...(Object.keys(lighting) as (keyof typeof lighting)[]), "light"],
   Environment: [
+    "backdrop",
     ...(Object.keys(effects) as (keyof typeof effects)[]),
     ...(Object.keys(living) as (keyof typeof living)[]),
     "world",
@@ -374,17 +376,7 @@ export function revise(
   c.versions.push({ scene: c.scene, start: c.start, end: c.end, note });
   Object.assign(c, { scene, start, end });
 }
-const shot = z.strictObject({
-  title: schema.shape.title.optional(),
-  prompt: z.string().optional(),
-  script: z.string().optional(),
-  frames: schema.shape.frames.optional(),
-  setting: schema.shape.setting.optional(),
-  camera: schema.shape.camera.optional(),
-  mood: schema.shape.mood.optional(),
-  action: schema.shape.action.optional(),
-  prop: schema.shape.prop.optional(),
-});
+const shot = schema.partial();
 export const proposal = z.strictObject({
   message: z.string(),
   plan: z.array(taskSchema).min(1).max(8).optional(),

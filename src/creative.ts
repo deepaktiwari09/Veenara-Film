@@ -256,5 +256,22 @@ export function execute(
       throw Error("A plan cannot remove its anchor shot");
     plan.results.push(data.message);
   }
-  return `${t.clips.length} shots · ${t.ratio} · ${p.assets.length} assets · ${p.timelines.length} timelines · ${check(t).length} flags`;
+  const priorById = new Map(before.timelines[ti].clips.map((c) => [c.id, c]));
+  const count = t.clips.filter((c) => {
+    const old = priorById.get(c.id);
+    return (
+      !old ||
+      (
+        [
+          "Environment",
+          "Prop",
+          "Character",
+          "Performance",
+          "Lighting",
+          "Camera",
+        ] as const
+      ).some((g) => changed(old, c, g))
+    );
+  }).length;
+  return `${count} visual updates · ${t.clips.length} shots · ${t.ratio} · ${p.assets.length} assets · ${p.timelines.length} timelines · ${check(t).length} flags`;
 }

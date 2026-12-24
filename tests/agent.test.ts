@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ResponseStream, preview } from "../src/agent";
+import { ResponseStream, preview, checkVisualPass } from "../src/agent";
 import { project, proposal, apply } from "../src/model";
 
 const change = {
@@ -8,6 +8,36 @@ const change = {
   tools: [{ tool: "clip.revise", index: 0, changes: { coat: "#31ab60" } }],
 };
 const text = JSON.stringify(change);
+test("Visual direction requires real changes for every animated shot and rejects script or timing changes", () => {
+  const t = project("Existing", true).timelines[0];
+  const tools = t.clips.map((_, index) => ({
+    tool: "clip.revise" as const,
+    index,
+    changes: { camera: "Still" as const },
+  }));
+  assert.doesNotThrow(() => checkVisualPass({ message: "done", tools }, t));
+  assert.throws(
+    () => checkVisualPass({ message: "done", tools: tools.slice(1) }, t),
+    /Missing/,
+  );
+  for (const changes of [
+    { script: "overwritten" },
+    { frames: 20 },
+    { camera: t.clips[0].scene.camera },
+  ]) {
+    assert.throws(
+      () =>
+        checkVisualPass(
+          {
+            message: "done",
+            tools: [{ ...tools[0], changes }, ...tools.slice(1)],
+          },
+          t,
+        ),
+      /visual change/,
+    );
+  }
+});
 const envelopes = {
   opencode: [{ type: "text", part: { text } }],
   codex: [
