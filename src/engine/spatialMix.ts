@@ -10,11 +10,15 @@ export type Cue3 = {
 };
 // Pick the clearest events from each time window before mixing. A dense crowd
 // should not be hundreds of copies of the same footfall in phase.
-export function spatialCues(space: Space, frames: number) {
+export function spatialCues(
+  space: Space,
+  frames: number,
+  evaluate = (f: number) => simulate3(space, f),
+) {
   const cues: Cue3[] = [];
   const last = { step: -10, clash: -10 };
   for (let f = 0; f < frames; f++) {
-    const events = simulate3(space, f).events.filter((e) => e.frame === f);
+    const events = evaluate(f).events.filter((e) => e.frame === f);
     const place = (e: Event3) => {
       const { pan, gain, delay } = listen(space, e);
       const { kind } = e;

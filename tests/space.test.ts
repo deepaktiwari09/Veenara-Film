@@ -4,6 +4,7 @@ import init from "canvaskit-wasm";
 import {
   spaceSchema,
   simulate3,
+  sequence3,
   lens,
   listen,
   type Space,
@@ -13,7 +14,7 @@ import { raster3 } from "../src/engine/raster3";
 import { mixSamples } from "../src/engine/spatialMix";
 import { separateFold } from "../src/engine/fabric3";
 import { skiaPainter } from "../src/skia";
-import { paint } from "../src/engine/animation";
+import { paint, overlay } from "../src/engine/animation";
 import { defaults, schema, clip, revise } from "../src/model";
 import { reframe, spatialAudit } from "../src/spaceQA";
 const s: Space = {
@@ -28,6 +29,92 @@ const s: Space = {
   fog: "#99aacc",
   gravity: 0,
 };
+test("Allied formations do not fight and a ceasefire ends enemy clashes without resetting the cast", () => {
+  const unit = (x: number, side: string): Space["groups"][number] => ({
+    origin: [x, 0, 0],
+    velocity: [x ? -2.5 : 2.5, 0, 0],
+    rows: 1,
+    columns: 1,
+    color: "#008899",
+    heading: 0,
+    spacing: 1,
+    standard: 1,
+    start: 0,
+    stop: 61,
+    side,
+  });
+  const camp = { ...s, groups: [unit(0, "south"), unit(0.9, "south")] };
+  assert.ok(!simulate3(camp, 60).events.some((e) => e.kind === "clash"));
+  camp.groups[1].side = "north";
+  assert.ok(
+    simulate3(camp, 60).events.some((e) => e.kind === "clash" && e.frame > 30),
+  );
+  const scene = { ...camp, ceasefire: 30 };
+  const state = simulate3(scene, 60);
+  assert.deepEqual(
+    state.events.filter((e) => e.kind === "clash").map((e) => e.frame),
+    [0, 17],
+  );
+  assert.deepEqual(
+    state.people.map((p) => p.id),
+    [0, 1],
+  );
+});
+test("A two-minute sequence agrees after checkpoint resume, backward seek and a camera cut", () => {
+  const space = {
+    ...s,
+    bodies: [
+      {
+        origin: [0, 3, 0] as V,
+        velocity: [1, 0, 2] as V,
+        radius: 0.3,
+        mass: 1,
+        bounce: 0.7,
+        color: "#ff0000",
+      },
+    ],
+  };
+  const next = sequence3(space);
+  let expected = next();
+  for (let i = 1; i < 1800; i++) expected = next();
+  const restart = sequence3(space, 1800, structuredClone(expected));
+  const mid = expected;
+  for (let i = 1800; i < 3600; i++) {
+    expected = next();
+    if (i % 150 === 149) assert.deepEqual(expected, simulate3(space, i));
+  }
+  let actual = restart();
+  for (let i = 1801; i < 3600; i++) actual = restart();
+  assert.deepEqual(expected, actual);
+  assert.deepEqual(
+    simulate3({ ...space, camera: [{ ...s.camera[0], eye: [7, 8, 9] }] }, 1799),
+    mid,
+  );
+});
+test("XYZ captions leave deliberate gaps instead of leaking the script", () => {
+  const scene = {
+    ...defaults,
+    caption: true,
+    fade: false,
+    space: { ...s, titles: [{ from: 20, to: 60, text: "Stand together." }] },
+  };
+  const seen: string[] = [];
+  for (const f of [19, 20, 59, 60])
+    overlay(
+      {
+        caption(text) {
+          seen.push(text);
+        },
+        rect() {},
+        opacity() {},
+      },
+      640,
+      360,
+      scene,
+      f,
+    );
+  assert.deepEqual(seen, ["Stand together.", "Stand together."]);
+});
 test("XYZ perspective, depth order and actual Skia upload", async () => {
   const camera = lens(s, 0, 200, 200);
   const near = camera.project([1, 1, 3]),

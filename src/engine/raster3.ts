@@ -34,9 +34,14 @@ function shade(c: number, k: number, hot = 0) {
     (c & 255) * k + hot * 9,
   );
 }
-export function raster3(s: Space, f: number, w: number, h: number) {
+export function raster3(
+  s: Space,
+  f: number,
+  w: number,
+  h: number,
+  state = simulate3(s, f),
+) {
   const cam = lens(s, f, w, h),
-    state = simulate3(s, f),
     { eye, scale, project } = cam;
   const depth = new Float32Array(w * h).fill(Infinity),
     pixels = new Uint32Array(w * h);
@@ -79,11 +84,15 @@ export function raster3(s: Space, f: number, w: number, h: number) {
     }
     return power;
   }
-  const haze = (z: number) => clamp((z - 5) * 0.013, 0, 1);
+  const haze = (z: number) =>
+    clamp((z - 5) * (s.horizon ? 1 / s.horizon : 0.013), 0, 1);
+  const river = s.river;
   // Perspective rays through the ground plane. The same camera-space Z
   // buffer is shared by terrain, triangles, characters and particles.
   for (let y = 0; y < h; y++) {
     const row = add(cam.forward, mul(cam.up, (h * 0.5 - y) / scale));
+    let left = 0,
+      right = 0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x,
         t = (x - w * 0.5) / scale,
@@ -91,16 +100,57 @@ export function raster3(s: Space, f: number, w: number, h: number) {
         dy = row[1] + t * cam.right[1],
         dz = row[2] + t * cam.right[2];
       const z = -eye[1] / dy;
-      if (z > 0 && z < 120) {
+      if (z > 0 && z < (s.horizon ?? 120)) {
         const X = eye[0] + dx * z,
           Z = eye[2] + dz * z;
         const grain = noise(Math.floor(X * 19) + 8191 * Math.floor(Z * 19));
         const patch =
           Math.sin(X * 0.94 + Z * 0.31) * Math.cos(Z * 1.41) +
           0.43 * Math.sin(X * 2.8 - Z * 3 + Math.cos(Z * 6));
-        const path = clamp(1.8 - Math.abs(X + Math.sin(Z * 0.28)));
+        let path = clamp(1.8 - Math.abs(X + Math.sin(Z * 0.28)));
+        let soil = ground;
+        if (river) {
+          let edge = Infinity;
+          for (const [mid, width] of river.crossings)
+            edge = Math.min(edge, Math.abs(X - mid) - width / 2);
+          path = clamp(1 - edge * 0.8 + 0.6 * patch);
+          const bank = Math.abs(Z - river.z) - river.width / 2;
+          if (bank < 0.25 * patch && edge > 0) {
+            const ripple = Math.sin(Z * 6 + X * 0.75 + patch + f * 0.075);
+            pixels[i] = blend(
+              bank > -0.55 || edge < 0.4
+                ? 0x9bbbb9
+                : ripple > 0.86
+                  ? 0x668fa0
+                  : 0x31566b,
+              fog,
+              haze(z),
+            );
+            depth[i] = z;
+            continue;
+          }
+          soil = blend(ground, 0x97785b, path * 0.7);
+          if (bank < 1 && edge <= 0)
+            soil = Math.floor(Z * 1.7) % 2 === 0 ? 0x77503b : 0x916349;
+        }
         const k = 0.68 + 0.06 * patch + 0.29 * grain + path * 0.19;
-        pixels[i] = blend(shade(ground, k, light(X, 0, Z)), fog, haze(z));
+        if (s.horizon && x % 8 === 0) {
+          left = x ? right : light(X, 0, Z);
+          right = light(
+            X + (cam.right[0] * 8 * z) / scale,
+            0,
+            Z + (cam.right[2] * 8 * z) / scale,
+          );
+        }
+        pixels[i] = blend(
+          shade(
+            soil,
+            k,
+            s.horizon ? left + ((right - left) * (x % 8)) / 8 : light(X, 0, Z),
+          ),
+          fog,
+          haze(z),
+        );
         depth[i] = z;
       } else {
         const norm = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -216,6 +266,17 @@ export function raster3(s: Space, f: number, w: number, h: number) {
     const [x, y, z] = o.at,
       [a, b, c] = o.size,
       col = rgb(o.color);
+    if (s.horizon) {
+      const [u, v, d] = project([x, y + b / 2, z]),
+        r = Math.max(a, b, c) * 1.6;
+      if (
+        d + r < 0 ||
+        d - r > s.horizon ||
+        Math.abs(u - w / 2) * d > (w / 2) * d + r * scale * 3 ||
+        Math.abs(v - h / 2) * d > (h / 2) * d + r * scale * 3
+      )
+        continue;
+    }
     if (o.kind === "Pine") {
       rod(o.at, [x, y + b, z], 0.12, 0x302932);
       for (let j = 0; j < 3; j++) {
@@ -257,6 +318,7 @@ export function raster3(s: Space, f: number, w: number, h: number) {
     } else box([x, y + b / 2, z], o.size, col);
   }
   const flags = new Map<number, V[]>();
+  const speaker = s.titles?.find((t) => f >= t.from && f < t.to)?.speaker;
   for (const b of state.bodies) {
     const spec = s.bodies![b.id];
     ball(b.p, spec.radius, shade(rgb(spec.color), 1, light(...b.p)), true);
@@ -268,13 +330,24 @@ export function raster3(s: Space, f: number, w: number, h: number) {
       z = center[2];
     if (
       z < 0.25 ||
+      z > (s.horizon ?? Infinity) ||
       Math.abs(center[0] - w / 2) > w / 2 + (scale * 2) / z ||
       Math.abs(center[1] - h / 2) > h / 2 + (scale * 3) / z
     )
       continue;
     const variant = noise(id + 71),
       mood = noise(id + 16);
-    const angle = a.yaw + Math.sin(id + f * 0.093) * 0.09,
+    const leader = g.role === "Commander",
+      talking = !!speaker && speaker === g.name;
+    const signal =
+      g.signals?.reduce(
+        (best, t) =>
+          Math.max(best, clamp((f - t) / 14) * clamp((t + 96 - f) / 24)),
+        0,
+      ) ?? 0;
+    const angle =
+        a.yaw +
+        Math.sin(id + f * (talking ? 0.041 : 0.093)) * (talking ? 0.31 : 0.09),
       sa = Math.sin(angle),
       ca = Math.cos(angle);
     const pace =
@@ -285,7 +358,10 @@ export function raster3(s: Space, f: number, w: number, h: number) {
       walk = Math.sin(cycle) * pace;
     const fall = clamp((f - a.hit) / 6) * clamp((31 - f + a.hit) / 13),
       lean = fall * 1.38,
-      bob = 0.057 * Math.abs(walk) + fall * 0.24;
+      bob =
+        0.057 * Math.abs(walk) +
+        fall * 0.24 +
+        (talking ? 0.022 * Math.sin(f * 0.33) : 0);
     const hand = clamp(1 - (f - a.fight) / 15),
       hot = Math.min(1.9, light(p[0], p[1] + 1, p[2]));
     const col = shade(rgb(g.color), 0.85 + noise(id) * 0.26, hot * 0.58);
@@ -320,6 +396,9 @@ export function raster3(s: Space, f: number, w: number, h: number) {
           pixels[i] = shade(pixels[i], 0.54);
       }
     const detail = z < 22;
+    const gesture = leader
+      ? Math.max(signal, talking ? 0.48 + 0.34 * Math.sin(f * 0.105) : 0)
+      : 0;
     for (const side of [-1, 1]) {
       const foot = at(
         side * 0.16,
@@ -332,17 +411,29 @@ export function raster3(s: Space, f: number, w: number, h: number) {
       if (detail) rod(foot, add(foot, [sa * 0.14, 0, ca * 0.14]), 0.068, ink);
       const wrist = at(
         side * 0.38,
-        1.03 + hand * 0.26,
+        1.03 + hand * 0.26 + (side === 1 ? gesture * 0.98 : 0),
         side * -0.11 * walk + 0.29 + hand * 0.22,
       );
       rod(at(side * 0.24, 1.34, 0), at(side * 0.42, 1.05, 0), 0.056, ink);
       rod(at(side * 0.42, 1.05, 0), wrist, 0.052, ink);
       ball(wrist, 0.083, 0xffca91, true);
-      if (side === 1) {
+      if (side === 1 && leader) {
+        rod(wrist, at(0.5, 1.26 + gesture * 1.08, 0.37), 0.044, gold, true);
+        rod(
+          at(0.5, 1.26 + gesture * 1.08, 0.37),
+          at(0.65, 1.94 + gesture * 1.05, 0.5),
+          0.055,
+          0xe1eef6,
+          true,
+        );
+      } else if (side === 1) {
+        const lower = clamp(
+          (f - (s.ceasefire ?? Infinity) - 30 - (id % 30)) / 30,
+        );
         const tip = at(
           0.42,
-          2.39 - hand * 1.11 + noise(id) * 0.26,
-          0.5 + hand * 0.72,
+          2.39 - hand * 1.11 + noise(id) * 0.26 - lower * 1.55,
+          0.5 + hand * 0.72 + lower * 1.08,
         );
         rod(wrist, tip, 0.025, 0x9d7351);
         rod(tip, add(tip, mul(unit(sub(tip, wrist)), 0.23)), 0.043, 0xcfe1ea);
@@ -418,13 +509,41 @@ export function raster3(s: Space, f: number, w: number, h: number) {
       rod(
         at(-0.06, 1.563, 0.345),
         at(0.068, 1.566, 0.345),
-        hand > 0.25 || Math.sin(f * 0.22 + id) > 0.76 ? 0.048 : 0.017,
+        talking
+          ? 0.018 + 0.057 * Math.abs(Math.sin(f * 0.46))
+          : hand > 0.25 || (!leader && Math.sin(f * 0.22 + id) > 0.76)
+            ? 0.048
+            : 0.017,
         ink,
       );
-      if (variant < 0.29)
+      if (leader ? g.heading === 0 : variant < 0.29)
         for (const side of [-1, 1])
           rod(at(0, 1.63, 0.37), at(side * 0.135, 1.593, 0.327), 0.031, ink);
       rod(at(0, 1.92, 0.33), at(0, 2.09, 0.29), 0.045, gold);
+    }
+    if (leader) {
+      for (const side of [-1, 1]) {
+        rod(
+          at(side * 0.28, 1.38, 0),
+          at(side * 0.38, 1.32, 0),
+          0.102,
+          gold,
+          true,
+        );
+        rod(at(0, 1.93, 0.36), at(side * 0.27, 2.13, 0.26), 0.038, gold);
+      }
+      for (let j = 0; j < 6; j++)
+        ball(
+          at(
+            0,
+            2.26 + 0.23 * Math.sin(j * 0.55),
+            -0.09 * j + 0.03 * Math.sin(f * 0.14 + j),
+          ),
+          0.113,
+          j < 2 ? gold : g.heading === 0 ? 0xfdf0c6 : 0xff6035,
+          true,
+        );
+      rod(at(-0.24, 1.38, 0.235), at(0.2, 0.82, 0.265), 0.047, gold);
     }
     rod(
       at(0, 2.19, 0),
@@ -434,17 +553,21 @@ export function raster3(s: Space, f: number, w: number, h: number) {
       true,
     );
     if (a.flag) {
-      const pole = at(-0.31, 3.27, -0.23);
+      const pole = at(-0.31 - signal * 0.85, 3.27 + signal * 0.66, -0.23);
       rod(at(-0.31, 0.5, -0.23), pole, 0.035, 0x694731);
       const phase = id % 7;
       if (!flags.has(phase)) flags.set(phase, banner(f, s.wind, phase));
-      const grid = flags.get(phase)!.map((v) => project(add(pole, v)));
+      const grid = flags
+        .get(phase)!
+        .map((v) => project(add(pole, mul(v, g.role === "Signal" ? 1.85 : 1))));
       for (let i = 7; i < 24; i++)
         if (i % 6) {
           const color =
-            i % 6 === 1 || i % 6 === 5
-              ? gold
-              : shade(col, 1.05 + 0.21 * Math.sin(i + f * 0.24));
+            g.role === "Signal" && f >= (s.ceasefire ?? Infinity)
+              ? 0xfff8dc
+              : i % 6 === 1 || i % 6 === 5
+                ? gold
+                : shade(col, 1.05 + 0.21 * Math.sin(i + f * 0.24));
           tri(grid[i - 7], grid[i - 6], grid[i], color);
           tri(grid[i - 7], grid[i], grid[i - 1], color);
         }

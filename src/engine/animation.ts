@@ -538,7 +538,19 @@ export function overlay(
   s: Readonly<Scene>,
   f: number,
 ) {
-  if (s.caption && s.script.trim() && f < (s.sourceSpan ?? s.frames)) {
+  if (s.caption && s.space?.titles) {
+    const title = s.space.titles.find((t) => f >= t.from && f < t.to);
+    if (title)
+      c.caption(
+        title.text,
+        w / 2,
+        h * 0.88,
+        Math.min(w * 0.031, h * 0.05),
+        w * 0.92,
+        h * 0.01,
+        "#101626",
+      );
+  } else if (s.caption && s.script.trim() && f < (s.sourceSpan ?? s.frames)) {
     const u = f / Math.max(1, (s.sourceSpan ?? s.frames) - 1);
     const words = s.script.trim().split(/\s+/),
       start = Math.floor(u * 0.999 * Math.ceil(words.length / 4)) * 4;

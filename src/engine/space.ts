@@ -4,6 +4,26 @@ const vector = z.tuple([number, number, number]);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const time = z.int().min(0).max(17999);
 export const spaceSchema = z.strictObject({
+  horizon: z.number().min(60).max(600).optional(),
+  ceasefire: time.optional(),
+  river: z
+    .strictObject({
+      z: number,
+      width: z.number().positive(),
+      crossings: z.array(z.tuple([number, z.number().positive()])).max(32),
+    })
+    .optional(),
+  titles: z
+    .array(
+      z.strictObject({
+        from: time,
+        to: time,
+        text: z.string().max(96),
+        speaker: z.string().max(48).optional(),
+      }),
+    )
+    .max(1024)
+    .optional(),
   bodies: z
     .array(
       z.strictObject({
@@ -43,6 +63,11 @@ export const spaceSchema = z.strictObject({
         color,
         heading: number,
         standard: z.int().min(0).max(256),
+        side: z.string().min(1).max(48).optional(),
+        name: z.string().min(1).max(48).optional(),
+        role: z.enum(["Commander", "Signal", "Guard"]).optional(),
+        signals: z.array(time).max(64).optional(),
+        addressUntil: time.optional(),
         start: time,
         stop: time,
       }),
@@ -291,8 +316,33 @@ function solid(p: V, o: Space["props"][number], r: number) {
     Math.abs(d[2]) < o.size[2] / 2 + r
   );
 }
-function step(s: Space, old: State, f: number): State {
-  const events = old.events.filter((e) => e.frame >= f - 65);
+function scenery(s: Space) {
+  const tiles = new Map<string, Space["props"]>();
+  return (p: V) => {
+    const x = Math.floor(p[0] / 8) * 8,
+      z = Math.floor(p[2] / 8) * 8,
+      key = x + ":" + z;
+    let list = tiles.get(key);
+    if (!list) {
+      list = s.props.filter(
+        (o) =>
+          Math.abs(o.at[0] - x - 4) < 4.35 + o.size[0] / 2 &&
+          Math.abs(o.at[2] - z - 4) < 4.35 + o.size[2] / 2,
+      );
+      tiles.set(key, list);
+    }
+    return list;
+  };
+}
+function step(
+  s: Space,
+  old: State,
+  f: number,
+  near: ReturnType<typeof scenery>,
+): State {
+  const events = old.events.filter(
+    (e) => e.kind !== "step" && e.frame >= f - 65,
+  );
   const people = old.people.map((a) => {
     const g = s.groups[a.group],
       run = f >= g.start && f < g.stop && f - a.hit > 30 && f - a.fight > 16;
@@ -304,14 +354,20 @@ function step(s: Space, old: State, f: number): State {
     }
     if (run && p[1] === 0 && len(g.velocity) > 0.1 && (f + a.id * 7) % 10 === 0)
       events.push({ p: [...p], id: a.id, frame: f, kind: "step", power: 1 });
-    return { ...a, p, v };
+    const yaw =
+      g.addressUntil !== undefined && f < g.addressUntil + 30
+        ? (g.heading * Math.PI) / 180 +
+          Math.PI * clamp((g.addressUntil + 29 - f) / 30)
+        : a.yaw;
+    return { ...a, p, v, yaw };
   });
   // Spatial hash on the ground plane; vertical capsule overlap is tested separately.
   for (let pass = 0; pass < 5; pass++) {
+    let corrected = false;
     const cells = new Map<number, Person[]>();
     for (const a of people) {
       const p = a.p;
-      for (const o of s.props)
+      for (const o of near(p))
         if (
           Math.abs(p[0] - o.at[0]) < o.size[0] / 2 + 0.34 &&
           Math.abs(p[2] - o.at[2]) < o.size[2] / 2 + 0.34 &&
@@ -326,6 +382,7 @@ function step(s: Space, old: State, f: number): State {
             continue;
           const dx = p[0] - o.at[0],
             dz = p[2] - o.at[2];
+          corrected = true;
           const x = o.size[0] / 2 + 0.34 - Math.abs(dx),
             z = o.size[2] / 2 + 0.34 - Math.abs(dz);
           if (x < z) p[0] += (Math.sign(dx) || 1) * x;
@@ -344,6 +401,7 @@ function step(s: Space, old: State, f: number): State {
             const nx = d ? dx / d : 1,
               nz = d ? dz / d : 0,
               push = Math.max(0, 0.89 - d) * 0.51;
+            if (push > 0) corrected = true;
             p[0] += nx * push;
             p[2] += nz * push;
             b.p[0] -= nx * push;
@@ -356,7 +414,9 @@ function step(s: Space, old: State, f: number): State {
             b.v[0] -= impulse * nx;
             b.v[2] -= impulse * nz;
             if (
-              a.group !== b.group &&
+              (s.groups[a.group].side ?? a.group) !==
+                (s.groups[b.group].side ?? b.group) &&
+              f < (s.ceasefire ?? Infinity) &&
               f - Math.max(a.fight, b.fight) > 16 &&
               f - Math.max(a.hit, b.hit) > 22
             ) {
@@ -381,6 +441,7 @@ function step(s: Space, old: State, f: number): State {
       bucket.push(a);
       cells.set(key, bucket);
     }
+    if (!corrected) break;
   }
   const bodies = advanceBodies(s, old.bodies, people);
   const shots: Shot[] = [];
@@ -445,26 +506,43 @@ function step(s: Space, old: State, f: number): State {
   }
   return { people, shots, events, bodies };
 }
-let cache: { key: string; states: Map<number, State> } | undefined;
+let cache:
+  | {
+      key: string;
+      states: Map<number, State>;
+      near: ReturnType<typeof scenery>;
+    }
+  | undefined;
+export function sequence3(s: Space, start = 0, previous = spawn(s)) {
+  const near = scenery(s);
+  return () => (previous = step(s, previous, start++, near));
+}
 export function simulate3(s: Space, frame: number) {
   if (!Number.isFinite(frame) || frame < 0 || frame > 17999)
     throw RangeError("Invalid XYZ source frame");
-  const key = JSON.stringify([s.groups, s.props, s.shots, s.gravity, s.bodies]);
-  if (cache?.key !== key) cache = { key, states: new Map([[-1, spawn(s)]]) };
+  const key = JSON.stringify([
+    s.groups,
+    s.props,
+    s.shots,
+    s.gravity,
+    s.bodies,
+    s.ceasefire,
+  ]);
+  if (cache?.key !== key)
+    cache = { key, states: new Map([[-1, spawn(s)]]), near: scenery(s) };
   const states = cache.states;
   let i = Math.max(0, Math.floor(frame));
   while (!states.has(i)) i--;
   let state = states.get(i)!;
   while (i < Math.floor(frame)) {
-    state = step(s, state, ++i);
+    state = step(s, state, ++i, cache.near);
     if (i % 30 === 0 || i === Math.floor(frame)) states.set(i, state);
     if (i > 0 && (i - 1) % 30 !== 0) states.delete(i - 1);
-    if (states.size > 48)
-      for (const k of states.keys())
-        if (k >= 0) {
-          states.delete(k);
-          break;
-        }
+    // Keep sparse checkpoints across the whole take as well as recent frames.
+    if (states.size > 48) {
+      const keys = [...states.keys()].filter((k) => k >= 0 && k !== i);
+      states.delete(keys.find((k) => k % 150 !== 0) ?? keys[0]);
+    }
   }
   return state;
 }

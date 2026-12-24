@@ -376,6 +376,11 @@ export function revise(
       (group === "Camera" &&
         JSON.stringify(scene.space?.camera) !==
           JSON.stringify(c.scene.space?.camera)) ||
+      (group === "Story" &&
+        JSON.stringify(scene.space?.titles) !==
+          JSON.stringify(c.scene.space?.titles)) ||
+      (group === "Performance" &&
+        scene.space?.ceasefire !== c.scene.space?.ceasefire) ||
       (group === "Character" &&
         JSON.stringify(scene.space?.groups) !==
           JSON.stringify(c.scene.space?.groups)) ||
