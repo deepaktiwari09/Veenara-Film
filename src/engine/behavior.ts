@@ -38,10 +38,12 @@ export function acting(s: Scene, f: number) {
   }
   if (s.attention === "Left" || s.attention === "Right")
     x = s.attention === "Left" ? -1 : 1;
-  if (s.attention === "Prop" && s.prop !== "None") {
-    const { propX, propY } = pose(s, f, 1, 1);
-    x = Math.tanh((propX - 25) / 85);
-    y = Math.tanh((propY + 27) / 75);
+  if (s.attention === "Prop" && (s.prop !== "None" || s.puppet)) {
+    const { propX, propY, hasProp, rig } = pose(s, f, 1, 1);
+    if (hasProp) {
+      x = Math.tanh((propX - (rig?.head.x ?? 25)) / 85);
+      y = Math.tanh((propY - (rig?.head.y ?? -27)) / 75);
+    }
   }
   const lean = s.stimulus === "Threat" && personality !== "Bold" ? -1 : t.lean;
   return {

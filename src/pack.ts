@@ -241,6 +241,7 @@ export function collect(source: Project, global: Asset[]) {
       Object.values(c.origins ?? {}).forEach(local);
     }
     t.tracks?.forEach((a) => local(a.origin));
+    t.board?.forEach((panel) => local(panel.characterOrigin));
   });
   return p;
 }

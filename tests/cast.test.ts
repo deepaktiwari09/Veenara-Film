@@ -15,6 +15,12 @@ import {
 import { nextClip } from "../src/setup";
 import { execute } from "../src/creative";
 import { parseLibrary } from "../src/storage";
+import { clip, id, type Asset } from "../src/model";
+import { evaluateFrame } from "../src/engine/frame";
+import { trace } from "../src/foley";
+import { panels } from "../src/boards";
+import { produce } from "../src/production";
+import { characterQA } from "../src/characterQA";
 
 const scene = schema.parse({
   ...defaults,
@@ -41,6 +47,112 @@ const scene = schema.parse({
     stride: 1,
     tempo: 1,
   },
+});
+test("Solved grip drives insert, key and spatial emitter; source beats release it and run", () => {
+  const s = schema.parse({
+    ...scene,
+    frames: 90,
+    prop: "None",
+    camera: "Still",
+    direction: "Insert",
+    attention: "Prop",
+    lightRig: "Prop",
+    castBeats: [
+      {
+        frame: 0,
+        action: "Wave",
+        mood: "Happy",
+        view: "Left34",
+        prop: "Torch",
+      },
+      {
+        frame: 30,
+        action: "Run",
+        mood: "Happy",
+        view: "Right34",
+        prop: "None",
+      },
+    ],
+  });
+  const frame = (f: number) => evaluateFrame(s, f, 1920, 1080);
+  const { position: p, view, light } = frame(11);
+  assert.equal(p.rig?.hand, 0);
+  assert.equal(view.x, light?.x);
+  assert.equal(view.y, light?.y);
+  assert.notEqual(view.x, frame(15).view.x);
+  assert.equal(frame(30).light, null);
+  assert.ok(render(s, 11).length);
+  const t = blankProject("Rig").timelines[0];
+  t.clips = [clip(s)];
+  const rows = trace(t)
+    .csv.split("\n")
+    .map((row) => row.split(","));
+  const held = rows.filter((r) => r[2] === "held0_Torch");
+  assert.equal(held.length, 30);
+  assert.ok(Math.abs(Number(held[11][3]) - view.x) < 0.001);
+  assert.ok(Math.abs(Number(held[11][4]) + view.y) < 0.001);
+  const foot = rows.filter((r) => r[2] === "a0.foot0").map((r) => Number(r[4]));
+  assert.ok(foot.slice(0, 30).every((y) => y <= 1.2));
+  assert.ok(foot.filter((y, i) => y <= 1.2 && foot[i - 1] > 1.2).length >= 2);
+  assert.deepEqual(frame(11).position.rig, p.rig);
+});
+test("Production retains reviewed ordering, versioned cast, environment and annotations", async () => {
+  const t = blankProject("Show").timelines[0];
+  const assets: Asset[] = [
+    { id: id(), name: "Nila", kind: "Character", scene },
+    {
+      id: id(),
+      name: "Arun",
+      kind: "Character",
+      scene: { ...scene, actor: "Arun" },
+    },
+    {
+      id: id(),
+      name: "Courtyard",
+      kind: "Environment",
+      scene: { ...scene, setting: "Forest" },
+    },
+  ];
+  t.script = "Nila looks up.\nArun enters the courtyard.";
+  t.board = panels(t, assets).reverse();
+  t.board[0].note = "Hold the reaction";
+  assets[0].scene = { ...scene, puppet: { ...scene.puppet!, hair: "Bald" } };
+  const run = () =>
+    produce(
+      t,
+      2,
+      500,
+      new AbortController().signal,
+      () => {},
+      undefined,
+      assets,
+    );
+  const result = await run();
+  assert.deepEqual(
+    result.clips.map((c) => c.scene.actor),
+    ["Arun", "Nila"],
+  );
+  assert.equal(result.clips[0].scene.setting, "Forest");
+  assert.ok(result.clips[0].notes.includes("Hold the reaction"));
+  assert.equal(result.clips[1].scene.puppet?.hair, "WildLong");
+  assert.equal(result.clips[1].origins?.Character?.asset, assets[0].id);
+  t.script = "Changed dialogue.";
+  await assert.rejects(run(), /rebuild the storyboard/);
+});
+test("Character QA separates temporary held items from modular identity changes", () => {
+  const t = blankProject("Review").timelines[0];
+  t.clips = [clip(scene), clip({ ...scene, heldItem: "Tube" })];
+  assert.deepEqual(characterQA(t).findings, []);
+  t.clips[1] = clip({
+    ...scene,
+    puppet: { ...scene.puppet!, body: "Round", hair: "Bald", outfit: "Police" },
+  });
+  assert.deepEqual(
+    characterQA(t)
+      .findings.map((f) => f.code)
+      .sort(),
+    ["character-anatomy", "character-identity", "character-wardrobe"],
+  );
 });
 function render(s: Scene, f = 17) {
   const log: unknown[] = [];

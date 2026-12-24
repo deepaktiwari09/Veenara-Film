@@ -13,12 +13,14 @@ export function animatic(
     board: structuredClone(board),
     tracks: keepAudio ? structuredClone(t.tracks ?? []) : [],
     clips: board.map((p) => {
-      const scene = panelScene(p);
+      const scene = structuredClone(panelScene(p));
       const shot = clip({
         ...scene,
         lipMode: scene.script ? "Script" : "Off",
         caption: !!scene.script,
       });
+      if (p.characterOrigin)
+        shot.origins = { Character: { ...p.characterOrigin } };
       shot.notes = [`Script line ${p.line}: ${p.source}`, p.note].filter(
         Boolean,
       );

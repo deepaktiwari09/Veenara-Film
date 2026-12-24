@@ -40,7 +40,7 @@ export function lightAt(s: Scene, f: number, p: Position) {
         (2 * Math.PI * f) / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
       ) * 320;
   if (s.lightRig === "Prop") {
-    if (s.prop === "None" || s.interaction === "High five") return null;
+    if (!p.hasProp) return null;
     x = actorX + p.propX * p.scale;
     y = p.y + p.propY * p.scale;
     color = s.glow;
@@ -83,7 +83,20 @@ export function groundLight(c: Painter, s: Scene, p: Position, l: Light) {
       "#050416",
       14 * p.scale,
     );
-  if (s.prop !== "None" && s.interaction !== "High five") {
+  if (p.rig) {
+    for (const foot of p.rig.feet) {
+      const contact = Math.max(0, 1 - Math.abs(196 - foot.y) / 24);
+      if (contact)
+        c.dot(
+          l.actorX + foot.x * p.scale,
+          p.y + 196 * p.scale,
+          24 * p.scale * contact,
+          "#030214",
+          5 * p.scale * contact,
+        );
+    }
+  }
+  if (p.hasProp) {
     const x = l.actorX + p.scale * p.propX,
       y = p.y + p.scale * p.propY;
     const size = p.scale * (s.propScale ?? 1);

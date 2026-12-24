@@ -1,8 +1,10 @@
 import type { Scene } from "./scene";
 import type { pose } from "./stage";
 
-export function chooseShot(s: Scene) {
-  const prop = s.prop !== "None" && s.interaction !== "High five";
+export function chooseShot(
+  s: Scene,
+  prop = s.prop !== "None" && s.interaction !== "High five",
+) {
   const pair =
     s.interaction === "High five" ||
     (prop && s.interaction && s.interaction !== "Off");
@@ -19,7 +21,7 @@ export function chooseShot(s: Scene) {
   return "Establish";
 }
 export function compose(s: Scene, p: ReturnType<typeof pose>) {
-  const shot = chooseShot(s),
+  const shot = chooseShot(s, p.hasProp),
     w = p.width,
     h = p.height,
     scale = p.scale;
@@ -39,7 +41,7 @@ export function compose(s: Scene, p: ReturnType<typeof pose>) {
         ? 1
         : s.attention === "Camera"
           ? 0
-          : s.attention === "Prop" && s.prop !== "None"
+          : s.attention === "Prop" && p.hasProp
             ? Math.sign(p.propX)
             : Math.max(-1, Math.min(1, (s.gazeX ?? 0) + 0.4));
   let x = p.x,

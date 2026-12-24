@@ -4,6 +4,7 @@ import { cameraView, rotatePoint } from "./camera";
 import { contact } from "./interaction";
 import { simulate } from "./physics";
 import { motionAt } from "./motion";
+import { sampleCast } from "./cast";
 
 export function pose(s: Readonly<Scene>, f: number, w: number, h: number) {
   const current = { ...attached(s, f, w, h), frame: f, width: w, height: h };
@@ -53,7 +54,12 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
   const motion = motionAt(s, f, px, hand);
   px = motion.px;
   hand = motion.hand;
-  const bones = s.ik ? skeleton(s, px, hand) : null;
+  const rig = sampleCast(s, f);
+  const bones = s.ik && !rig ? skeleton(s, px, hand) : null;
+  if (rig) {
+    px = rig.hands[rig.hand].x;
+    hand = rig.hands[rig.hand].y;
+  }
   if (bones) {
     px = bones.right.wrist.x;
     hand = bones.right.wrist.y;
@@ -74,21 +80,27 @@ function attached(s: Readonly<Scene>, f: number, w: number, h: number) {
     y = (s.y ?? 0) + Math.sin(t * 3) * 2 + motion.dy - (motion.moving ? 64 : 0);
   const scale =
     (s.actorScale ?? 1) * (motion.moving ? 0.74 : interaction ? 0.76 : 1);
-  const left = bones?.left.wrist ?? {
-    x: -86 * (s.reach ?? 1) - motion.swing * 44,
-    y: 174 * (s.reach ?? 1),
-  };
+  const left = rig?.hands[0] ??
+    bones?.left.wrist ?? {
+      x: -86 * (s.reach ?? 1) - motion.swing * 44,
+      y: 174 * (s.reach ?? 1),
+    };
   const anchor =
     s.attachment === "Left hand"
       ? { x: left.x, y: left.y - 42 }
       : s.attachment === "Chest"
-        ? { x: 0, y: 115 }
+        ? (rig?.chest ?? { x: 0, y: 115 })
         : s.attachment === "World"
           ? { x: (pan - x) / scale, y: (145 - y) / scale }
           : { x: px, y: py };
-  const propX = interaction?.propX ?? anchor.x + (s.propX ?? 0),
-    propY = interaction?.propY ?? anchor.y + (s.propY ?? 0);
+  // A separately staged object remains the primary target if both are visible.
+  const held = rig && rig.item !== "None" ? rig.anchor : undefined;
+  const target = s.prop === "None" ? held : undefined;
+  const propX = target?.x ?? interaction?.propX ?? anchor.x + (s.propX ?? 0),
+    propY = target?.y ?? interaction?.propY ?? anchor.y + (s.propY ?? 0);
   return {
+    rig,
+    hasProp: !!held || (s.prop !== "None" && s.interaction !== "High five"),
     z,
     pan,
     lift,

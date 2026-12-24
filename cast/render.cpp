@@ -61,9 +61,9 @@ void poly(std::initializer_list<Point> pts,U color,F stroke=0){polygon(pts.data,
 #include "appearance.hpp"
 #include "wardrobe.hpp"
 using namespace night::cast;
-extern "C" void render(int body,int head,int hairStyle,int beard,int eyes,int brows,int nose,
+extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,int brows,int nose,
   int glasses,int hatStyle,int outfit,int shoes,int prop,int persona,U skin,U hairColor,U top,U pants,U accent,U shoeColor,
-  F height,F width,F headSize,F stride,F tempo,int frame,int duration,int view,int action,int mood,int previous,F gaze,F speech,F turn,F tilt,F blink,int ears,int mouth,int offset){
+  F height,F width,F headSize,F stride,F tempo,int frame,int duration,int view,int action,int mood,int previous,F gaze,F speech,F turn,F tilt,F blink,int ears,int mouth,int offset,int sample){
   Character c{Species::Human,Body(body),Head(head),Hair(hairStyle),Beard(beard),Eyes(eyes),Brows(brows),Nose(nose),
     Glasses(glasses),Hat(hatStyle),Outfit(outfit),Shoes(shoes),Prop(prop),Personality(persona),
     skin,hairColor,top,pants,accent,shoeColor,height,width,headSize,stride,tempo,Ears(ears),Mouth(mouth)};
@@ -78,6 +78,20 @@ extern "C" void render(int body,int head,int hairStyle,int beard,int eyes,int br
     p.head.x-=(p.yaw<0?-1:1)*6*pull;
     for(auto& arm:p.arms)arm.root.y-=5*pull;
   }
+  // Read back the same solved pose used by human(), before the canvas transform.
+  if(sample){
+    static F joints[28];
+    int i=0;
+    for(Point v:{p.head,p.chest,p.hip,p.arms[0].joint,p.arms[1].joint,
+                 p.arms[0].end,p.arms[1].end,p.legs[0].joint,p.legs[1].joint,
+                 p.legs[0].end,p.legs[1].end}){
+      joints[i++]=v.x; joints[i++]=v.y;
+    }
+    joints[i++]=p.roll; joints[i++]=p.hand; joints[i++]=p.phase;
+    joints[i++]=p.blink; joints[i++]=p.look; joints[i++]=p.tilt;
+    return joints;
+  }
   g->RotateTransform(p.roll);
   human(c,p,q);
+  return nullptr;
 }

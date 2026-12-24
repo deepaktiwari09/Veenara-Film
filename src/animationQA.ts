@@ -36,6 +36,7 @@ export function animationQA(t: Timeline): Report {
         p = pose(s, f, w, h);
       const x = p.x - p.pan,
         y = p.y,
+        prop = s.prop === "None" ? (p.rig?.item ?? "None") : s.prop,
         px = x + p.propX * p.scale,
         py = y + p.propY * p.scale;
       frames++;
@@ -60,8 +61,8 @@ export function animationQA(t: Timeline): Report {
         if (Math.hypot(x - prev.x, y - prev.y) > 90)
           warn("body-jump", "Body position jumps across a same-location cut");
         if (
-          s.prop !== "None" &&
-          s.prop === prev.prop &&
+          prop !== "None" &&
+          prop === prev.prop &&
           Math.hypot(px - prev.px, py - prev.py) > 130
         )
           warn("prop-jump", "Prop changes position abruptly at the cut");
@@ -73,19 +74,25 @@ export function animationQA(t: Timeline): Report {
           setting: s.setting,
           x,
           y,
-          prop: s.prop,
+          prop,
           px,
           py,
         });
-      if (p.motion.moving) {
+      if (
+        p.rig
+          ? ["Walk", "Run", "Sneak"].includes(p.rig.action)
+          : p.motion.moving
+      ) {
         for (const side of [-1, 1]) {
+          const sole = p.rig?.feet[side === -1 ? 0 : 1];
           const step = side * p.motion.swing;
-          if (step > 0) {
+          if (sole ? 196 - sole.y > 1.2 : step > 0) {
             feet.delete(side);
             continue;
           }
           const foot =
-            x + p.scale * (side * 32 + step * (p.motion.run ? 68 : 44));
+            x +
+            p.scale * (sole?.x ?? side * 32 + step * (p.motion.run ? 68 : 44));
           const plant = feet.get(side);
           if (!plant) feet.set(side, { x: foot, frame });
           else if (frame - plant.frame >= 2 && Math.abs(foot - plant.x) > 14)
@@ -95,7 +102,7 @@ export function animationQA(t: Timeline): Report {
               plant.frame,
             );
         }
-      }
+      } else feet.clear();
       if (
         previous &&
         Math.abs(f - oldFrame) === 1 &&

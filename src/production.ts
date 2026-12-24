@@ -1,6 +1,6 @@
 import { panels } from "./boards";
 import { animatic } from "./animatic";
-import { id, total, type Timeline, type Track } from "./model";
+import { id, total, type Timeline, type Track, type Asset } from "./model";
 import { generateCaptions, standard } from "./engine/captions";
 import { currentLines } from "./writing";
 import { inspect } from "./quality";
@@ -19,6 +19,7 @@ export async function produce(
   signal: AbortSignal,
   checkpoint: (s: string) => void,
   voice?: (cue: Cue) => Promise<Recording>,
+  assets: Asset[] = [],
 ) {
   const lines = currentLines(source);
   if (
@@ -30,11 +31,37 @@ export async function produce(
     frames > 18000
   )
     throw Error("Invalid production budget");
-  if (lines.filter((l) => l.text.trim()).length > shots)
-    throw Error("Shot budget exceeded");
+  const board = source.board ?? panels(source, assets);
+  if (board.length > shots) throw Error("Shot budget exceeded");
   signal.throwIfAborted();
-  const board = panels(source);
-  if (!board.length) throw Error("Write a script first");
+  if (!board.length)
+    throw Error(
+      source.board
+        ? "Saved storyboard is empty. Rebuild it before production."
+        : "Write a script first",
+    );
+  for (const panel of board) {
+    const line = lines[panel.line - 1];
+    if (
+      panel.scene.castMode === "Off screen" &&
+      panel.scene.backdrop === "Custom" &&
+      !panel.scene.world?.some(
+        (node) => !node.hidden && node.kind !== "Group" && node.kind !== "None",
+      )
+    )
+      throw Error(
+        `Line ${panel.line} has no visible subject. Open the storyboard and choose a character or setting.`,
+      );
+    if (
+      !line ||
+      line.text !== panel.source ||
+      (panel.kind && panel.kind !== line.kind) ||
+      (panel.speaker !== undefined && panel.speaker !== line.speaker)
+    )
+      throw Error(
+        `Script line ${panel.line} changed. Review and rebuild the storyboard before production.`,
+      );
+  }
   const t = animatic(source, board, false);
   if (total(t.clips) > frames)
     throw Error("Frame budget exceeded before synthesis");

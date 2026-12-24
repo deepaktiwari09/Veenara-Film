@@ -12,11 +12,7 @@ export function effectLayer(
     age = f - (s.effectFrame ?? 0),
     length = s.effectLength ?? 60;
   if (!mode || mode === "None" || age < 0 || age >= length) return;
-  if (
-    s.emitter === "Prop" &&
-    (s.prop === "None" || s.interaction === "High five")
-  )
-    return;
+  if (s.emitter === "Prop" && !p.hasProp) return;
   const u = age / length,
     scale = s.effectScale ?? 1,
     count = s.particles ?? 38;

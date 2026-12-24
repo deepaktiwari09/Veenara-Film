@@ -1843,6 +1843,11 @@ function Studio({
                     {t.script ? "Edit script" : "Write a script"}
                   </button>
                   {t.script.trim() && (
+                    <button disabled={!!busy} onClick={() => D("Storyboard Studio")}>
+                      Review storyboard
+                    </button>
+                  )}
+                  {t.script.trim() && (
                     <button
                       disabled={!!busy}
                       onClick={() => D("Production Automation")}
@@ -3869,6 +3874,7 @@ function Studio({
             />
           ) : modal === "Production Automation" ? (
             <Production
+              assets={p.assets}
               t={t}
               save={async (next, deliver) => {
                 if (current.current !== lib)
@@ -4006,6 +4012,7 @@ function Studio({
             />
           ) : modal === "Storyboard Studio" ? (
             <BoardStudio
+              assets={p.assets}
               timeline={t}
               save={(board) => {
                 if (edit((_, __, t) => (t.board = board))) D("");

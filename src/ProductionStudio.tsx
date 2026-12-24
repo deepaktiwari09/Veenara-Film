@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { setMany } from "idb-keyval";
 import { produce } from "./production";
-import { id, type Timeline } from "./model";
+import { id, type Timeline, type Asset } from "./model";
 import { align, alignment } from "./align";
 import { decode } from "./media";
 import { synthesize } from "./speech";
 import { audioQA } from "./audioQA";
 import { visualQA } from "./visualQA";
 export function Production({
+  assets,
   t,
   save,
 }: {
   t: Timeline;
+  assets: Asset[];
   save: (next: Timeline, deliver: boolean) => Promise<void>;
 }) {
   const [shots, limit] = useState(30),
@@ -80,6 +82,7 @@ export function Production({
               };
             }
           : undefined,
+        assets,
       );
       signal.throwIfAborted();
       if (files.length) await setMany(files);

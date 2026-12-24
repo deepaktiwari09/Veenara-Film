@@ -1,6 +1,6 @@
 import type { Painter } from "./animation";
 import type { Scene } from "./scene";
-import type { Light } from "./lighting";
+type Light = { color: string; power: number; direction: number } | null;
 import { faceAt } from "./expression";
 import { parts } from "./castOptions";
 import binary from "./castBinary";
@@ -123,9 +123,9 @@ function runtime() {
       },
     },
   );
-  const render = wasm.exports.render as (...args: number[]) => void;
-  return (c: Painter, s: Scene, f: number, l: Light) => {
-    painter = c;
+  const render = wasm.exports.render as (...args: number[]) => number;
+  return (c: Painter | null, s: Scene, f: number, l: Light) => {
+    if (c) painter = c;
     light = l;
     skin = rgb(s.skin);
     hair = rgb(s.hair);
@@ -136,7 +136,11 @@ function runtime() {
       light = { ...l, power: l.power * flicker, color: "#ff923e" };
     }
     const d = s.puppet!,
-      face = faceAt(s, f);
+      // Solve joints before gaze. Looking at a grip must not recursively solve the stage.
+      face = faceAt(
+        !c && s.attention === "Prop" ? { ...s, attention: undefined } : s,
+        f,
+      );
     const { beat, previous, start, end } = beatAt(s, f);
     const mood = beat?.mood ?? s.expressionName ?? face.behavior.mood;
     const action =
@@ -151,12 +155,13 @@ function runtime() {
             : "Idle");
     const idx = (values: readonly string[], key: string) =>
       Math.max(0, values.indexOf(key));
-    c.save();
+    const item = beat?.prop ?? s.heldItem ?? d.prop;
+    c?.save();
     try {
       const size = Math.min(2.22, 2.28 / d.height, 2.35 / (s.headSize ?? 1));
-      c.translate(0, 196);
-      c.scale(size, size);
-      render(
+      c?.translate(0, 196);
+      c?.scale(size, size);
+      const ptr = render(
         idx(parts.Body, d.body),
         idx(parts.Head, d.head),
         idx(parts.Hair, d.hair),
@@ -168,7 +173,7 @@ function runtime() {
         idx(parts.Hat, d.hat),
         idx(parts.Outfit, d.outfit),
         idx(parts.Shoes, d.shoes),
-        idx(parts.Prop, beat?.prop ?? s.heldItem ?? d.prop),
+        idx(parts.Prop, item),
         idx(parts.Personality, d.personality),
         skin,
         hair,
@@ -195,13 +200,61 @@ function runtime() {
         idx(parts.Ears, d.ears ?? "Round"),
         idx(parts.Mouth, d.mouth ?? "Classic"),
         start,
+        Number(!c),
       );
+      if (c) return;
+      // Copy into stage-local points immediately: the next sample reuses this buffer.
+      const a = new Float32Array(
+        (wasm.exports.memory as WebAssembly.Memory).buffer,
+        ptr,
+        28,
+      );
+      const roll = (a[22] * Math.PI) / 180;
+      const cos = size * Math.cos(roll),
+        sin = size * Math.sin(roll);
+      function point(i: number, dy = 0) {
+        const x = a[i * 2],
+          y = a[i * 2 + 1] + dy;
+        return { x: cos * x - sin * y, y: 196 + sin * x + cos * y };
+      }
+      const hand = a[23];
+      const offset = {
+        None: 0,
+        Tube: -10,
+        Baton: -14,
+        Book: -8,
+        Phone: -8,
+        Cup: -6,
+        Torch: -22,
+      }[item];
+      return {
+        action,
+        mood,
+        item,
+        hand,
+        head: point(0),
+        chest: point(1),
+        hip: point(2),
+        elbows: [point(3), point(4)],
+        hands: [point(5), point(6)],
+        knees: [point(7), point(8)],
+        feet: [point(9, 5), point(10, 5)],
+        anchor: point(5 + hand, offset),
+        phase: a[24],
+        blink: a[25],
+        gaze: a[26],
+        tilt: roll + (a[27] * Math.PI) / 180,
+      };
     } finally {
-      c.restore();
+      c?.restore();
     }
   };
 }
 let draw: ReturnType<typeof runtime> | undefined;
+export function sampleCast(s: Scene, f: number) {
+  if (!s.puppet || s.castMode === "Off screen") return;
+  return (draw ??= runtime())(null, s, f, null);
+}
 export function castActor(c: Painter, s: Scene, f: number, l: Light) {
   (draw ??= runtime())(c, s, f, l);
 }

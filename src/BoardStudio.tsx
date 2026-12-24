@@ -1,19 +1,33 @@
 import { useState } from "react";
 import { panelSchema, panels, panelScene, type Panel } from "./boards";
-import { schema, sizes, id, type Timeline } from "./model";
+import {
+  castClip,
+  groups,
+  schema,
+  sizes,
+  id,
+  type Timeline,
+  type Asset,
+} from "./model";
 import { ShotPreview } from "./ShotPreview";
 export function BoardStudio({
+  assets,
   timeline: t,
   save,
 }: {
   timeline: Timeline;
+  assets: Asset[];
   save: (board: Panel[]) => void;
 }) {
-  const [board, set] = useState(() => t.board ?? panels(t)),
+  const [board, set] = useState(() => t.board ?? panels(t, assets)),
     [i, select] = useState(0),
     [at, seek] = useState(0);
   const p = board[i],
     [w, h] = sizes[t.ratio];
+  const cast = assets.filter(
+    (a) => a.kind === "Character" && a.scene.puppet && !a.archived,
+  );
+  const sets = assets.filter((a) => a.kind === "Environment" && !a.archived);
   function jump(n: number) {
     select(n);
     seek(0);
@@ -44,6 +58,72 @@ export function BoardStudio({
               Script line {p.line} · {p.source}
             </p>
             <label>
+              Cast ·{" "}
+              {p.scene.castMode === "Off screen" ? "Off screen" : p.scene.actor}
+              <select
+                aria-label="Panel character"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value === "hide") {
+                    update({
+                      scene: { ...p.scene, castMode: "Off screen" },
+                      characterOrigin: undefined,
+                    });
+                    return;
+                  }
+                  const a = cast[Number(e.target.value)];
+                  const shot = castClip(
+                    { ...p.scene, castMode: "On screen" },
+                    [a],
+                    a.name,
+                  );
+                  update({
+                    scene: shot.scene,
+                    characterOrigin: shot.origins?.Character,
+                  });
+                }}
+              >
+                <option value="" disabled>
+                  Change character
+                </option>
+                <option value="hide">Off screen</option>
+                {cast.map((a, j) => (
+                  <option key={j} value={j}>
+                    {a.name} · v{1 + (a.history?.length ?? 0)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sets.length > 0 && (
+              <label>
+                Catalog environment
+                <select
+                  aria-label="Panel environment"
+                  value=""
+                  onChange={(e) => {
+                    const set = sets[Number(e.target.value)].scene;
+                    update({
+                      scene: schema.parse({
+                        ...p.scene,
+                        ...Object.fromEntries(
+                          groups.Environment.map((k) => [k, set[k]]),
+                        ),
+                      }),
+                    });
+                  }}
+                >
+                  <option value="" disabled>
+                    Apply environment
+                  </option>
+                  {sets.map((a, j) => (
+                    <option key={j} value={j}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
               Visual alternative
               <select
                 aria-label="Alternative"
@@ -64,7 +144,11 @@ export function BoardStudio({
                 {k}
                 <select
                   aria-label={k}
-                  value={p.scene[k]}
+                  value={
+                    k === "setting" && p.scene.backdrop === "Custom"
+                      ? ""
+                      : p.scene[k]
+                  }
                   onChange={(e) =>
                     update({
                       scene: {
@@ -73,6 +157,7 @@ export function BoardStudio({
                         ...(k === "setting"
                           ? {
                               landscape: "Classic" as const,
+                              backdrop: "Standard" as const,
                               room: "Outside" as const,
                             }
                           : {}),
@@ -80,6 +165,11 @@ export function BoardStudio({
                     })
                   }
                 >
+                  {k === "setting" && (
+                    <option value="" disabled>
+                      Custom backdrop
+                    </option>
+                  )}
                   {schema.shape[k].options.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
@@ -101,7 +191,7 @@ export function BoardStudio({
         <button
           disabled={!t.script.trim()}
           onClick={() => {
-            set(panels(t));
+            set(panels(t, assets));
             jump(0);
           }}
         >

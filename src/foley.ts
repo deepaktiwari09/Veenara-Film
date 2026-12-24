@@ -1,13 +1,11 @@
 import { sizes, total, type Timeline } from "./model";
-import { pose } from "./engine/stage";
-import { cameraView } from "./engine/camera";
+import { evaluateFrame } from "./engine/frame";
 import { bridge } from "./transition";
 import { sourceAt } from "./engine/remap";
 import { performer } from "./director";
 import { faceAt } from "./engine/expression";
 import { sway } from "./engine/wardrobe";
 import { opening } from "./engine/props";
-import { resolveWorld } from "./engine/world";
 import { obstruction } from "./spatial";
 export const buses = [
   "environment",
@@ -71,9 +69,15 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       reverb: t.director?.wet ?? (s.room && s.room !== "Outside" ? 0.25 : 0.08),
       room_scale: t.director?.roomScale ?? 1,
     };
-    const profile =
-      t.director?.performers.find((a) => a.name === s.actor) ??
-      performer(s.actor);
+    const custom = t.director?.performers.find((a) => a.name === s.actor);
+    const profile = custom ?? performer(s.actor);
+    if (!custom && s.puppet)
+      profile.shoes =
+        s.puppet.shoes === "Sneakers"
+          ? "rubber"
+          : s.puppet.shoes === "Formal"
+            ? "leather"
+            : "boots";
     const cloth =
       profile.fabric === "Auto"
         ? s.outfit === "Overalls"
@@ -100,14 +104,15 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
     };
     cast[actor] = {
       species: "human",
-      shoes: "boots",
-      width: 1,
-      height: 1,
-      glasses: s.glasses,
+      shoes: profile.shoes,
+      width: s.build ?? 1,
+      height: s.puppet?.height ?? 1,
+      glasses: s.puppet?.glasses.toLowerCase() ?? s.glasses,
       hat:
-        s.headwear === "Headphones"
+        s.puppet?.hat.toLowerCase() ??
+        (s.headwear === "Headphones"
           ? "metal"
-          : (s.headwear?.toLowerCase() ?? "none"),
+          : (s.headwear?.toLowerCase() ?? "none")),
       outfit: cloth,
     };
     const material =
@@ -133,11 +138,13 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
       voice: s.prop === "Fan" ? "motor" : "reaction",
       activation: 0.25,
     };
-    const blockers = resolveWorld(s.world ?? []);
     for (let out = c.start; out < c.end; out++, frame++) {
       const f = sourceAt(c, out);
-      const p = pose(s, f, w, h),
-        v = cameraView(s, p);
+      const {
+        position: p,
+        view: v,
+        world: blockers,
+      } = evaluateFrame(s, f, w, h);
       const z = (260 * Math.min(w / 410, h / 540)) / v.z;
       function emit(
         name: string,
@@ -237,7 +244,7 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
         profile.breathing &&
         ((face.behavior.mood === "Shocked" && face.behavior.raise > 0) ||
           (m.moving && Math.sin(m.phase / (m.run ? 3 : 4)) > 0.85));
-      emit(actor + ".root", x, y, 0, angle);
+      const rig = p.rig;
       const joint = (
         part: string,
         dx: number,
@@ -253,49 +260,96 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
           value,
           state,
         );
-      joint(
-        "head",
-        face.behavior.dx + m.nod * 32,
-        face.behavior.dy - 42 + m.nod * 28,
-        angle,
-        breath ? "3" : "0",
-      );
-      joint("eyes", face.x, face.y, Number(face.blink));
-      joint("chest", 0, 100 + Math.sin(f * 0.15) * 2);
-      joint("accessory", sway(s, f) * 55, 90 + m.swing * 5);
-      joint(
-        "hand0",
-        p.bones?.left.wrist.x ?? -86 * (s.reach ?? 1) - m.swing * 44,
-        p.bones?.left.wrist.y ?? 174 * (s.reach ?? 1),
-      );
-      joint(
-        "elbow0",
-        p.bones?.left.elbow.x ?? -68 - m.swing * 22,
-        p.bones?.left.elbow.y ?? 124,
-      );
-      if (m.moving)
-        for (const [j, side] of [-1, 1].entries()) {
-          const step = m.swing * side,
-            lift = Math.max(0, step) * (m.run ? 88 : 49);
-          joint(
-            "knee" + j,
-            side * 32 + step * 49,
-            107 + 183 * (s.torso ?? 1) - lift * 0.7,
-          );
+      if (rig) {
+        const moving = ["Walk", "Run", "Sneak"].includes(rig.action);
+        const inhale =
+          profile.breathing &&
+          (rig.mood === "Shocked" ||
+            (moving && Math.sin(rig.phase / 3) > 0.85));
+        joint("root", rig.hip.x, rig.hip.y, rig.tilt);
+        joint("head", rig.head.x, rig.head.y, rig.tilt, inhale ? "3" : "0");
+        joint("eyes", rig.head.x + rig.gaze, rig.head.y, rig.blink);
+        joint("chest", rig.chest.x, rig.chest.y);
+        joint("accessory", rig.chest.x, rig.chest.y);
+        for (const i of [0, 1]) {
+          joint("hand" + i, rig.hands[i].x, rig.hands[i].y);
+          joint("elbow" + i, rig.elbows[i].x, rig.elbows[i].y);
+          joint("knee" + i, rig.knees[i].x, rig.knees[i].y);
+          // The director detects touchdown from height above the local floor.
+          const foot = rig.feet[i];
           emit(
-            `${actor}.foot${j}`,
-            x + (side * 32 + step * (m.run ? 68 : 44)) * p.scale,
-            lift * p.scale,
+            `${actor}.foot${i}`,
+            x + foot.x * p.scale,
+            (196 - foot.y) * p.scale,
             0,
           );
         }
-      emit(actor + ".hand1", x + p.px * p.scale, y - p.hand * p.scale, 0);
-      emit(
-        actor + ".elbow1",
-        x + (p.bones?.right.elbow.x ?? p.px * 0.6) * p.scale,
-        y - (p.bones?.right.elbow.y ?? p.hand * 0.6) * p.scale,
-        0,
-      );
+        if (rig.item !== "None") {
+          const source = `held${index}_${rig.item}`;
+          emitters[source] ??= {
+            material: {
+              Tube: "glass",
+              Cup: "ceramic",
+              Book: "paper",
+              Baton: "wood",
+              Phone: "metal",
+              Torch: "metal",
+            }[rig.item],
+            fluid: rig.item === "Tube" || rig.item === "Cup",
+          };
+          emit(
+            source,
+            x + rig.anchor.x * p.scale,
+            y - rig.anchor.y * p.scale,
+            0,
+          );
+        }
+      } else if (s.castMode !== "Off screen") {
+        emit(actor + ".root", x, y, 0, angle);
+        joint(
+          "head",
+          face.behavior.dx + m.nod * 32,
+          face.behavior.dy - 42 + m.nod * 28,
+          angle,
+          breath ? "3" : "0",
+        );
+        joint("eyes", face.x, face.y, Number(face.blink));
+        joint("chest", 0, 100 + Math.sin(f * 0.15) * 2);
+        joint("accessory", sway(s, f) * 55, 90 + m.swing * 5);
+        joint(
+          "hand0",
+          p.bones?.left.wrist.x ?? -86 * (s.reach ?? 1) - m.swing * 44,
+          p.bones?.left.wrist.y ?? 174 * (s.reach ?? 1),
+        );
+        joint(
+          "elbow0",
+          p.bones?.left.elbow.x ?? -68 - m.swing * 22,
+          p.bones?.left.elbow.y ?? 124,
+        );
+        if (m.moving)
+          for (const [j, side] of [-1, 1].entries()) {
+            const step = m.swing * side,
+              lift = Math.max(0, step) * (m.run ? 88 : 49);
+            joint(
+              "knee" + j,
+              side * 32 + step * 49,
+              107 + 183 * (s.torso ?? 1) - lift * 0.7,
+            );
+            emit(
+              `${actor}.foot${j}`,
+              x + (side * 32 + step * (m.run ? 68 : 44)) * p.scale,
+              lift * p.scale,
+              0,
+            );
+          }
+        emit(actor + ".hand1", x + p.px * p.scale, y - p.hand * p.scale, 0);
+        emit(
+          actor + ".elbow1",
+          x + (p.bones?.right.elbow.x ?? p.px * 0.6) * p.scale,
+          y - (p.bones?.right.elbow.y ?? p.hand * 0.6) * p.scale,
+          0,
+        );
+      }
       if (s.prop !== "None")
         emit(
           prop,

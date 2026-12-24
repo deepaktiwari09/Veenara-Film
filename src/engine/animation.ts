@@ -1,10 +1,11 @@
 import { fps, type Scene } from "./scene";
-import { pose } from "./stage";
-import { cameraView, blurAt } from "./camera";
-import { daylight, lightAt, groundLight, toon, type Light } from "./lighting";
+import type { pose } from "./stage";
+import { evaluateFrame } from "./frame";
+import { blurAt } from "./camera";
+import { daylight, groundLight, toon, type Light } from "./lighting";
 import { effectLayer } from "./effects";
 import { outdoors, gears } from "./living";
-import { resolveWorld, paintWorld } from "./world";
+import { paintWorld } from "./world";
 import { drawProp } from "./props";
 import { exterior, interior } from "./environment";
 import { legs } from "./motion";
@@ -82,8 +83,7 @@ export function paint(
   const sun = daylight(s);
   if (s.backdrop === "Custom") c.sky(s.sky, s.sky, ink);
   else c.sky(sun.top, sun.middle, ink);
-  const position = pose(s, f, w, h);
-  const light = lightAt(s, f, position);
+  const { position, view, light, world } = evaluateFrame(s, f, w, h);
   const {
     z,
     pan,
@@ -96,7 +96,6 @@ export function paint(
   } = position;
   c.save();
   c.translate(w / 2, h / 2);
-  const view = cameraView(s, position);
   c.scale(view.z, view.z);
   c.rotate(view.angle);
   c.translate(-view.x, -view.y);
@@ -214,10 +213,6 @@ export function paint(
     gears(c, s, f);
     c.rect(-1200, 191, 2400, 950, ink);
   }
-  const world = resolveWorld(
-    s.world ?? [],
-    f / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
-  );
   paintWorld(c, s, f, pan, world, false);
   c.translate(-view.parallax, 0);
   c.blur?.(blurAt(s, "Actor", view.z));

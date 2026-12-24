@@ -67,7 +67,7 @@ export function cameraView(s: Scene, p: ReturnType<typeof pose>) {
     }
     case "Track actor":
     case "Track prop": {
-      const prop = s.cameraMove === "Track prop" && s.prop !== "None";
+      const prop = s.cameraMove === "Track prop" && p.hasProp;
       const weight = Math.abs(strength);
       x +=
         weight * (p.x + (prop ? p.propX * p.scale : 0) + (s.cameraX ?? 0) - x);
