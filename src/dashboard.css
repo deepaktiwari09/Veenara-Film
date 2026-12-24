@@ -23,6 +23,27 @@
   width: 88%;
   margin: clamp(14px, 4vh, 60px) auto 65px;
 }
+.dashboard[data-building="true"] .starts {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.dashboard[data-building="true"] .starts button {
+  min-height: 68px;
+  aspect-ratio: auto;
+  padding: 12px;
+  border-radius: 14px;
+  white-space: normal;
+  justify-content: center;
+}
+.dashboard[data-building="true"] .starts strong {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.dashboard[data-building="true"] .starts button > span:not(.prompt-art),
+.dashboard[data-building="true"] .starts strong svg {
+  display: none;
+}
 .dashboard h1 {
   text-align: center;
   font-size: clamp(30px, 2.9vw, 44px);
@@ -67,8 +88,15 @@
   outline: none;
   border: none;
   background: none;
-  resize: vertical;
+  resize: none;
+  scrollbar-width: none;
+  overflow-y: auto;
   flex: 1;
+}
+@supports not (scrollbar-width: none) {
+  .idea textarea::-webkit-scrollbar {
+    display: none;
+  }
 }
 .idea textarea::placeholder {
   color: #555c60;
@@ -386,6 +414,95 @@ aside .idea-progress .spell {
 }
 .project-grid button {
   aspect-ratio: 16/9;
+}
+.build-card,
+.live-build section {
+  background: linear-gradient(125deg, #1b2b28, #1b1f26);
+  border: 1px solid #38514a;
+  border-radius: 23px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.project-grid .build-card button {
+  aspect-ratio: auto;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.project-grid .build-card .build-open {
+  align-items: stretch;
+  justify-content: center;
+  flex: 1;
+  gap: 9px;
+}
+.build-open strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.build-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #c3d0cb;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.build-card progress,
+.live-build progress {
+  accent-color: var(--lime);
+  width: 100%;
+}
+.live-build {
+  height: 100dvh;
+  overflow: auto;
+  padding: 0 5vw 60px;
+  background: #101416;
+}
+.live-build header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  background: #101416;
+  gap: 16px;
+  align-items: center;
+  height: 75px;
+  z-index: 1;
+}
+.live-build h2 {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-build p {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: #c9d4d1;
+}
+.build-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 14px;
+}
+.build-gallery figure {
+  margin: 0;
+  border-radius: 14px;
+  background: #1d2225;
+  overflow: hidden;
+  max-width: 560px;
+}
+.build-gallery canvas {
+  display: block;
+  width: 100%;
+}
+.build-gallery figcaption {
+  padding: 14px;
+  overflow-wrap: anywhere;
 }
 .project-grid .new-card {
   background: linear-gradient(145deg, #191b1e, #292c2e);

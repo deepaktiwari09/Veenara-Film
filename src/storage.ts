@@ -194,6 +194,35 @@ export function appendProject(project: Project, keep: number) {
     return library;
   });
 }
+// A result belongs to exactly one pending stage. Cancellation, retry or a
+// concurrent approval invalidates every earlier response, even in another window.
+export function commitBuild(
+  index: number,
+  base: Project,
+  next: Project,
+  keep: number,
+) {
+  return locked(async () => {
+    const { head, library } = await latestLibrary();
+    const remote = library?.projects[index];
+    if (
+      !library ||
+      !remote?.build ||
+      remote.build.id !== base.build?.id ||
+      remote.build.version !== base.build.version
+    )
+      return;
+    if (next.build)
+      next = {
+        ...next,
+        build: { ...next.build, version: base.build.version + 1 },
+      };
+    library.projects[index] = next;
+    const checked = librarySchema.parse(library);
+    await saveLatest(head, checked, null, keep);
+    return checked;
+  });
+}
 export async function startup() {
   const rows = await history();
   const current = await recover(rows);

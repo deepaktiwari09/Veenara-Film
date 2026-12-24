@@ -104,7 +104,9 @@ import { Live } from "./Live";
 import { renderer, type Backend, type Renderer } from "./skia";
 import { Dashboard, GenerationStatus } from "./Dashboard";
 import { NextClip } from "./NextClip";
-import { fromIdea, setupRequest, resumeKey, reviewDirection } from "./setup";
+import { resumeKey } from "./setup";
+import { LiveBuild, useBuildQueue, notifyLibrary } from "./BuildQueue";
+import { beginBuild } from "./projectBuild";
 import type { Project } from "./model";
 import { version } from "./assets";
 import { CharacterStudio } from "./CharacterStudio";
@@ -425,8 +427,6 @@ function Studio({
   });
   const [lib, setLib] = useState(initial),
     [home, showHome] = useState(slot === null),
-    [dashboardId, refreshDashboard] = useState(0),
-    [setup, review] = useState<Project | null>(null),
     [pi, P] = useState(resume[0]),
     [ti, T] = useState(resume[1]),
     [pos, F] = useState(resume[2] ?? 0),
@@ -537,6 +537,7 @@ function Studio({
       S("Settings could not be saved. Check local storage space.");
     }
   }
+  const buildAction = useBuildQueue(desktop && home, lib, prefs, S);
   const selection = useRef("");
   selection.current = `${pi}/${ti}`;
   const past = useRef<Library[]>([]),
@@ -660,7 +661,6 @@ function Studio({
     jump(at);
     setFocus(false);
     magnify(1);
-    review(null);
     D("");
     showHome(false);
   }
@@ -676,8 +676,6 @@ function Studio({
         if (home) {
           setLib(updated);
           setCreated(updated.projects.length - 1);
-          review(null);
-          refreshDashboard((v) => v + 1);
         }
         await invoke("open_window", {
           project: updated.projects.length - 1,
@@ -700,55 +698,24 @@ function Studio({
     store({ ...lib, projects: [...lib.projects, next] });
     enter(lib.projects.length);
   }
-  function generateProject(idea: string) {
+  async function generateProject(idea: string) {
     if (!desktop) {
       S("Open the desktop app to use Video Agent.");
-      return;
+      return false;
     }
-    if (busy || activeAgent.current || prefs.mode === "Manual") return;
-    const active = { job: id(), cancelled: false };
-    activeAgent.current = active;
+    if (busy || prefs.mode === "Manual") return false;
     setCreated(null);
-    review(null);
-    streamText("Starting Video Agent…");
-    task("Setting up your project…", async () => {
-      try {
-        const request = setupRequest(idea, lib.creator);
-        let next: Project;
-        let repair = "";
-        for (;;) {
-          const raw = await runAgent(
-            prefs,
-            request + repair,
-            active.job,
-            (text) => {
-              if (!active.cancelled && !repair) streamText(text);
-            },
-          );
-          if (active.cancelled) return "Cancelled. No project created.";
-          const response = new ResponseStream(prefs.adapter).json(raw);
-          try {
-            next = fromIdea(response, idea);
-            const issues = reviewDirection(next);
-            if (issues.length) throw Error(issues.join(" "));
-            break;
-          } catch (e) {
-            if (repair)
-              throw Error(
-                "Storyboard needs revision: " + String(e).slice(0, 440),
-              );
-            streamText("Revising storyboard…");
-            repair = `\nRepair this draft once. Preserve its script and timing. Fix: ${String(e).slice(0, 550)}. Return the full corrected project. Draft data: ${JSON.stringify(response).slice(0, 65000)}`;
-          }
-        }
-        if (prefs.mode === "Autonomous") await createProject(next);
-        else review(next);
-        return "";
-      } finally {
-        activeAgent.current = null;
-        streamText("");
-      }
-    });
+    try {
+      await appendProject(
+        beginBuild(idea, prefs.mode === "Assisted"),
+        +prefs.retention,
+      );
+      notifyLibrary();
+      return true;
+    } catch (e) {
+      S(String(e));
+      return false;
+    }
   }
   function reset() {
     P(slot ?? 0);
@@ -1648,20 +1615,15 @@ function Studio({
     >
       {home ? (
         <Dashboard
-          key={dashboardId}
           projects={lib.projects}
           legacy={resume}
           resume={prefs.resume === "On"}
           busy={busy}
-          progress={activeAgent.current && !creating.current ? output : ""}
-          cancel={stopAgent}
+          buildAction={buildAction}
           created={created}
           dismiss={() => setCreated(null)}
           mode={prefs.mode}
           adapter={prefs.adapter}
-          proposal={setup}
-          clear={() => review(null)}
-          create={createProject}
           open={enter}
           modal={D}
           generate={generateProject}
@@ -4705,6 +4667,8 @@ async function boot() {
       "Project not found. Open the dashboard to select another project.",
     );
   const seed = library ?? fresh();
+  if (slot !== null && seed.projects[slot]?.build && !pending)
+    return root.render(<LiveBuild initial={seed.projects[slot]} index={slot} />);
   if (!library && desktop && !pending)
     await writer.write(JSON.stringify(seed), null, 100);
   if (!pending) return open(seed);

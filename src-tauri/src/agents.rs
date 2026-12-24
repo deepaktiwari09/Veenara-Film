@@ -15,22 +15,27 @@ use tauri::ipc::Channel;
 
 type Stop = Arc<AtomicBool>;
 #[derive(Default)]
-pub struct Jobs(Mutex<HashMap<String, (String, Stop)>>);
+pub struct Jobs(Mutex<HashMap<(String, String), Stop>>);
 impl Jobs {
     pub fn stop_window(&self, label: &str) {
         if let Ok(jobs) = self.0.lock() {
-            if let Some((_, token)) = jobs.get(label) {
-                token.store(true, Ordering::Release)
+            for ((owner, _), token) in jobs.iter() {
+                if owner == label {
+                    token.store(true, Ordering::Release)
+                }
             }
         }
     }
 }
 #[tauri::command]
 pub fn cancel_agent(window: tauri::Window, jobs: tauri::State<Jobs>, job: String) -> ResultS<()> {
-    if let Some((id, token)) = jobs.0.lock().map_err(err)?.get(window.label()) {
-        if *id == job {
-            token.store(true, Ordering::Release)
-        }
+    if let Some(token) = jobs
+        .0
+        .lock()
+        .map_err(err)?
+        .get(&(window.label().to_owned(), job))
+    {
+        token.store(true, Ordering::Release)
     }
     Ok(())
 }
@@ -310,6 +315,7 @@ pub async fn agent(
     stream: Channel<Vec<u8>>,
 ) -> ResultS<String> {
     let label = window.label().to_owned();
+    let key = (label.clone(), job);
     let dir = home(&app)?.join("agent").join(&label);
     std::fs::create_dir_all(&dir).map_err(err)?;
     let mut c = launcher(program.trim());
@@ -318,16 +324,19 @@ pub async fn agent(
     let stop = Stop::default();
     {
         let mut active = jobs.0.lock().map_err(err)?;
-        if active.contains_key(&label) {
-            return Err("An agent is already running".into());
+        let limit = if label == "main" { 3 } else { 1 };
+        if active.contains_key(&key)
+            || active.keys().filter(|(owner, _)| owner == &label).count() >= limit
+        {
+            return Err("Agent capacity reached in this window".into());
         }
-        active.insert(label.clone(), (job, stop.clone()));
+        active.insert(key.clone(), stop.clone());
     }
     let result = tauri::async_runtime::spawn_blocking(move || {
         run(c, prompt, stop, |bytes| stream.send(bytes).is_ok())
     })
     .await;
-    jobs.0.lock().map_err(err)?.remove(&label);
+    jobs.0.lock().map_err(err)?.remove(&key);
     result.map_err(err)?
 }
 

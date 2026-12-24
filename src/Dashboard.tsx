@@ -16,6 +16,7 @@ import { destination, resumeKey } from "./setup";
 import "./dashboard.css";
 
 import { PromptLibrary } from "./PromptLibrary";
+import { BuildCard, type useBuildQueue } from "./BuildQueue";
 const Cover = memo(function Cover({
   t,
   frame,
@@ -136,33 +137,25 @@ type Props = {
   resume: boolean;
   legacy: number[];
   busy: string;
-  progress: string;
-  cancel: () => void;
+  buildAction: ReturnType<typeof useBuildQueue>;
   created: number | null;
   dismiss: () => void;
   mode: string;
   adapter: string;
-  proposal: Project | null;
-  clear: () => void;
-  create: (p: Project) => void;
   open: (i: number, ti: number, f: number) => void;
   modal: (name: string) => void;
-  generate: (idea: string) => void;
+  generate: (idea: string) => Promise<boolean>;
 };
 export function Dashboard({
   projects,
   resume,
   legacy,
   busy,
-  progress,
-  cancel,
+  buildAction,
   created,
   dismiss,
   mode,
   adapter,
-  proposal,
-  clear,
-  create,
   open,
   modal,
   generate,
@@ -171,6 +164,7 @@ export function Dashboard({
     [query, filter] = useState(""),
     [sort, order] = useState("Recent");
   const input = useRef<HTMLTextAreaElement>(null);
+  const submitting = useRef(false);
   const ready = created === null ? undefined : projects[created];
   const rows = projects
     .map((p, i) => ({
@@ -188,11 +182,13 @@ export function Dashboard({
     .sort((a, b) =>
       sort === "Name"
         ? a.p.name.localeCompare(b.p.name)
-        : b.opened - a.opened || b.i - a.i,
+        : Number(!!b.p.build) - Number(!!a.p.build) ||
+          b.opened - a.opened ||
+          b.i - a.i,
     );
   const name = localStorage.getItem("studio.creatorName")?.trim();
   return (
-    <div className="dashboard">
+    <div className="dashboard" data-building={projects.some((p) => !!p.build)}>
       <header>
         <img
           src={new URL("../icon.svg", import.meta.url).href}
@@ -219,9 +215,20 @@ export function Dashboard({
         <form
           className="idea"
           aria-label="Set up a project with Video Agent"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            if (!busy && idea.trim()) generate(idea.trim());
+            if (busy || !idea.trim() || submitting.current || mode === "Manual")
+              return;
+            submitting.current = true;
+            try {
+              if (await generate(idea.trim())) {
+                set((current) => (current === idea ? "" : current));
+                filter("");
+                order("Recent");
+              }
+            } finally {
+              submitting.current = false;
+            }
           }}
         >
           <Sparkles />
@@ -235,7 +242,6 @@ export function Dashboard({
             disabled={!!busy}
             onChange={(e) => {
               set(e.target.value);
-              clear();
             }}
             onKeyDown={(e) => {
               if (
@@ -266,9 +272,6 @@ export function Dashboard({
             ? "Manual mode · Enable Assisted or Autonomous in Settings"
             : `Video Agent · ${adapter} · ${mode}`}
         </button>
-        {busy && progress && (
-          <GenerationStatus progress={progress} cancel={cancel} mode={mode} />
-        )}
         {!busy && ready && created !== null && (
           <div className="idea-review row">
             <div className="grow" role="status">
@@ -286,59 +289,10 @@ export function Dashboard({
             </button>
           </div>
         )}
-        {proposal && (
-          <div className="idea-review">
-            <small role="status">
-              Storyboard ready · Review before creating your project
-            </small>
-            <h2>{proposal.name}</h2>
-            <p>{proposal.bible}</p>
-            <small>
-              {proposal.timelines[0].ratio} ·{" "}
-              {clock(total(proposal.timelines[0].clips))} ·{" "}
-              {proposal.assets.length} assets
-            </small>
-            <details>
-              <summary>
-                Review {proposal.timelines[0].clips.length} shots
-              </summary>
-              {proposal.timelines[0].clips.map((c) => (
-                <div key={c.id} className="shot-review">
-                  <Cover
-                    t={{ ...proposal.timelines[0], clips: [c] }}
-                    frame={0}
-                  />
-                  <p>
-                    <strong>
-                      {c.scene.title} · {c.end}f ·{" "}
-                      {c.scene.cameraMove && c.scene.cameraMove !== "Off"
-                        ? c.scene.cameraMove
-                        : c.scene.camera}
-                    </strong>
-                    <br />
-                    {c.scene.script}
-                  </p>
-                </div>
-              ))}
-            </details>
-            <button
-              disabled={!!busy}
-              className="accent"
-              onClick={() => create(proposal)}
-            >
-              Create project
-            </button>
-            <button onClick={clear}>
-              <X />
-              Discard
-            </button>
-          </div>
-        )}
-        {!busy && !proposal && (
+        {!busy && (
           <PromptLibrary
             projects={projects}
             apply={(text) => {
-              clear();
               set(text);
               requestAnimationFrame(() => {
                 input.current?.focus();
@@ -382,6 +336,17 @@ export function Dashboard({
             <Plus /> New project
           </button>
           {rows.map(({ p, i, timeline, frame }) => {
+            if (p.build)
+              return (
+                <BuildCard
+                  key={p.build.id}
+                  p={p}
+                  index={i}
+                  open={() => open(i, 0, 0)}
+                  action={buildAction}
+                  manual={mode === "Manual"}
+                />
+              );
             const t = p.timelines[timeline];
             return (
               <button

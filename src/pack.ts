@@ -84,7 +84,9 @@ const asset = snapshot
         (a.kind === "Sound") === !!v.sound && (!v.media || a.kind === "Clip"),
     ),
   );
+import { buildSchema } from "./buildState";
 const projectData = z.object({
+  build: buildSchema.optional(),
   voices: z.array(voiceSchema).optional(),
   music: z.array(song).optional(),
   templates: z.array(template).optional(),
@@ -191,7 +193,8 @@ export const librarySchema = z.object({
 const header = z.object({
   version: z.literal(1),
   integrity: z.literal("sha256-8MiB").optional(),
-  project,
+  // A portable copy carries the saved creative work, never a runnable job.
+  project: project.transform(({ build: _build, ...draft }) => draft),
   files: z.array(
     z.object({
       key: z.uuid(),
