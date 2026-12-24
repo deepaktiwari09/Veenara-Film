@@ -1,7 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   FolderOpen,
   LayoutGrid,
   Plus,
@@ -16,119 +15,7 @@ import { clock } from "./Workspace";
 import { destination, resumeKey } from "./setup";
 import "./dashboard.css";
 
-const starts = [
-  [
-    "Short film",
-    "Create a 60-second cinematic short film in 16:9 about a scientist who discovers a second moon.",
-  ],
-  [
-    "Vertical short",
-    "Create a 30-second vertical short in 9:16 about a race through a city at sunrise. Start with a surprising visual.",
-  ],
-  [
-    "Explainer",
-    "Create a 45-second animated explainer in 16:9 about how forests communicate, with a clear visual example.",
-  ],
-];
-function Landscape({ i }: { i: number }) {
-  const colors = [
-    ["#763333", "#ff895c", "#ffce82"],
-    ["#302562", "#8177da", "#ffb9aa"],
-    ["#114553", "#2c9f99", "#caf79b"],
-  ][i];
-  return (
-    <svg
-      viewBox="0 0 400 130"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`sky${i}`} x2=".35" y2="1">
-          <stop stopColor={colors[0]} />
-          <stop offset=".68" stopColor={colors[1]} />
-          <stop offset="1" stopColor={colors[2]} />
-        </linearGradient>
-      </defs>
-      <path fill={`url(#sky${i})`} d="M0 0h400v130H0z" />
-      {Array.from({ length: 40 }, (_, j) => (
-        <circle
-          key={j}
-          fill="white"
-          opacity=".65"
-          cx={(j * 127) % 400}
-          cy={(j * j) % 79}
-          r={j % 3 === 0 ? 1 : 0.5}
-        />
-      ))}
-      <circle cx="288" cy="62" r="56" fill={colors[2]} opacity=".15" />
-      <circle cx="288" cy="62" r="43" fill={colors[2]} />
-      {i === 0 && (
-        <>
-          <ellipse
-            cx="288"
-            cy="62"
-            rx="89"
-            ry="12"
-            transform="rotate(-18 288 62)"
-            stroke="#fff1b9"
-            strokeWidth="4"
-            fill="none"
-          />
-          <circle cx="208" cy="38" r="10" fill="#fff3c4" />
-          <path
-            fill="#963d39"
-            d="M0 100L94 40l60 45 50-18 96 50 87-71 36 61v40H0Z"
-          />
-          <path fill="#371f2e" d="M0 70l86 5 123 43 91-13 100-30v56H0Z" />
-        </>
-      )}
-      {i === 1 &&
-        Array.from({ length: 2 }, (_, layer) => (
-          <g key={layer} fill={layer ? "#201937" : "#594589"}>
-            {Array.from({ length: 23 }, (_, j) => {
-              const x = j * 19 - 5,
-                y = layer ? 88 - ((j * 37) % 30) : 76 - ((j * 17) % 51);
-              return (
-                <g key={j}>
-                  <rect x={x} y={y} width={18} height="118" />
-                  <rect x={x + 4} y={y - 6} width="6" height="8" />
-                  {[0, 1, 2, 3].map((k) => (
-                    <rect
-                      key={k}
-                      x={x + 4 + 5 * (k % 2)}
-                      y={y + 6 + k * 7}
-                      width="4"
-                      height="3"
-                      fill="#ffdd98"
-                    />
-                  ))}
-                </g>
-              );
-            })}
-          </g>
-        ))}
-      {i === 2 && (
-        <>
-          <path
-            fill="#308680"
-            d="M0 62L117 9l109 77 42-28 54 38 76-63 12 100H0Z"
-          />
-          {Array.from({ length: 28 }, (_, j) => {
-            const h = 40 + ((j * 41) % 73);
-            return (
-              <path
-                key={j}
-                fill={j % 2 ? "#165454" : "#092f37"}
-                transform={`translate(${j * 16} ${142 - h}) scale(1 ${h / 90})`}
-                d="M0 0l15 37h-6l12 24h-8l14 29h-54l14-29h-8l12-24h-6Z"
-              />
-            );
-          })}
-        </>
-      )}
-    </svg>
-  );
-}
+import { PromptLibrary } from "./PromptLibrary";
 const Cover = memo(function Cover({
   t,
   frame,
@@ -448,27 +335,18 @@ export function Dashboard({
           </div>
         )}
         {!busy && !proposal && (
-          <div className="starts">
-            {starts.map(([label, example], i) => (
-              <button
-                key={label}
-                disabled={!!busy}
-                title={example}
-                onClick={() => {
-                  clear();
-                  set(example);
-                  input.current?.focus();
-                  input.current?.select();
-                }}
-              >
-                <Landscape i={i} />
-                <span>Try a prompt</span>
-                <strong>
-                  {label} <ArrowUpRight />
-                </strong>
-              </button>
-            ))}
-          </div>
+          <PromptLibrary
+            projects={projects}
+            apply={(text) => {
+              clear();
+              set(text);
+              requestAnimationFrame(() => {
+                input.current?.focus();
+                input.current?.setSelectionRange(0, 0);
+                input.current?.scrollIntoView({ block: "center" });
+              });
+            }}
+          />
         )}
         <div className="project-tools">
           <h2>

@@ -275,7 +275,7 @@ aside .idea-progress .spell {
   gap: 16px;
 }
 .starts {
-  margin-block: clamp(24px, 4vh, 53px) clamp(34px, 6vh, 70px);
+  margin-block: 12px 32px;
 }
 .starts button,
 .project-grid button {
@@ -296,7 +296,7 @@ aside .idea-progress .spell {
 .starts button {
   aspect-ratio: 3.05;
 }
-.starts button > svg,
+.starts button > .prompt-art,
 .project-card canvas,
 .project-card img,
 .starts button:before,
@@ -313,7 +313,7 @@ aside .idea-progress .spell {
 .project-card:before {
   content: "";
   z-index: -1;
-  background: linear-gradient(65deg, #090b13e6, transparent 87%);
+  background: linear-gradient(45deg, #090b13f5, #090b1380 50%, transparent 87%);
 }
 .starts span {
   color: #e6e8ed;

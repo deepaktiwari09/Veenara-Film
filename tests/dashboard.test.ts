@@ -12,6 +12,35 @@ import { ResponseStream } from "../src/agent";
 import { paint, type Painter } from "../src/engine/animation";
 import { resolveWorld } from "../src/engine/world";
 import { nextClip, nextClipRequest } from "../src/setup";
+import { fromProject, promptFor, templates } from "../src/briefs";
+
+test("Dashboard briefs carry edits into proposal context without changing the source timeline", () => {
+  const p = project("Archive", true);
+  p.timelines.push({
+    ...p.timelines[0],
+    ratio: "4:5",
+    script: "Return the lantern.",
+  });
+  p.bible = "A foggy crossing.";
+  p.chat = ["Private discussion"];
+  const before = structuredClone(p);
+  const brief = fromProject(p, 1);
+  brief.language = "Hindi";
+  brief.seconds = 75;
+  const request = setupRequest(promptFor(brief));
+  assert.match(request, /75-second Archive video in 4:5/);
+  assert.match(request, /Language: Hindi/);
+  assert.match(request, /Return the lantern/);
+  assert.match(request, /A foggy crossing/);
+  assert.doesNotMatch(request, /Private discussion/);
+  assert.deepEqual(p, before);
+  assert.equal(new Set(templates.map((t) => t.id)).size, 30);
+  assert.ok(
+    templates.every(
+      (t) => promptFor(t).includes(t.check) && t.check && t.direction,
+    ),
+  );
+});
 
 test("Next clip uses the timeline tail, never edits existing shots and rejects unrelated edits", () => {
   const t = project("Film", true).timelines[0];
