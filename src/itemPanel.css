@@ -1,0 +1,215 @@
+.work-page .catalog-panel:empty,
+.work-page .catalog-panel:not(:empty) ~ * {
+  display: none;
+}
+.catalog-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.work-page .right .item-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 0;
+  padding: 0 10px;
+  height: 60px;
+  background: #191b20;
+  border-bottom: var(--line);
+  overflow-x: auto;
+}
+.item-tabs button {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 0 10px;
+  color: #b9bdc6;
+  border: 0;
+  border-radius: 0;
+  font-weight: 600;
+}
+.item-tabs button[aria-selected="true"] {
+  color: var(--lime);
+}
+.item-tabs button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 7px 0;
+  border-bottom: 3px solid currentColor;
+}
+.item-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.work-page .right .item-panel {
+  padding: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.item-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.item-title h3 {
+  margin: 4px 0;
+  font-size: 18px;
+}
+.item-title small,
+.item-panel dt,
+.item-thread small {
+  color: #acb3be;
+}
+.item-preview :is(canvas, img, audio) {
+  width: 100%;
+  max-height: 245px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #101114;
+}
+.item-panel details {
+  padding: 12px 0;
+  border-top: var(--line);
+}
+.item-panel summary {
+  font-weight: 550;
+}
+.item-panel form,
+.item-panel label {
+  display: block;
+  text-transform: none;
+}
+.item-panel :is(input, textarea, fieldset) {
+  max-width: 100%;
+  min-width: 0;
+}
+.item-panel form :is(input:not([type="checkbox"]), textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.work-page .item-panel form textarea {
+  min-height: 76px;
+  padding: 9px;
+}
+.item-panel form {
+  margin-block: 14px;
+}
+.item-panel dd {
+  margin: 2px 0 10px;
+  white-space: pre-wrap;
+}
+.item-panel dl {
+  margin: 12px 0;
+}
+.item-panel dt {
+  font-size: 12px;
+}
+.item-panel pre {
+  background: #111319;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.item-panel button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.item-thread {
+  max-height: 38vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-block: 14px;
+}
+.item-thread p {
+  white-space: pre-wrap;
+  padding: 10px 12px;
+  background: #272a31;
+  border-radius: 10px;
+  margin: 5px 0 14px;
+  line-height: 1.5;
+}
+.item-thread div p:last-child {
+  background: #203128;
+}
+.work-page .assets .catalog-card {
+  min-width: 0;
+  background: #222329;
+  border-radius: 14px;
+  border: var(--line);
+  overflow: hidden;
+}
+.catalog-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.work-page .assets .catalog-tools .accent {
+  padding: 10px 14px;
+}
+.catalog-tools .asset-actions {
+  margin: 0;
+}
+.work-page .assets .catalog-tools select {
+  flex: none;
+}
+.work-page .assets .catalog-tools .asset-actions button {
+  border: var(--line);
+  background: #24262c;
+}
+.work-page .assets .catalog-grid {
+  gap: 16px;
+}
+.work-page .catalog-card:has(.selected) {
+  outline: 2px solid var(--lime);
+}
+.work-page .assets .catalog-card .shot {
+  border: 0;
+}
+.catalog-card .shot small {
+  display: block;
+  margin-top: 6px;
+  color: #bfc4cd;
+}
+.catalog-card .shot strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.catalog-card .asset-actions {
+  padding: 0 10px;
+  margin: 6px 0 10px;
+}
+.catalog-card .asset-use {
+  width: auto;
+  margin-left: auto;
+  padding-inline: 12px;
+}
+.catalog-card .sound-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #254953, #432e61);
+}
+.catalog-card .sound-art svg {
+  width: 46px;
+  height: 46px;
+}
+.work-page .assets search {
+  grid-template-columns: minmax(130px, 1fr) minmax(260px, 1.4fr);
+  align-items: center;
+}
+.work-page .assets search label {
+  grid-column: 1/-1;
+}
+.work-page .assets search .asset-actions {
+  margin: 0;
+}
+.work-page .assets search select {
+  min-width: 68px;
+}

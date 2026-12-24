@@ -181,17 +181,31 @@ export type Snapshot = {
   range?: [number, number];
   sound?: { key: string; volume: number };
 };
-export type Asset = Snapshot & {
-  id?: string;
-  name: string;
-  kind: Group | "Clip" | "Sound";
-  tags?: string[];
-  description?: string;
-  favorite?: boolean;
-  archived?: boolean;
-  history?: Snapshot[];
+export type ItemLog = {
+  conversation?: {
+    request: string;
+    reply: string;
+    at: number;
+    result: string;
+  }[];
+  undoItems?: number[];
+  redoItems?: number[];
 };
-export type Clip = {
+export type Asset = Snapshot &
+  ItemLog & {
+    id?: string;
+    name: string;
+    kind: Group | "Clip" | "Sound";
+    tags?: string[];
+    description?: string;
+    favorite?: boolean;
+    archived?: boolean;
+    history?: (Snapshot & {
+      details?: Pick<Asset, "name" | "tags" | "description">;
+      note?: string;
+    })[];
+  };
+export type Clip = ItemLog & {
   grade?: import("./engine/grade").Grade;
   timeMap?: import("./engine/remap").MapPoint[];
   keys?: import("./engine/curves").Key[];
@@ -316,6 +330,10 @@ export function project(name: string, demo = false): Project {
     chat: [],
   };
 }
+export function copyClip(c: Clip): Clip {
+  const { conversation, ...copy } = structuredClone(c);
+  return { ...copy, id: id() };
+}
 export function split(clips: Clip[], frame: number) {
   const { index, c, local } = locate(clips, frame);
   if (local === c.start || c.locks.includes("Timing"))
@@ -324,7 +342,7 @@ export function split(clips: Clip[], frame: number) {
     index,
     1,
     { ...c, end: local },
-    { ...structuredClone(c), id: id(), start: local },
+    { ...copyClip(c), start: local },
   );
 }
 export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
@@ -418,6 +436,8 @@ export function revise(
     start >= end
   )
     throw Error("Invalid source in/out range");
+  c.undoItems?.push(c.versions.length);
+  delete c.redoItems;
   c.versions.push({ scene: c.scene, start: c.start, end: c.end, note });
   Object.assign(c, { scene, start, end });
 }

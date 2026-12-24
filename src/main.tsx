@@ -56,6 +56,7 @@ import {
   total,
   length,
   split,
+  copyClip,
   revise,
   proposal,
   schema,
@@ -103,6 +104,7 @@ import { source } from "./media";
 import { Live } from "./Live";
 import { renderer, type Backend, type Renderer } from "./skia";
 import { Dashboard, GenerationStatus } from "./Dashboard";
+import { ItemPanel } from "./ItemPanel";
 import { NextClip } from "./NextClip";
 import { resumeKey } from "./setup";
 import { LiveBuild, useBuildQueue, notifyLibrary } from "./BuildQueue";
@@ -438,6 +440,8 @@ function Studio({
   const page = tab === "Storyboard" || tab === "Script" || tab === "Catalog";
   const timelineView = tab === "Timeline";
   const agent = page || layout.agent;
+  const [itemMode, inspectItem] = useState(true);
+  const [catalogSidebar, attachCatalog] = useState<HTMLDivElement | null>(null);
   const [jobs, showJobs] = useState<RenderJob[]>([]);
   const [queue] = useState(() => new RenderQueue(showJobs));
   const pending = jobs.filter((j) =>
@@ -455,6 +459,7 @@ function Studio({
   }, [pi, ti, tab]);
   const [magnification, magnify] = useState(1);
   function select(tab: keyof typeof tools) {
+    inspectItem(true);
     playing(false);
     setFocus(false);
     R(null);
@@ -880,7 +885,7 @@ function Studio({
   function duplicate() {
     edit(
       (_, __, t) =>
-        t.clips.splice(index + 1, 0, { ...structuredClone(c), id: id() }),
+        t.clips.splice(index + 1, 0, copyClip(c)),
       offset + length(c),
     );
   }
@@ -1507,7 +1512,14 @@ function Studio({
   }
   const issues = check(t);
   const visibleShots = windowed(cs, index);
-  const choose = (i: number) => jump(total(cs.slice(0, i)));
+  const choose = (i: number) => {
+    if (tab === "Storyboard") {
+      inspectItem(true);
+      R(null);
+    }
+    jump(total(cs.slice(0, i)));
+  };
+  const itemOptions = { prefs, busy: !!busy, brief: p.bible, settings: () => D("Settings") };
   const deletionBlock = busy
     ? "Task in progress"
     : c.locks.length || p.locks?.includes("Sequence")
@@ -2269,9 +2281,12 @@ function Studio({
                         </details>
                         <AssetManager
                           {...{ lib, pi, c, edit, t }}
+                          sidebar={catalogSidebar}
+                          panel={itemOptions}
                           preview={(v) => (
                             <Frame
                               media={v.media}
+                              width={480}
                               s={v.scene}
                               f={
                                 v.range
@@ -2826,6 +2841,14 @@ function Studio({
                   </article>
                 )}
                 <aside className="right" inert={!page && !visible.inspector}>
+                  {tab === "Catalog" && <div ref={attachCatalog} className="catalog-panel" />}
+                  {tab === "Storyboard" && n > 0 && itemMode ? (
+                  <ItemPanel {...itemOptions} key={c.id} item={c}
+                    context={`Clip ${index+1} · ${t.ratio}`} close={()=>inspectItem(false)}
+                    preview={<Frame media={c.media} s={s} f={Math.floor((c.start+c.end)/2)} ratio={t.ratio} width={480}/>}
+                    previous={v=><Frame media={c.media} s={v.scene} f={v.start} ratio={t.ratio} width={360}/>}
+                    update={fn=>edit((_,__,___,target)=>fn(target),offset)}
+                  />) : <>
                   {!page && visible.inspector && workspace.handle("right")}
                   <header>
                     {!page && (
@@ -3297,6 +3320,7 @@ function Studio({
                       })}
                     </section>
                   )}
+                  </>}
                 </aside>
               </main>
               {timelineView && (

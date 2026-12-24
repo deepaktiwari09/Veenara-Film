@@ -12,7 +12,7 @@ export function capture(c: Clip, kind: Asset["kind"]): Snapshot {
 export function version(a: Asset) {
   return (a.history?.length ?? 0) + 1;
 }
-export function publish(a: Asset, next: Snapshot) {
+export function publish(a: Asset, next: Snapshot, note = "Publish version") {
   if (a.archived) throw Error("Unarchive before publishing");
   if (
     !!next.sound !== (a.kind === "Sound") ||
@@ -20,7 +20,18 @@ export function publish(a: Asset, next: Snapshot) {
   )
     throw Error("Incompatible asset source");
   const { scene, media, range, sound } = a;
-  (a.history ??= []).push(structuredClone({ scene, media, range, sound }));
+  a.undoItems?.push(a.history?.length ?? 0);
+  delete a.redoItems;
+  (a.history ??= []).push(
+    structuredClone({
+      scene,
+      media,
+      range,
+      sound,
+      note,
+      details: { name: a.name, tags: a.tags, description: a.description },
+    }),
+  );
   Object.assign(
     a,
     structuredClone({
@@ -32,8 +43,9 @@ export function publish(a: Asset, next: Snapshot) {
   );
 }
 export function fork(a: Asset, name: string): Asset {
+  const { conversation, ...source } = a;
   return {
-    ...structuredClone(a),
+    ...structuredClone(source),
     id: crypto.randomUUID(),
     name,
     archived: false,

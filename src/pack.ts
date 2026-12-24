@@ -67,8 +67,18 @@ const snapshot = z
       !a.range ||
       validRange({ scene: a.scene, start: a.range[0], end: a.range[1] }),
   );
+const itemLog = {
+  conversation: z
+    .array(
+      z.object({ request: name, reply: name, at: z.number(), result: name }),
+    )
+    .optional(),
+  undoItems: z.array(z.int().nonnegative()).optional(),
+  redoItems: z.array(z.int().nonnegative()).optional(),
+};
 const asset = snapshot
   .safeExtend({
+    ...itemLog,
     id: z.uuid().default(id),
     name,
     kind: z.union([group, z.literal("Clip"), z.literal("Sound")]),
@@ -76,7 +86,20 @@ const asset = snapshot
     description: name.optional(),
     favorite: z.boolean().optional(),
     archived: z.boolean().optional(),
-    history: z.array(snapshot).optional(),
+    history: z
+      .array(
+        snapshot.safeExtend({
+          note: name.optional(),
+          details: z
+            .object({
+              name,
+              tags: z.array(name).optional(),
+              description: name.optional(),
+            })
+            .optional(),
+        }),
+      )
+      .optional(),
   })
   .refine((a) =>
     [a, ...(a.history ?? [])].every(
@@ -139,6 +162,7 @@ const projectData = z.object({
           z
             .object({
               ...range,
+              ...itemLog,
               nested: z.int().nonnegative().optional(),
               grade: grade.optional(),
               keys: curve.optional(),
@@ -232,7 +256,11 @@ export function collect(source: Project, global: Asset[]) {
       throw Error(`Missing global asset ${o.asset} v${o.version}`);
     if (!copies.has(o.asset)) {
       const key = id();
-      p.assets.push({ ...structuredClone(a), id: key });
+      p.assets.push({
+        ...structuredClone(a),
+        id: key,
+        conversation: undefined,
+      });
       copies.set(o.asset, key);
     }
     o.asset = copies.get(o.asset)!;

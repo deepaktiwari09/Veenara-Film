@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { get } from "idb-keyval";
+import { createPortal } from "react-dom";
+import { ItemPanel, type PanelOptions } from "./ItemPanel";
 import { CastSheet } from "./CastSheet";
 import { Star, Music, Bookmark } from "lucide-react";
 import {
@@ -24,6 +26,8 @@ import {
 } from "./model";
 
 type Props = {
+  sidebar: HTMLElement | null;
+  panel: PanelOptions;
   lib: Library;
   pi: number;
   c: Clip;
@@ -58,6 +62,8 @@ const kinds = ["Clip", ...Object.keys(groups)] as Exclude<
   "Sound"
 >[];
 export function AssetManager({
+  sidebar,
+  panel,
   lib,
   pi,
   c,
@@ -126,81 +132,116 @@ export function AssetManager({
     0,
     Math.min(page, Math.ceil(visible.length / 40) - 1),
   );
+  function artwork(a: Asset) {
+    if (a.kind === "Character") {
+      return preview({
+        ...a,
+        scene: {
+          ...defaults,
+          ...Object.fromEntries(groups.Character.map((k) => [k, a.scene[k]])),
+          castMode: "On screen",
+          action: "Idle",
+          prop: "None",
+          camera: "Still",
+          backdrop: "Custom",
+          sky: "#34435d",
+          caption: false,
+          fade: false,
+        },
+        range: undefined,
+      });
+    }
+    if (a.kind === "Environment")
+      return preview({
+        ...a,
+        scene: {
+          ...a.scene,
+          castMode: "Off screen",
+          caption: false,
+          partner: undefined,
+          ensemble: undefined,
+        },
+      });
+    return preview(a);
+  }
   return (
     <div className="assets">
-      <button
-        disabled={locked}
-        onClick={() => {
-          const name = `Character ${p.assets.filter((a) => a.kind === "Character").length + 1}`;
-          add(
-            {
-              id: id(),
-              name,
-              kind: "Character",
-              scene: {
-                ...defaults,
-                actor: name,
-                title: name,
-                prompt: "",
-                prop: "None",
-                action: "Idle",
-                camera: "Still",
-                castMode: "On screen",
-                glasses: "none",
-                setting: "City",
-                puppet: {
-                  age: 30,
-                  head: "Oval",
-                  hair: "Short",
-                  body: "Average",
-                  beard: "None",
-                  eyes: "Round",
-                  brows: "Normal",
-                  nose: "Button",
-                  glasses: "None",
-                  hat: "None",
-                  outfit: "Shirt",
-                  shoes: "Sneakers",
+      <div className="catalog-tools">
+        <button
+          className="accent"
+          disabled={locked}
+          onClick={() => {
+            const name = `Character ${p.assets.filter((a) => a.kind === "Character").length + 1}`;
+            add(
+              {
+                id: id(),
+                name,
+                kind: "Character",
+                scene: {
+                  ...defaults,
+                  actor: name,
+                  title: name,
+                  prompt: "",
                   prop: "None",
-                  personality: "Calm",
-                  pants: "#35344c",
-                  accent: "#ffbc56",
-                  shoeColor: "#251c30",
-                  height: 1,
-                  stride: 1,
-                  tempo: 1,
+                  action: "Idle",
+                  camera: "Still",
+                  castMode: "On screen",
+                  glasses: "none",
+                  setting: "City",
+                  puppet: {
+                    age: 30,
+                    head: "Oval",
+                    hair: "Short",
+                    body: "Average",
+                    beard: "None",
+                    eyes: "Round",
+                    brows: "Normal",
+                    nose: "Button",
+                    glasses: "None",
+                    hat: "None",
+                    outfit: "Shirt",
+                    shoes: "Sneakers",
+                    prop: "None",
+                    personality: "Calm",
+                    pants: "#35344c",
+                    accent: "#ffbc56",
+                    shoeColor: "#251c30",
+                    height: 1,
+                    stride: 1,
+                    tempo: 1,
+                  },
                 },
               },
-            },
-            false,
-          );
-        }}
-      >
-        + Build a character manually
-      </button>
-      {!!t.clips.length && (
-        <>
-          <h4>Save from selected shot · {c.scene.title}</h4>
-          <div className="asset-actions">
-            <select
-              name="saveKind"
-              aria-label="Save as"
-              value={source}
-              disabled={!!c.media}
-              onChange={(e) => choose(e.target.value as typeof source)}
-            >
-              {kinds.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-            <button disabled={locked} onClick={() => save(false)}>
-              <Bookmark />
-              Project
-            </button>
-            <button onClick={() => save(true)}>+ Global</button>
-          </div>
-        </>
-      )}
+              false,
+            );
+          }}
+        >
+          + Build a character manually
+        </button>
+        {!!t.clips.length && (
+          <>
+            <div className="asset-actions">
+              <small title={c.scene.title}>Save selected shot as</small>
+              <select
+                name="saveKind"
+                aria-label="Save as"
+                value={source}
+                disabled={!!c.media}
+                onChange={(e) => choose(e.target.value as typeof source)}
+              >
+                {kinds.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+              <button disabled={locked} onClick={() => save(false)}>
+                <Bookmark />
+                Project
+              </button>
+              <button onClick={() => save(true)}>+ Global</button>
+            </div>
+          </>
+        )}
+      </div>
       {locked && <p>Project catalog locked in Memory.</p>}
       <search aria-label="Asset library">
         <label htmlFor="asset-query">Find assets</label>
@@ -272,210 +313,231 @@ export function AssetManager({
           </button>
         </div>
       )}
-      {visible
-        .reverse()
-        .slice(current * 40, current * 40 + 40)
-        .map(({ a, i, key, global }) => {
-          const update = (fn: (item: Asset) => void) =>
-            edit((l, p) => fn((global ? l.global : p.assets)[i]));
-          const readOnly = !global && locked;
-          const used = uses.get(key) ?? [];
-          return (
-            <div className="asset" key={key}>
-              <div className="asset-actions">
+      <div className="story-grid catalog-grid">
+        {visible
+          .reverse()
+          .slice(current * 40, current * 40 + 40)
+          .map(({ a, i, key, global }) => {
+            const update = (fn: (item: Asset) => void) =>
+              edit((l, p) => fn((global ? l.global : p.assets)[i]));
+            const readOnly = !global && locked;
+            const used = uses.get(key) ?? [];
+            return (
+              <article className="story-card catalog-card" key={key}>
                 <button
                   className={`shot ${selected === key ? "selected" : ""}`}
-                  aria-expanded={selected === key}
-                  onClick={() => open(selected === key ? "" : key)}
+                  aria-pressed={selected === key}
+                  onClick={() => open(key)}
                 >
-                  {a.sound ? <Music /> : preview(a)}
+                  {a.sound ? (
+                    <div className="sound-art">
+                      <Music />
+                    </div>
+                  ) : (
+                    artwork(a)
+                  )}
                   <span>
-                    {a.name}
+                    <strong>{a.name}</strong>
                     <small>
                       {global ? "Global" : "Project"} · {a.kind} · v{version(a)}
                     </small>
-                    <small>
-                      {used.length} uses {a.tags?.join(" · ")}
-                    </small>
                   </span>
                 </button>
-                <button
-                  disabled={readOnly}
-                  aria-label={`Favorite ${a.name}`}
-                  aria-pressed={!!a.favorite}
-                  onClick={() => update((b) => (b.favorite = !b.favorite))}
-                >
-                  <Star fill={a.favorite ? "var(--lime)" : "none"} />
-                </button>
-              </div>
-              {a.kind === "Character" && a.scene.puppet && (
-                <CastSheet
-                  key={version(a)}
-                  identity={a.id}
-                  scene={a.scene}
-                  save={
-                    readOnly || a.archived
-                      ? undefined
-                      : (scene) =>
-                          update((b) => {
-                            if (b.scene.actor !== scene.actor)
-                              b.name = scene.actor;
-                            publish(b, { scene });
-                          })
-                  }
-                />
-              )}
-              {!a.archived && (
-                <button
-                  className="asset-use"
-                  disabled={!t.clips.length && !a.sound && a.kind !== "Clip"}
-                  onClick={() => use(a, global)}
-                >
-                  {a.sound
-                    ? "Add at playhead"
-                    : a.kind === "Clip"
-                      ? "Append clip"
-                      : `Apply ${a.kind}`}
-                </button>
-              )}
-              {selected === key && (
-                <>
-                  {a.sound && <Listen key={a.sound.key} source={a.sound.key} />}
-                  <form
-                    key={JSON.stringify([a.name, a.tags, a.description])}
-                    aria-label="Asset details"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const data = new FormData(e.currentTarget);
-                      update((b) => {
-                        b.name = String(data.get("name")).trim();
-                        b.tags = [
-                          ...new Set(
-                            String(data.get("tags"))
-                              .split(",")
-                              .map((x) => x.trim())
-                              .filter(Boolean),
-                          ),
-                        ];
-                        b.description = String(data.get("description")).trim();
-                      });
-                    }}
+                <div className="asset-actions">
+                  <button
+                    disabled={readOnly}
+                    aria-label={`Favorite ${a.name}`}
+                    aria-pressed={!!a.favorite}
+                    onClick={() => update((b) => (b.favorite = !b.favorite))}
                   >
-                    <fieldset disabled={readOnly}>
-                      <legend>Asset details</legend>
-                      <label>
-                        Name *
-                        <input
-                          name="name"
-                          required
-                          pattern=".*\S.*"
-                          defaultValue={a.name}
-                        />
-                      </label>
-                      <label>
-                        Tags (comma-separated)
-                        <input name="tags" defaultValue={a.tags?.join(", ")} />
-                      </label>
-                      <label>
-                        Description
-                        <textarea
-                          name="description"
-                          defaultValue={a.description}
-                        />
-                      </label>
-                      <button type="submit">Save details</button>
-                    </fieldset>
-                  </form>
-                  <div className="asset-actions">
+                    <Star fill={a.favorite ? "var(--lime)" : "none"} />
+                  </button>
+                  <small>{used.length} uses</small>
+                  {!a.archived && (
                     <button
-                      disabled={readOnly}
-                      onClick={() => add(fork(a, a.name + " copy"), global)}
-                    >
-                      Duplicate
-                    </button>
-                    <button
-                      disabled={global && locked}
-                      onClick={() => add(fork(a, a.name), !global)}
-                    >
-                      Copy to {global ? "project" : "global"}
-                    </button>
-                    <button
-                      disabled={readOnly}
-                      onClick={() => update((b) => (b.archived = !b.archived))}
-                    >
-                      {a.archived ? "Unarchive" : "Archive"}
-                    </button>
-                  </div>
-                  <h4>Versions · v{version(a)} current</h4>
-                  {a.kind === "Sound" ? (
-                    t.tracks?.map((track, j) => (
-                      <button
-                        key={j}
-                        disabled={readOnly || a.archived}
-                        onClick={() =>
-                          update((b) =>
-                            publish(b, {
-                              scene: defaults,
-                              sound: { key: track.key, volume: track.volume },
-                            }),
-                          )
-                        }
-                      >
-                        Save from track {j + 1} · {track.name}
-                      </button>
-                    ))
-                  ) : (
-                    <button
+                      className="asset-use"
                       disabled={
-                        !t.clips.length ||
-                        readOnly ||
-                        a.archived ||
-                        (!!c.media && a.kind !== "Clip")
+                        !t.clips.length && !a.sound && a.kind !== "Clip"
                       }
-                      onClick={() =>
-                        update((b) => publish(b, capture(c, b.kind)))
-                      }
+                      onClick={() => use(a, global)}
                     >
-                      New version from selected shot
+                      {a.sound
+                        ? "Add at playhead"
+                        : a.kind === "Clip"
+                          ? "Append clip"
+                          : `Apply ${a.kind}`}
                     </button>
                   )}
-                  {a.history
-                    ?.map((v, j) => (
-                      <div key={j}>
-                        {v.sound ? (
-                          <Listen source={v.sound.key} />
+                </div>
+                {selected === key &&
+                  sidebar &&
+                  createPortal(
+                    <ItemPanel
+                      {...panel}
+                      item={a}
+                      key={key}
+                      context={`${global ? "Global" : "Project"} · ${a.kind}`}
+                      close={() => open("")}
+                      update={update}
+                      readOnly={readOnly || a.archived}
+                      previous={(v) =>
+                        v.sound ? <Listen source={v.sound.key} /> : preview(v)
+                      }
+                      preview={
+                        a.sound ? (
+                          <Listen key={a.sound.key} source={a.sound.key} />
                         ) : (
-                          <div className="shot">
-                            {preview(v)}
-                            <span>{v.scene.title}</span>
-                          </div>
-                        )}
+                          artwork(a)
+                        )
+                      }
+                    >
+                      {a.kind === "Character" && a.scene.puppet && (
+                        <CastSheet
+                          key={version(a)}
+                          identity={a.id}
+                          scene={a.scene}
+                          save={
+                            readOnly || a.archived
+                              ? undefined
+                              : (scene) =>
+                                  update((b) => {
+                                    const renamed =
+                                      b.scene.actor !== scene.actor;
+                                    publish(b, { scene }, "Character design");
+                                    if (renamed) b.name = scene.actor;
+                                  })
+                          }
+                        />
+                      )}
+                      <form
+                        key={JSON.stringify([a.name, a.tags, a.description])}
+                        aria-label="Asset details"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const data = new FormData(e.currentTarget);
+                          update((b) => {
+                            publish(b, b, "Edit details");
+                            b.name = String(data.get("name")).trim();
+                            b.tags = [
+                              ...new Set(
+                                String(data.get("tags"))
+                                  .split(",")
+                                  .map((x) => x.trim())
+                                  .filter(Boolean),
+                              ),
+                            ];
+                            b.description = String(
+                              data.get("description"),
+                            ).trim();
+                          });
+                        }}
+                      >
+                        <fieldset disabled={readOnly || a.archived}>
+                          <legend>Asset details</legend>
+                          <label>
+                            Name *
+                            <input
+                              name="name"
+                              required
+                              pattern=".*\S.*"
+                              defaultValue={a.name}
+                            />
+                          </label>
+                          <label>
+                            Tags (comma-separated)
+                            <input
+                              name="tags"
+                              defaultValue={a.tags?.join(", ")}
+                            />
+                          </label>
+                          <label>
+                            Description
+                            <textarea
+                              name="description"
+                              defaultValue={a.description}
+                            />
+                          </label>
+                          <button type="submit">Save details</button>
+                        </fieldset>
+                      </form>
+                      <div className="asset-actions">
                         <button
-                          disabled={readOnly || a.archived}
-                          onClick={() => update((b) => publish(b, v))}
+                          disabled={readOnly}
+                          onClick={() => add(fork(a, a.name + " copy"), global)}
                         >
-                          Restore v{j + 1} as new version
+                          Duplicate
+                        </button>
+                        <button
+                          disabled={global && locked}
+                          onClick={() => add(fork(a, a.name), !global)}
+                        >
+                          Copy to {global ? "project" : "global"}
+                        </button>
+                        <button
+                          disabled={readOnly}
+                          onClick={() =>
+                            update((b) => (b.archived = !b.archived))
+                          }
+                        >
+                          {a.archived ? "Unarchive" : "Archive"}
                         </button>
                       </div>
-                    ))
-                    .reverse()}
-                  <h4>Placed in · {used.length}</h4>
-                  {used.map((u, j) => (
-                    <button
-                      className="finding"
-                      key={j}
-                      onClick={() => visit(u)}
-                    >
-                      v{u.version} · {lib.projects[u.pi].name} /{" "}
-                      {lib.projects[u.pi].timelines[u.ti].name} · F{u.at} ·{" "}
-                      {u.title}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-          );
-        })}
+                      <h4>Versions · v{version(a)} current</h4>
+                      {a.kind === "Sound" ? (
+                        t.tracks?.map((track, j) => (
+                          <button
+                            key={j}
+                            disabled={readOnly || a.archived}
+                            onClick={() =>
+                              update((b) =>
+                                publish(b, {
+                                  scene: defaults,
+                                  sound: {
+                                    key: track.key,
+                                    volume: track.volume,
+                                  },
+                                }),
+                              )
+                            }
+                          >
+                            Save from track {j + 1} · {track.name}
+                          </button>
+                        ))
+                      ) : (
+                        <button
+                          disabled={
+                            !t.clips.length ||
+                            readOnly ||
+                            a.archived ||
+                            (!!c.media && a.kind !== "Clip")
+                          }
+                          onClick={() =>
+                            update((b) => publish(b, capture(c, b.kind)))
+                          }
+                        >
+                          New version from selected shot
+                        </button>
+                      )}
+                      <h4>Placed in · {used.length}</h4>
+                      {used.map((u, j) => (
+                        <button
+                          className="finding"
+                          key={j}
+                          onClick={() => visit(u)}
+                        >
+                          v{u.version} · {lib.projects[u.pi].name} /{" "}
+                          {lib.projects[u.pi].timelines[u.ti].name} · F{u.at} ·{" "}
+                          {u.title}
+                        </button>
+                      ))}
+                    </ItemPanel>,
+                    sidebar,
+                    key,
+                  )}
+              </article>
+            );
+          })}
+      </div>
     </div>
   );
 }
