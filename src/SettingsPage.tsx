@@ -323,8 +323,10 @@ export function SettingsPage({
             <fieldset>
               <legend>MCP Platform</legend>
               <p>
-                Node 22+ · Share the Scenes folder with your external agent.
-                Import returned .vascene files as new projects.
+                Optional for external agents. The dashboard works without MCP.
+                Preparing creates the server files and configuration. Add the
+                configuration to your MCP client, which starts the server using
+                Node 22+.
               </p>
               <button
                 onClick={async (e) => {
@@ -332,6 +334,9 @@ export function SettingsPage({
                     .nextElementSibling as HTMLTextAreaElement;
                   try {
                     target.value = await invoke<string>("mcp_config");
+                    say(
+                      "Files ready. Connect the server in your external client to share the Scenes folder.",
+                    );
                     target.select();
                   } catch (e) {
                     say(String(e));

@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -152,12 +152,67 @@ const Cover = memo(function Cover({
     <canvas ref={ref} width={640} height={360} aria-hidden />
   );
 });
+function GenerationStatus({
+  progress,
+  cancel,
+  mode,
+}: {
+  progress: string;
+  cancel: () => void;
+  mode: string;
+}) {
+  const [start] = useState(() => performance.now());
+  const [elapsed, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(
+      () => tick(Math.floor((performance.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [start]);
+  const stopping = progress.startsWith("Cancelling");
+  const waiting =
+    progress.startsWith("Waiting for assistant text") ||
+    progress.startsWith("Starting Video Agent");
+  return (
+    <div className="idea-progress">
+      <div className="row">
+        <strong role="status">
+          {stopping
+            ? "Cancelling request…"
+            : waiting
+              ? "Waiting for the storyboard"
+              : "Receiving storyboard…"}
+        </strong>
+        <div className="grow" />
+        <time>
+          {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+        </time>
+        <button onClick={cancel} disabled={stopping}>
+          Cancel
+        </button>
+      </div>
+      <progress aria-label="Generating storyboard" />
+      <p>
+        {elapsed >= 60 && waiting
+          ? "Still waiting for the model. Some providers send all shots together. "
+          : ""}
+        {mode === "Autonomous"
+          ? "Studio will check the shots and open your project in a new window."
+          : "You’ll review the shots before creating the project."}
+      </p>
+    </div>
+  );
+}
 type Props = {
   projects: Project[];
   resume: boolean;
   legacy: number[];
   busy: string;
-  output: string;
+  progress: string;
+  cancel: () => void;
+  created: number | null;
+  dismiss: () => void;
   mode: string;
   adapter: string;
   proposal: Project | null;
@@ -172,7 +227,10 @@ export function Dashboard({
   resume,
   legacy,
   busy,
-  output,
+  progress,
+  cancel,
+  created,
+  dismiss,
   mode,
   adapter,
   proposal,
@@ -186,6 +244,7 @@ export function Dashboard({
     [query, filter] = useState(""),
     [sort, order] = useState("Recent");
   const input = useRef<HTMLTextAreaElement>(null);
+  const ready = created === null ? undefined : projects[created];
   const rows = projects
     .map((p, i) => ({
       p,
@@ -280,14 +339,31 @@ export function Dashboard({
             ? "Manual mode · Enable Assisted or Autonomous in Settings"
             : `Video Agent · ${adapter} · ${mode}`}
         </button>
-        {busy && (
-          <div className="idea-progress">
-            <progress aria-label={busy} />
-            <pre>{output.slice(-350)}</pre>
+        {busy && progress && (
+          <GenerationStatus progress={progress} cancel={cancel} mode={mode} />
+        )}
+        {!busy && ready && created !== null && (
+          <div className="idea-review row">
+            <div className="grow" role="status">
+              <strong>{ready.name}</strong>
+              <p>
+                Project saved · {ready.timelines[0].clips.length} shots ·{" "}
+                {clock(total(ready.timelines[0].clips))}
+              </p>
+            </div>
+            <button className="accent" onClick={() => open(created, 0, 0)}>
+              Open project
+            </button>
+            <button aria-label="Dismiss project confirmation" onClick={dismiss}>
+              <X />
+            </button>
           </div>
         )}
         {proposal && (
           <div className="idea-review">
+            <small role="status">
+              Storyboard ready · Review before creating your project
+            </small>
             <h2>{proposal.name}</h2>
             <p>{proposal.bible}</p>
             <small>
@@ -322,27 +398,29 @@ export function Dashboard({
             </button>
           </div>
         )}
-        <div className="starts">
-          {starts.map(([label, example], i) => (
-            <button
-              key={label}
-              disabled={!!busy}
-              title={example}
-              onClick={() => {
-                clear();
-                set(example);
-                input.current?.focus();
-                input.current?.select();
-              }}
-            >
-              <Landscape i={i} />
-              <span>Try a prompt</span>
-              <strong>
-                {label} <ArrowUpRight />
-              </strong>
-            </button>
-          ))}
-        </div>
+        {!busy && !proposal && (
+          <div className="starts">
+            {starts.map(([label, example], i) => (
+              <button
+                key={label}
+                disabled={!!busy}
+                title={example}
+                onClick={() => {
+                  clear();
+                  set(example);
+                  input.current?.focus();
+                  input.current?.select();
+                }}
+              >
+                <Landscape i={i} />
+                <span>Try a prompt</span>
+                <strong>
+                  {label} <ArrowUpRight />
+                </strong>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="project-tools">
           <h2>
             <LayoutGrid />

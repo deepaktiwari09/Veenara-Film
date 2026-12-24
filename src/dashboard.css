@@ -55,7 +55,9 @@
   flex: none;
 }
 .idea textarea {
-  height: 48px;
+  field-sizing: content;
+  color: #191c21;
+  height: auto;
   min-height: 48px;
   max-height: 200px;
   line-height: 24px;
@@ -111,8 +113,36 @@
   margin-bottom: 12px;
 }
 .idea-progress progress {
+  margin-top: 12px;
   width: 100%;
   accent-color: var(--lime);
+}
+.idea-progress time {
+  font-variant-numeric: tabular-nums;
+  color: var(--lime);
+}
+.idea-progress p,
+.idea-review.row p {
+  margin: 8px 0 0;
+  color: #bec8c5;
+  line-height: 1.5;
+}
+.idea-review,
+.idea-progress {
+  overflow-wrap: anywhere;
+  margin-bottom: 28px;
+}
+.idea-review.row {
+  flex-wrap: wrap;
+}
+.idea-review.row .grow {
+  min-width: 0;
+  flex-basis: 50%;
+}
+.idea-review > small[role="status"] {
+  display: block;
+  color: var(--lime);
+  margin-bottom: 10px;
 }
 .starts,
 .project-grid {

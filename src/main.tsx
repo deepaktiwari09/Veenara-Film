@@ -444,6 +444,7 @@ function Studio({
     [saving, saveState] = useState("Local project");
   const activeAgent = useRef<{ job: string; cancelled: boolean } | null>(null);
   const [output, streamText] = useState("");
+  const [created, setCreated] = useState<number | null>(null);
   const [continuation, continueWith] = useState<{
     base: Library;
     target: string;
@@ -618,6 +619,7 @@ function Studio({
         const updated = await appendProject(next, +prefs.retention);
         if (home) {
           setLib(updated);
+          setCreated(updated.projects.length - 1);
           review(null);
           refreshDashboard((v) => v + 1);
         }
@@ -650,6 +652,7 @@ function Studio({
     if (busy || activeAgent.current || prefs.mode === "Manual") return;
     const active = { job: id(), cancelled: false };
     activeAgent.current = active;
+    setCreated(null);
     review(null);
     streamText("Starting Video Agent…");
     task("Setting up your project…", async () => {
@@ -1448,7 +1451,10 @@ function Studio({
           legacy={resume}
           resume={prefs.resume === "On"}
           busy={busy}
-          output={output}
+          progress={activeAgent.current && !creating.current ? output : ""}
+          cancel={stopAgent}
+          created={created}
+          dismiss={() => setCreated(null)}
           mode={prefs.mode}
           adapter={prefs.adapter}
           proposal={setup}
@@ -3122,10 +3128,10 @@ function Studio({
           )}
         </>
       )}
-      {(status || busy) && (
+      {(status || busy) && !(home && activeAgent.current && busy && !creating.current) && (
         <div className="notice" role="status">
           {busy || status}
-          {activeAgent.current ? (
+          {activeAgent.current && !creating.current ? (
             <button onClick={stopAgent}>Cancel</button>
           ) : busy.startsWith("Rendering") ? (
             <button onClick={() => cancel.current.abort()}>Cancel</button>

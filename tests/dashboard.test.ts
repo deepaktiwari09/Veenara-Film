@@ -38,6 +38,18 @@ test("Dashboard setup builds editable shots, a script and reusable cast without 
     p,
   );
 });
+test("Setup asks for compact storyboard choices and still accepts richer scene replies", () => {
+  const request = setupRequest("test");
+  assert.ok(request.length < 3500);
+  assert.match(request, /"camera"/);
+  assert.doesNotMatch(request, /"blinkPeriod"/);
+  const shot = { ...setup.shots[0], blinkPeriod: 137 };
+  assert.equal(
+    fromIdea({ ...setup, shots: [shot] }, "test").timelines[0].clips[0].scene
+      .blinkPeriod,
+    shot.blinkPeriod,
+  );
+});
 test("Invalid setup, unrelated tools and overlong edits fail before creation", () => {
   for (const invalid of [
     { shots: [] },
