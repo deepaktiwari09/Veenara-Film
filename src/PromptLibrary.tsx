@@ -142,7 +142,34 @@ const savedSchema = z.object({
   custom: z.array(briefSchema),
 });
 type Saved = z.infer<typeof savedSchema>;
-function load(): Saved {
+const changed = "studio:templates-changed";
+export function createTemplate(input: Partial<Brief>) {
+  const brief = briefSchema.strict().parse({
+    category: "Storytelling",
+    cast: "Small cast",
+    level: "Medium",
+    seconds: 60,
+    ratio: "16:9",
+    direction: "",
+    check: "",
+    style: "",
+    language: "",
+    ...input,
+    id: crypto.randomUUID(),
+  });
+  const raw = localStorage.getItem(key);
+  const saved =
+    raw === null
+      ? { favorites: [], custom: [] }
+      : savedSchema.parse(JSON.parse(raw));
+  localStorage.setItem(
+    key,
+    JSON.stringify({ ...saved, custom: [brief, ...saved.custom] }),
+  );
+  window.dispatchEvent(new Event(changed));
+  return brief;
+}
+export function load(): Saved {
   try {
     return savedSchema.parse(JSON.parse(localStorage.getItem(key) ?? "null"));
   } catch {
@@ -187,6 +214,11 @@ function LibraryDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, edit] = useState(initial);
   const [saved, setSaved] = useState(load);
+  useLayoutEffect(() => {
+    const refresh = () => setSaved(load());
+    window.addEventListener(changed, refresh);
+    return () => window.removeEventListener(changed, refresh);
+  }, []);
   const [error, warn] = useState("");
   const [query, search] = useState("");
   const [favorites, onlyFavorites] = useState(false);

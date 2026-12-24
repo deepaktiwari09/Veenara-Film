@@ -110,7 +110,13 @@ import { resumeKey } from "./setup";
 import { LiveBuild, useBuildQueue, notifyLibrary } from "./BuildQueue";
 import { beginBuild } from "./projectBuild";
 import type { Project } from "./model";
-import { version } from "./assets";
+import { publish, version } from "./assets";
+import { useLiveBridge, uiCommand } from "./liveBridge";
+import { describe, projectTool, mutateProject, reads } from "./liveEdit";
+import { history as revisions } from "./storage";
+import { librarySchema } from "./pack";
+import { templates, briefSchema, promptFor } from "./briefs";
+import { createTemplate, load as savedTemplates } from "./PromptLibrary";
 import { CharacterStudio } from "./CharacterStudio";
 import { castDirection, checkCast } from "./character";
 import { CastSheet, Performance } from "./CastSheet";
@@ -493,6 +499,11 @@ function Studio({
   const [modal, D] = useState(""),
     [status, S] = useState(message),
     [saving, saveState] = useState("Local project");
+  const [characterProposal, offerCharacter] = useState<{
+    scene: Scene;
+    asset?: number;
+    base: Library;
+  }>();
   const activeAgent = useRef<{ job: string; cancelled: boolean } | null>(null);
   const [output, streamText] = useState("");
   const [created, setCreated] = useState<number | null>(null);
@@ -1330,7 +1341,10 @@ function Studio({
     streamText("Cancelling…");
     invoke("cancel_agent", { job: active.job }).catch((e) => S(String(e)));
   }
-  function ask(kind: "request" | "plan" | "step" | "direct" = "request") {
+  function ask(
+    kind: "request" | "plan" | "step" | "direct" = "request",
+    prompt = prompts[promptKey] ?? "",
+  ) {
     if (activeAgent.current || busy || !desktop) {
       if (!desktop) S("Open the desktop app for terminal agents.");
       return;
@@ -1520,6 +1534,293 @@ function Studio({
     jump(total(cs.slice(0, i)));
   };
   const itemOptions = { prefs, busy: !!busy, brief: p.bible, settings: () => D("Settings") };
+  useLiveBridge(async (call, scene) => {
+    const { name, args: a } = call;
+    if (name === "studio_status")
+      return {
+        window: slot === null ? "main" : `project-${slot}`,
+        tab: home ? "Dashboard" : tab,
+        modal,
+        mode: prefs.mode,
+        adapter: prefs.adapter,
+        busy,
+        status,
+        saving,
+        timeline: ti,
+        clip: index,
+        frame,
+        playing: play,
+      };
+    if (
+      name === "ui_inspect" ||
+      name === "ui_action" ||
+      name === "capture_canvas"
+    )
+      return uiCommand(call);
+    if (home) {
+      if (name === "describe_schema") return describe(a.type, a.field);
+      if (name === "create_template") return createTemplate(a);
+      if (name === "list_templates")
+        return {
+          templates: [...templates, ...savedTemplates().custom].filter((v) =>
+            [v.name, v.category, v.story]
+              .join(" ")
+              .toLowerCase()
+              .includes(a.search?.toLowerCase() ?? ""),
+          ),
+        };
+      if (
+        name === "create_project" ||
+        name === "use_template" ||
+        name === "import_scene"
+      ) {
+        let next: Project;
+        if (name === "import_scene")
+          next = await importScene(scene, async (key) => {
+            if (!(await get(key))) throw Error("Missing local media: " + key);
+          });
+        else {
+          let idea = name === "create_project" ? a.idea : undefined;
+          let template;
+          if (name === "use_template") {
+            const b = [...templates, ...savedTemplates().custom].find(
+              (v) => v.id === a.id,
+            );
+            if (!b) throw Error("Unknown template");
+            template = briefSchema.strict().parse({ ...b, ...a.overrides });
+            idea = promptFor(template);
+          }
+          if (idea && prefs.mode === "Manual")
+            throw Error("Enable Assisted or Autonomous mode in Studio first.");
+          next = idea
+            ? beginBuild(idea, prefs.mode === "Assisted")
+            : blankProject("Untitled");
+          if (template) {
+            next.name = template.name;
+            next.timelines[0].ratio = template.ratio;
+          }
+          if (name === "create_project") {
+            next.name = a.name;
+            if (a.ratio) next.timelines[0].ratio = a.ratio;
+          }
+          if (next.build)
+            next.build.requested = {
+              name: next.name,
+              ratio: name === "create_project" ? a.ratio : template?.ratio,
+            };
+        }
+        const updated = await appendProject(next, +prefs.retention);
+        notifyLibrary();
+        return {
+          project: updated.projects.length - 1,
+          name: next.name,
+          status: next.build?.status ?? "ready",
+        };
+      }
+      const saved = (await latestLibrary()).library;
+      if (!saved) throw Error("No library");
+      if (name === "list_projects")
+        return {
+          projects: saved.projects.map((v, i) => ({
+            project: i,
+            name: v.name,
+            timelines: v.timelines.length,
+            stage: v.build?.stage,
+            status: v.build?.status ?? "ready",
+          })),
+        };
+      if (
+        name === "open_project" ||
+        name === "build_status" ||
+        name === "control_build"
+      ) {
+        const target = saved.projects[a.project];
+        if (!target) throw Error("Unknown project");
+        if (name === "open_project") {
+          const timeline = a.timeline ?? 0;
+          if (!target.timelines[timeline]) throw Error("Unknown timeline");
+          await invoke("open_window", {
+            project: a.project,
+            name: target.name,
+            timeline,
+            frame: a.frame ?? 0,
+          });
+          return { window: `project-${a.project}`, draft: !!target.build };
+        }
+        if (name === "control_build") {
+          const b = target.build;
+          if (
+            !b ||
+            !(
+              a.action === "pause"
+                ? ["running", "queued"]
+                : ["paused", "failed"]
+            ).includes(b.status)
+          )
+            throw Error("Action unavailable for this build stage.");
+          await buildAction(
+            a.project,
+            target,
+            a.action === "retry" ? "resume" : a.action,
+          );
+        }
+        const current = (await latestLibrary()).library!.projects[a.project];
+        return {
+          name: current.name,
+          build: current.build ?? null,
+          shots: current.timelines[0].clips.length,
+        };
+      }
+      throw Error("Open the project first.");
+    }
+    const selected = "timeline" in a ? (a.timeline ?? ti) : ti;
+    const timeline = p.timelines[selected];
+    if (!timeline) throw Error("Unknown timeline");
+    if (name === "list_commands")
+      return {
+        commands: commands().map(({ label, keys }) => ({ label, keys })),
+      };
+    if (name === "agent_status")
+      return {
+        running: !!activeAgent.current,
+        progress: output,
+        proposal: draft?.data,
+        chat: p.chat.slice(-12),
+        status,
+      };
+    if (name === "cancel_agent") {
+      if (!activeAgent.current) throw Error("No running agent");
+      stopAgent();
+      return { stopping: true };
+    }
+    if (name === "render_status") return { jobs };
+    if (name === "control_render") {
+      const j = jobs.find((j) => j.id === a.job);
+      if (
+        !j ||
+        !(
+          a.action === "resume"
+            ? ["Paused"]
+            : a.action === "pause"
+              ? ["Running", "Queued"]
+              : ["Paused", "Running", "Queued"]
+        ).includes(j.state)
+      )
+        throw Error("Render action unavailable");
+      queue[a.action](a.job);
+      return { job: a.job, action: a.action };
+    }
+    if (name === "project_history")
+      return {
+        revisions: await revisions(),
+        undo: past.current.length,
+        redo: future.current.length,
+      };
+    if (name === "preview_frame") {
+      if (a.frame >= total(timeline.clips))
+        throw Error("Frame outside timeline");
+      const { c: shot, local } = locate(timeline.clips, a.frame);
+      if (shot.media) throw Error("Use the editor preview for imported media");
+      const canvas = document.createElement("canvas"),
+        [w, h] = sizes[timeline.ratio];
+      canvas.width = a.width ?? 640;
+      canvas.height = Math.round((canvas.width * h) / w);
+      draw(canvas, shot.scene, sourceAt(shot, local));
+      return { png: canvas.toDataURL().split(",")[1] };
+    }
+    if (name === "export_scene") return compile(timeline);
+    if (reads.has(name)) return projectTool(call, lib, pi, ti, index);
+    if (busy || modal || current.current !== lib)
+      throw Error("Finish the active dialog or operation first.");
+    if (name === "ask_agent") {
+      if (prefs.mode === "Manual" || (!n && !page))
+        throw Error("Choose an enabled workspace and agent mode.");
+      if (tab === "Storyboard") inspectItem(false);
+      A(true);
+      ask("request", a.request);
+      return { started: true };
+    }
+    if (name === "render_mp4") {
+      if (!timeline.clips.length) throw Error("Add a shot before rendering.");
+      const job = await enqueue(queue, {
+        timeline: structuredClone(timeline),
+        slot: pi,
+        backend: prefs.renderer,
+        stamp: new Date().toISOString(),
+      });
+      return { job };
+    }
+    if (name === "playback") {
+      const at = a.frame ?? (selected === ti ? frame : 0);
+      if (at >= total(timeline.clips)) throw Error("Frame outside timeline");
+      T(selected);
+      jump(at);
+      select("Timeline");
+      playing(a.action === "play");
+      return { timeline: selected, frame: at, playing: a.action === "play" };
+    }
+    if (name === "run_command") {
+      const command = commands().find((c) => c.label === a.label);
+      if (
+        !command ||
+        (!n &&
+          ![
+            "Open Timeline",
+            "Open Storyboard",
+            "Open Script",
+            "Open Catalog · Asset Manager",
+          ].includes(a.label))
+      )
+        throw Error("Unavailable command.");
+      command.run();
+      return { command: a.label };
+    }
+    if (name === "propose_character") {
+      const prior = a.asset === undefined ? undefined : p.assets[a.asset];
+      if (
+        a.asset !== undefined &&
+        (prior?.kind !== "Character" || prior.archived)
+      )
+        throw Error("Select an active character");
+      if (p.locks?.includes("Catalog"))
+        throw Error("Project catalog is locked");
+      const design = schema.parse({
+        ...defaults,
+        prop: "None",
+        action: "Idle",
+        ...prior?.scene,
+        ...a.look,
+        actor: a.name,
+        title: a.name,
+        castMode: "On screen",
+      });
+      offerCharacter({ scene: design, asset: a.asset, base: lib });
+      openModal("Review MCP character");
+      return { awaitingApproval: true, name: a.name };
+    }
+    if (name === "history_action") {
+      if (!(a.action === "undo" ? past : future).current.length)
+        throw Error("No matching transaction");
+      undo(a.action === "undo");
+    } else {
+      const next = structuredClone(lib);
+      const result = mutateProject(call, next, pi, ti, index);
+      const validated = librarySchema.parse(next);
+      if (
+        !edit((l) => {
+          l.projects[pi] = validated.projects[pi];
+          l.global = validated.global;
+        })
+      )
+        throw Error("Edit rejected by Studio");
+      if (!(await lastWrite.current))
+        throw Error("Edit not confirmed on disk. Inspect save status.");
+      return result;
+    }
+    if (!(await lastWrite.current))
+      throw Error("History change not confirmed on disk");
+    return { saved: true };
+  });
   const deletionBlock = busy
     ? "Task in progress"
     : c.locks.length || p.locks?.includes("Sequence")
@@ -3568,7 +3869,55 @@ function Studio({
         )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Video Agent · Next clip" ? (
+          {modal === "Review MCP character" && characterProposal ? (
+            <div data-human-only>
+              <h3>{characterProposal.scene.actor}</h3>
+              {characterProposal.scene.puppet ? (
+                <CastSheet scene={characterProposal.scene} />
+              ) : (
+                <Frame s={characterProposal.scene} f={0} width={400} />
+              )}
+              <button
+                className="accent"
+                disabled={characterProposal.base !== lib}
+                onClick={() => {
+                  const { scene, asset } = characterProposal;
+                  if (
+                    edit((_, p) => {
+                      if (asset === undefined)
+                        p.assets.push({
+                          id: id(),
+                          name: scene.actor,
+                          kind: "Character",
+                          scene,
+                        });
+                      else {
+                        publish(
+                          p.assets[asset],
+                          { scene },
+                          "MCP character revision",
+                        );
+                        p.assets[asset].name = scene.actor;
+                      }
+                    })
+                  ) {
+                    D("");
+                    offerCharacter(undefined);
+                  }
+                }}
+              >
+                Approve character
+              </button>
+              <button
+                onClick={() => {
+                  D("");
+                  offerCharacter(undefined);
+                }}
+              >
+                Discard
+              </button>
+            </div>
+          ) : modal === "Video Agent · Next clip" ? (
             <NextClip
               key={liveTarget.current}
               timeline={t}

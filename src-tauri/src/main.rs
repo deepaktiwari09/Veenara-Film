@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod storage;
+mod live_mcp;
 mod speech;
 mod foley;
 use std::{
@@ -296,7 +297,9 @@ fn mcp_config(app: tauri::AppHandle) -> ResultS<String> {
     fs::create_dir_all(&shared).map_err(err)?;
     let script = root.join("studio.mjs");
     fs::write(&script, include_bytes!("../../gen/studio.mjs")).map_err(err)?;
-    Ok(serde_json::json!({"mcpServers":{"video-agent":{"command":"node","args":[script,shared]}}}).to_string())
+    let live = root.join("Live");
+    fs::create_dir_all(&live).map_err(err)?;
+    Ok(serde_json::json!({"mcpServers":{"video-agent":{"command":"node","args":[script,shared,live]}}}).to_string())
 }
 fn main() {
     tauri::Builder::default()
@@ -329,6 +332,8 @@ fn main() {
             exchange::exchange_job,
             delivery::deliver,
             mcp_config,
+            live_mcp::mcp_next,
+            live_mcp::mcp_reply,
             lab
         ])
         .run(tauri::generate_context!())

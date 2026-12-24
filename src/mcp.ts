@@ -6,6 +6,7 @@ import { compile } from "./runtimeBridge";
 import { validate, type Runtime } from "./engine/runtime";
 import { ratios, total, project } from "./model";
 import { graphic } from "./engine/graphics";
+import { liveTools } from "./liveTools";
 
 const file = z.string().regex(/^[A-Za-z0-9_-]{1,80}\.vascene$/);
 const input = {
@@ -132,7 +133,7 @@ function execute(root: string, name: string, args: unknown) {
       throw Error("Unknown tool");
   }
 }
-export function rpc(root: string, value: unknown) {
+export function rpc(root: string, value: unknown, live = false) {
   const request = z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -164,7 +165,7 @@ export function rpc(root: string, value: unknown) {
           ? version
           : "2025-11-25",
         capabilities: { tools: {} },
-        serverInfo: { name: "video-agent-studio", version: "1.0.0" },
+        serverInfo: { name: "video-agent-studio", version: "2.0.0" },
       },
     };
   }
@@ -173,11 +174,20 @@ export function rpc(root: string, value: unknown) {
     return {
       ...base,
       result: {
-        tools: Object.entries(input).map(([name, schema]) => ({
-          name,
-          description: descriptions[name as keyof typeof input],
-          inputSchema: z.toJSONSchema(schema),
-        })),
+        tools: [
+          ...Object.entries(input).map(([name, schema]) => ({
+            name,
+            description: descriptions[name as keyof typeof input],
+            inputSchema: z.toJSONSchema(schema),
+          })),
+          ...(live
+            ? Object.entries(liveTools).map(([name, tool]) => ({
+                name,
+                description: tool.description,
+                inputSchema: z.toJSONSchema(tool.schema),
+              }))
+            : []),
+        ],
       },
     };
   if (method !== "tools/call")

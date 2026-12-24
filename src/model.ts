@@ -608,7 +608,7 @@ export function apply(
         revise(target, {}, note, [start ?? target.start, end ?? target.end]);
         break;
       case "duplicate":
-        t.clips.splice(index + 1, 0, { ...structuredClone(target), id: id() });
+        t.clips.splice(index + 1, 0, copyClip(target));
         break;
       case "remove":
         if (target.locks.length || t.clips.length === 1)

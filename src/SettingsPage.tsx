@@ -323,10 +323,9 @@ export function SettingsPage({
             <fieldset>
               <legend>MCP Platform</legend>
               <p>
-                Optional for external agents. The dashboard works without MCP.
-                Preparing creates the server files and configuration. Add the
-                configuration to your MCP client, which starts the server using
-                Node 22+.
+                Prepare live access for a trusted local client using Node 22+.
+                Connected agents can read and edit open projects, operate Studio
+                controls, start AI jobs and export video. Keep Studio open.
               </p>
               <button
                 onClick={async (e) => {
@@ -335,7 +334,7 @@ export function SettingsPage({
                   try {
                     target.value = await invoke<string>("mcp_config");
                     say(
-                      "Files ready. Connect the server in your external client to share the Scenes folder.",
+                      "Ready. Update the video-agent entry in your MCP client and restart the server.",
                     );
                     target.select();
                   } catch (e) {

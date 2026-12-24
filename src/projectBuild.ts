@@ -158,6 +158,10 @@ export function acceptStage(
   switch (b.stage) {
     case "script": {
       const plan = outline.parse(value);
+      if (b.requested) {
+        plan.name = b.requested.name.slice(0, 100);
+        if (b.requested.ratio) plan.ratio = b.requested.ratio;
+      }
       b.outline = plan;
       p.name = plan.name;
       p.bible = plan.brief;

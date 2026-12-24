@@ -209,6 +209,7 @@ const project = projectData.transform((p) => {
   }
   return p;
 });
+export const timelineSchema = projectData.shape.timelines.element;
 export const librarySchema = z.object({
   creator: profileSchema.optional(),
   projects: z.array(project),

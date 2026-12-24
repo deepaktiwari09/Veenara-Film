@@ -31,7 +31,7 @@ export async function enqueue(
     running.delete(key);
     throw e;
   }
-  queue.add(
+  return queue.add(
     s.delivery
       ? `${s.timeline.name} · ${s.delivery.codec} ${s.delivery.video}k`
       : s.timeline.name,

@@ -46,6 +46,9 @@ export const buildSchema = z.object({
   id: z.uuid(),
   version: z.int().nonnegative(),
   idea: z.string(),
+  requested: z
+    .object({ name: z.string().min(1), ratio: ratios.optional() })
+    .optional(),
   assisted: z.boolean(),
   stage: z.enum(["script", "cast", "approval", "sets", "shots", "review"]),
   status: z.enum(["queued", "running", "paused", "failed", "waiting"]),
