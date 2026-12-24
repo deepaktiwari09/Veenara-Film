@@ -24,6 +24,44 @@ export function castPartner(asset: Asset): NonNullable<Scene["partner"]> {
   };
 }
 
+export function supporting(asset: Asset, i: number) {
+  return {
+    ...castPartner(asset),
+    x: (i % 2 ? 1 : -1) * (175 + 100 * (Math.floor(i / 2) % 5)),
+    travel: 0,
+    size: Math.max(0.28, 0.69 - 0.13 * Math.floor(i / 10)),
+    front: false,
+    view: i % 2 ? ("Left34" as const) : ("Right34" as const),
+  };
+}
+export function ensembleAt(s: Scene, f: number) {
+  if (s.castMode === "Off screen") return [];
+  const u = Math.min(1, f / Math.max(1, (s.sourceSpan ?? s.frames) - 1));
+  return (s.ensemble ?? [])
+    .map((a, i) => {
+      const scene: Scene = {
+        ...partnerScene({ ...s, partner: a }, f),
+        partner: undefined,
+        ensemble: undefined,
+        interaction: "Off",
+        heldItem: a.puppet.prop,
+        blinkPeriod: 71 + i * 3,
+        prop: "None",
+      };
+      const x = a.x + a.travel * u,
+        y = 191 - 196 * a.size;
+      return {
+        i,
+        x,
+        y,
+        size: a.size,
+        front: a.front,
+        scene,
+        rig: sampleCast(scene, f)!,
+      };
+    })
+    .sort((a, b) => a.size - b.size);
+}
 export function partnerScene(s: Scene, f: number): Scene {
   const a = s.partner!;
   const react = f >= (a.reactionFrame ?? (s.cue ?? 0) + (s.duration ?? 24));

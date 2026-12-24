@@ -57,7 +57,7 @@ inline void footwear(const Character& c,const Pose& p,int i) {
   }
 }
 inline void layers(const Character& c,const Pose& p,F a,F w,Point t,Point h) {
-  F x=t.x,y=t.y,b=h.y,tail=sin(p.phase)*3;
+  F x=t.x,y=t.y,b=h.y,tail=clamp((p.cloth[6].x-p.cloth[0].x)*.45f,-10.f,10.f);
   U v=c.accent,j=c.jacketColor;
   auto stripe=[&](F q,F weight,U col){
     F mid=ler(x,h.x,q),r=ler(a,w,q)*.88f;
@@ -106,7 +106,12 @@ inline void layers(const Character& c,const Pose& p,F a,F w,Point t,Point h) {
   }
   if(p.front<0)return;
   switch(c.neckwear){
-    case Neckwear::Scarf: line(x-12,y,x+12,y,8,v);line(x+8,y,x+12+tail,y+28,7,v);break;
+    case Neckwear::Scarf:
+      line(x-12,y,x+12,y,8,v);
+      for(int i=1;i<=6;i++){
+        Point a=p.cloth[i-1],b=p.cloth[i];
+        line(a.x,a.y,b.x,b.y,7,v);
+      }break;
     case Neckwear::Tie: poly({{x,y},{x+4,y+20},{x,y+25},{x-4,y+20}},v,1);break;
     case Neckwear::Bow: for(F n:{-1.f,1.f})poly({{x,y+4},{x+n*10,y-1},{x+n*10,y+9}},v,1);break;
     case Neckwear::Lanyard:case Neckwear::Medal:

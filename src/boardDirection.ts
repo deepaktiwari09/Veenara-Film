@@ -14,6 +14,17 @@ const plan = z.strictObject({
         acting: z.enum(parts.Action).optional(),
         expression: z.enum(parts.Mood).optional(),
         partnerAction: z.enum(parts.Action).optional(),
+        supporting: z
+          .array(
+            z.strictObject({
+              index: z.int().min(0).max(31),
+              action: z.enum(parts.Action),
+              reaction: z.enum(parts.Mood),
+              reactionFrame: z.int().min(0),
+            }),
+          )
+          .max(32)
+          .optional(),
         reaction: z.enum(parts.Mood).optional(),
         reactionFrame: z.int().min(0).optional(),
         camera: schema.shape.camera.optional(),
@@ -40,6 +51,14 @@ export function directionRequest(board: Panel[]) {
       ? s.castBeats?.map((b) => ({ ...b, prop: "None" }))
       : s.castBeats,
     partner: s.partner?.name,
+    supporting: s.ensemble?.map(({ name, x, travel, size, action }, index) => ({
+      index,
+      name,
+      x,
+      travel,
+      size,
+      action,
+    })),
     interaction: s.interaction,
     contact: usesBothHands(s) ? (s.cue ?? 0) + (s.duration ?? 24) : undefined,
     prop: s.prop,
@@ -56,6 +75,16 @@ export function directBoard(board: Panel[], raw: unknown) {
     const d = panels[i],
       s = panel.scene;
     if (d.index !== i) throw Error("Unexpected panel order.");
+    const cues = new Map(d.supporting?.map((c) => [c.index, c]));
+    if (
+      cues.size !== (d.supporting?.length ?? 0) ||
+      d.supporting?.some(
+        (c) => !s.ensemble?.[c.index] || c.reactionFrame >= s.frames,
+      )
+    )
+      throw Error(
+        `Check supporting cast and reaction timing on panel ${i + 1}.`,
+      );
     if (
       (d.reaction || d.partnerAction || d.reactionFrame !== undefined) &&
       !s.partner
@@ -75,6 +104,17 @@ export function directBoard(board: Panel[], raw: unknown) {
       review: d.review,
       scene: {
         ...s,
+        ensemble: s.ensemble?.map((a, j) => {
+          const cue = cues.get(j);
+          return cue
+            ? {
+                ...a,
+                action: cue.action,
+                reaction: cue.reaction,
+                reactionFrame: cue.reactionFrame,
+              }
+            : a;
+        }),
         camera: d.camera ?? s.camera,
         lightRig: d.light ?? s.lightRig,
         acting: d.acting ?? s.acting,

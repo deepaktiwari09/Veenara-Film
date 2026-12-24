@@ -55,14 +55,15 @@ function advance(
       b.x += b.vx * dt;
       b.y += b.vy * dt;
     }
-    if (next[1]) {
-      const a = next[0],
-        vx = a.vx,
-        vy = a.vy;
-      collide(a, next[1], e);
-      const speed = Math.hypot(vx - a.vx, vy - a.vy);
-      if (speed > 12) a.contacts!.body = speed;
-    }
+    for (let j = 0; j < next.length; j++)
+      for (let k = j + 1; k < next.length; k++) {
+        const a = next[j],
+          vx = a.vx,
+          vy = a.vy;
+        collide(a, next[k], e);
+        const speed = Math.hypot(vx - a.vx, vy - a.vy);
+        if (speed > 12) a.contacts!.body = speed;
+      }
     for (const b of next) {
       for (const { node, vx, vy } of blocks) {
         const dx = b.x - node.x + vx * (7 - i) * dt,
@@ -114,6 +115,105 @@ function advance(
   }
   return next;
 }
+// Root bodies live on the stage plane. Their children follow their solved transforms.
+// Cache sparse checkpoints so long reverse scrubs do not retain every frame.
+let motion: { key: string; states: Map<number, Body[]> } | undefined;
+export function movingRoots(s: Scene, f: number) {
+  const nodes = s.world ?? [];
+  const active = nodes.filter(
+    (n) =>
+      n.velocity &&
+      !n.parent &&
+      n.collisionRadius &&
+      !n.hidden &&
+      n.kind !== "Group" &&
+      n.kind !== "None" &&
+      n.condition !== "Broken",
+  );
+  if (!active.length) return nodes;
+  const span = Math.max(1, (s.sourceSpan ?? s.frames) - 1);
+  const key = JSON.stringify([
+    nodes,
+    span,
+    s.gravity,
+    s.restitution,
+    s.friction,
+  ]);
+  if (motion?.key !== key)
+    motion = {
+      key,
+      states: new Map([
+        [
+          0,
+          active.map((n) => ({
+            x: n.x,
+            y: n.y,
+            vx: n.velocity!.x,
+            vy: n.velocity!.y,
+            mass: n.velocity!.mass,
+            radius: Math.min(380, n.collisionRadius! * n.scale),
+          })),
+        ],
+      ]),
+    };
+  const states = motion.states,
+    index = Math.max(0, Math.min(17999, Math.floor(f)));
+  let start = index;
+  while (!states.has(start)) start--;
+  let bodies = states.get(start)!;
+  const ignored = new Set(active.map((n) => n.id));
+  for (let j = 0; j < 8; j++)
+    for (const n of nodes)
+      if (n.parent && ignored.has(n.parent)) ignored.add(n.id);
+  const solids = nodes.filter((n) => !ignored.has(n.id));
+  for (let i = start + 1; i <= index; i++) {
+    const prior = resolveWorld(solids, (i - 1) / span);
+    const blocks: Blocker[] = [];
+    resolveWorld(solids, i / span).forEach((node, j) => {
+      if (
+        node.collisionRadius &&
+        !node.hidden &&
+        node.kind !== "Group" &&
+        node.kind !== "None" &&
+        node.condition !== "Broken"
+      )
+        blocks.push({
+          node,
+          vx: (node.x - prior[j].x) * fps,
+          vy: (node.y - prior[j].y) * fps,
+        });
+    });
+    bodies = advance(
+      bodies,
+      s.gravity ?? 960,
+      s.restitution ?? 0.55,
+      s.friction ?? 0.22,
+      blocks,
+    );
+    if (i % 60 === 0 || i === index) states.set(i, bodies);
+    if (i > 1 && (i - 1) % 60) states.delete(i - 1);
+  }
+  return nodes.map((n) => {
+    const i = active.indexOf(n);
+    if (i < 0) return n;
+    const b = bodies[i],
+      bound = (v: number) => Math.max(-2400, Math.min(2400, v));
+    return {
+      ...n,
+      x: b.x,
+      y: b.y,
+      driftX: undefined,
+      driftY: undefined,
+      velocity: { x: bound(b.vx), y: bound(b.vy), mass: b.mass },
+    };
+  });
+}
+export function worldAt(s: Scene, f: number) {
+  return resolveWorld(
+    movingRoots(s, f),
+    f / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
+  );
+}
 // Keep just the current trajectory. Rebuild from its launch state when
 // editing any physical input; backward seeks reuse immutable samples.
 let cache: { key: string; frames: Body[][] } | undefined;
@@ -156,8 +256,8 @@ export function simulate(
     const blocks: Blocker[] = [];
     if (world) {
       const f = (s.releaseFrame ?? 0) + frames.length;
-      const prior = resolveWorld(world, (f - 1) / span);
-      for (const [i, node] of resolveWorld(world, f / span).entries()) {
+      const prior = worldAt(s, f - 1);
+      for (const [i, node] of worldAt(s, f).entries()) {
         if (
           !node.collisionRadius ||
           node.hidden ||

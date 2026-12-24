@@ -1,6 +1,7 @@
 import { groups, revise, type Scene, type Clip, fieldChanged } from "./model";
 import { effects } from "./engine/scene";
 import { sourceAt } from "./engine/remap";
+import { movingRoots } from "./engine/physics";
 export const scopes = [
   "Location and layers",
   "Layers only",
@@ -16,12 +17,17 @@ export function finalWorld(c: Clip) {
   );
   const weight = u * u * (3 - 2 * u);
   // Bake local transforms only. Resolving parent transforms here would apply them twice.
-  return structuredClone(s.world)?.map(({ driftX, driftY, spin, ...n }) => ({
-    ...n,
-    x: Math.max(-1600, Math.min(1600, n.x + (driftX ?? 0) * weight)),
-    y: Math.max(-1000, Math.min(1000, n.y + (driftY ?? 0) * weight)),
-    angle: ((n.angle + (spin ?? 0) * weight + 900) % 360) - 180,
-  }));
+  return (
+    s.world &&
+    structuredClone(movingRoots(s, sourceAt(c, c.end - 1))).map(
+      ({ driftX, driftY, spin, ...n }) => ({
+        ...n,
+        x: Math.max(-1600, Math.min(1600, n.x + (driftX ?? 0) * weight)),
+        y: Math.max(-1000, Math.min(1000, n.y + (driftY ?? 0) * weight)),
+        angle: ((n.angle + (spin ?? 0) * weight + 900) % 360) - 180,
+      }),
+    )
+  );
 }
 export function continueWorld(c: Clip): Partial<Scene> {
   return {

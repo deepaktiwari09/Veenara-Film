@@ -22,7 +22,7 @@ import { panels } from "../src/boards";
 import { produce } from "../src/production";
 import { characterQA } from "../src/characterQA";
 import { planFlight, flightView } from "../src/engine/flight";
-import { simulate } from "../src/engine/physics";
+import { simulate, worldAt } from "../src/engine/physics";
 import { receive, resolveWorld } from "../src/engine/world";
 import { continueWorld } from "../src/continuity";
 import { stagingQA } from "../src/stagingQA";
@@ -360,6 +360,169 @@ test("Trimmed moving parent carries local transforms; solid response and materia
       0,
     ),
   );
+});
+test("Supporting cast retain snapshots, separate cues, visibility checks and spatial traces", async () => {
+  const p = blankProject("Witness"),
+    t = p.timelines[0];
+  p.assets = ["Nila", "Arun", "Jo", "Ira"].map((name) => ({
+    id: id(),
+    kind: "Character",
+    name,
+    scene: { ...scene, actor: name },
+  }));
+  t.script = "[Nila and Jo pass the lantern to Arun as Ira watches.]";
+  const board = panels(t, p.assets);
+  const s = board[0].scene;
+  assert.equal(s.partner?.name, "Arun");
+  assert.deepEqual(
+    s.ensemble?.map((a) => a.name),
+    ["Jo", "Ira"],
+  );
+  const cue = {
+    index: 0,
+    action: "Run",
+    reaction: "Shocked",
+    reactionFrame: 9,
+  };
+  const direct = (supporting: unknown[]) =>
+    directBoard(board, {
+      panels: [
+        {
+          index: 0,
+          framing: "Performance",
+          review: "Check the witness.",
+          supporting,
+        },
+      ],
+    });
+  assert.throws(() => direct([cue, cue]));
+  assert.throws(() => direct([{ ...cue, index: 2 }]));
+  t.board = direct([cue]);
+  t.board[0].scene.ensemble![0].x = 1500;
+  p.assets[2].scene.puppet = { ...scene.puppet!, body: "Small" };
+  const result = await produce(
+    t,
+    3,
+    600,
+    new AbortController().signal,
+    () => {},
+    undefined,
+    p.assets,
+  );
+  const shot = result.clips[0].scene;
+  assert.equal(shot.ensemble![0].puppet.body, "Tall");
+  const reaction = (f: number) =>
+    evaluateFrame(shot, f, 1080, 1920).ensemble[0].rig.mood;
+  assert.equal(reaction(9), "Shocked");
+  assert.equal(reaction(8), "Curious");
+  assert.match(trace(result).csv, /e0_1\.foot0/);
+  assert.ok(
+    stagingQA(result).findings.some(
+      (x) => x.code === "unseen-reaction" && x.frame === 9,
+    ),
+  );
+  Object.assign(
+    shot,
+    planFlight(result.clips, "Story journey", 0, 0, false)[0],
+  );
+  assert.ok(
+    !stagingQA(result).findings.some(
+      (x) => x.code === "unseen-reaction" && x.frame === 9,
+    ),
+  );
+  p.timelines = [result];
+  assert.deepEqual(
+    (await unpack(await pack(p))).timelines[0].clips[0].scene.ensemble,
+    JSON.parse(JSON.stringify(shot.ensemble)),
+  );
+});
+test("Dynamic roots exchange momentum, carry children across cuts and survive backwards seeks", () => {
+  const ball = {
+    id: id(),
+    parent: null,
+    name: "Ball",
+    kind: "Orb" as const,
+    hidden: false,
+    x: -60,
+    y: 0,
+    angle: 0,
+    scale: 1,
+    color: "#888888",
+    depth: 0,
+    collisionRadius: 15,
+    velocity: { x: 180, y: 0, mass: 1 },
+  };
+  const target = { ...ball, id: id(), x: 0, velocity: { x: 0, y: 0, mass: 1 } };
+  const child = {
+    ...ball,
+    id: id(),
+    parent: target.id,
+    x: 10,
+    velocity: undefined,
+    collisionRadius: 0,
+  };
+  const s = schema.parse({
+    ...scene,
+    frames: 90,
+    world: [ball, target, child],
+    gravity: 0,
+    restitution: 1,
+  });
+  const hit = worldAt(s, 10);
+  assert.ok(hit[1].x > 20);
+  assert.equal(hit[2].x, hit[1].x + 10);
+  assert.equal(worldAt(s, 2)[1].x, 0);
+  assert.deepEqual(worldAt(s, 10), hit);
+  const c = clip(s);
+  c.end = 11;
+  const next = { ...s, ...continueWorld(c) };
+  assert.equal(worldAt(next, 1)[1].x, worldAt(s, 11)[1].x);
+  const t = blankProject("Cut").timelines[0];
+  t.clips = [c, clip(s)];
+  assert.ok(stagingQA(t).findings.some((x) => x.code === "world-jump"));
+});
+test("Wind-driven scarf is deterministic and can be pinned", () => {
+  const s = {
+    ...scene,
+    puppet: { ...scene.puppet!, neckwear: "Scarf" as const },
+    wind: 1,
+  };
+  const frame = render(s, 36);
+  assert.notEqual(frame, render({ ...s, wind: -1 }, 36));
+  assert.equal(
+    render({ ...s, fabricMotion: 0 }, 36),
+    render({ ...s, fabricMotion: 0, wind: -1 }, 36),
+  );
+  assert.equal(frame, render(s, 36));
+});
+test("Journey clearance catches a moving foreground crossing between keys", () => {
+  const s = {
+    ...scene,
+    frames: 61,
+    world: [
+      {
+        id: id(),
+        parent: null,
+        name: "Crossing",
+        kind: "Orb" as const,
+        hidden: false,
+        x: -200,
+        y: 0,
+        angle: 0,
+        scale: 1,
+        color: "#888888",
+        depth: 1,
+        collisionRadius: 40,
+        driftX: 1200,
+      },
+    ],
+  };
+  const path = planFlight([clip(s)], "Story journey", 0, 0, true)[0];
+  for (let f = 0; f < 61; f++) {
+    const v = flightView({ ...s, ...path }, f, 1080, 1920),
+      n = worldAt(s, f)[0];
+    assert.ok(Math.hypot(v.x - n.x, v.y - n.y) >= 60 - 1e-6);
+  }
 });
 function render(s: Scene, f = 17) {
   const log: unknown[] = [];

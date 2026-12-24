@@ -6,7 +6,7 @@ import {
   type WorldNode,
   type Scene,
 } from "./engine/scene";
-import { resolveWorld } from "./engine/world";
+import { worldAt } from "./engine/physics";
 import { id } from "./model";
 
 export function WorldBuilder({
@@ -23,10 +23,7 @@ export function WorldBuilder({
     [at, seek] = useState(frame),
     [error, report] = useState("");
   const node = nodes.find((n) => n.id === selected);
-  const resolved = resolveWorld(
-      nodes,
-      at / Math.max(1, (scene.sourceSpan ?? scene.frames) - 1),
-    ),
+  const resolved = worldAt({ ...scene, world: nodes }, at),
     position = resolved.find((n) => n.id === selected);
   function update(patch: Partial<WorldNode>) {
     const result = worldSchema.safeParse(
@@ -214,6 +211,46 @@ export function WorldBuilder({
                   value={node.collisionRadius ?? 0}
                   onChange={(e) => update({ collisionRadius: +e.target.value })}
                 />
+                {!node.parent && !!node.collisionRadius && (
+                  <>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!node.velocity}
+                        onChange={(e) =>
+                          update({
+                            velocity: e.target.checked
+                              ? { x: 0, y: 0, mass: 1 }
+                              : undefined,
+                          })
+                        }
+                      />{" "}
+                      Simulate gravity and impacts instead of drift
+                    </label>
+                    {node.velocity &&
+                      (["x", "y", "mass"] as const).map((k) => (
+                        <label key={k}>
+                          {k === "mass" ? "Mass" : "Velocity " + k} ·{" "}
+                          {node.velocity![k].toFixed(1)}
+                          <input
+                            type="range"
+                            min={k === "mass" ? 0.1 : -2400}
+                            max={k === "mass" ? 100 : 2400}
+                            step={k === "mass" ? 0.1 : 1}
+                            value={node.velocity![k]}
+                            onChange={(e) =>
+                              update({
+                                velocity: {
+                                  ...node.velocity!,
+                                  [k]: +e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                  </>
+                )}
               </fieldset>
             )}
             {(["x", "y", "depth", "angle", "scale"] as const).map((k) => {

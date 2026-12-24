@@ -64,7 +64,7 @@ using namespace night::cast;
 extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,int brows,int nose,
   int glasses,int hatStyle,int outfit,int shoes,int prop,int persona,U skin,U hairColor,U top,U pants,U accent,U shoeColor,
   F height,F width,F headSize,F stride,F tempo,int frame,int duration,int view,int action,int mood,int previous,F gaze,F speech,F turn,F tilt,F blink,int ears,int mouth,int offset,int sample,
-  int shirt,int jacket,int trousers,int neckwear,U jacketColor,F reach,F goalX,F goalY){
+  int shirt,int jacket,int trousers,int neckwear,U jacketColor,F reach,F goalX,F goalY,F wind,F fabric){
   Character c{Species::Human,Body(body),Head(head),Hair(hairStyle),Beard(beard),Eyes(eyes),Brows(brows),Nose(nose),
     Glasses(glasses),Hat(hatStyle),Outfit(outfit),Shoes(shoes),Prop(prop),Personality(persona),
     skin,hairColor,top,pants,accent,shoeColor,height,width,headSize,stride,tempo,Ears(ears),Mouth(mouth),
@@ -97,6 +97,35 @@ extern "C" const F* render(int body,int head,int hairStyle,int beard,int eyes,in
     joints[i++]=p.roll; joints[i++]=p.hand; joints[i++]=p.phase;
     joints[i++]=p.blink; joints[i++]=p.look; joints[i++]=p.tilt;
     return joints;
+  }
+  if(c.neckwear!=Neckwear::None || c.jacket!=Jacket::None){
+    Point old[7];
+    Cue history=q;
+    int first=max(0,frame-24);
+    for(int j=first;j<=frame;j++){
+      history.frame=j;
+      Point root=pose(c,history).chest+Point{8,0};
+      p.cloth[0]=root;
+      for(int k=1;k<=6;k++){
+        Point& v=p.cloth[k];
+        if(j==first)old[k]=v=root+Point{0,5.f*k};
+        Point prev=v;
+        F gust=wind*(1.2f+.45f*sin((j+offset)*.31f+k*.25f));
+        v=v+(v-old[k])*.86f+Point{gust,1.45f};
+        old[k]=prev;
+      }
+      for(int pass=0;pass<8;pass++)for(int k=1;k<=6;k++){
+        auto& a=p.cloth[k-1];auto& b=p.cloth[k];
+        Point delta=b-a;
+        Point fix=delta*(1-5/max(.001f,hypotf(delta.x,delta.y)));
+        if(k>1)a=a+fix*.5f;
+        b=b-fix*(k==1?1.f:.5f);
+      }
+    }
+    for(int k=1;k<=6;k++){
+      Point rest=p.cloth[0]+Point{0,5.f*k};
+      p.cloth[k]=rest+(p.cloth[k]-rest)*fabric;
+    }
   }
   g->RotateTransform(p.roll);
   human(c,p,q);

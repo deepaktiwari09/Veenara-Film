@@ -330,6 +330,7 @@ export function fieldChanged(a: Scene, b: Scene, k: keyof Scene) {
     k === "puppet" ||
     k === "castBeats" ||
     k === "partner" ||
+    k === "ensemble" ||
     k === "flightKeys"
   )
     return JSON.stringify(a[k]) !== JSON.stringify(b[k]);

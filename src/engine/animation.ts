@@ -83,7 +83,7 @@ export function paint(
   const sun = daylight(s);
   if (s.backdrop === "Custom") c.sky(s.sky, s.sky, ink);
   else c.sky(sun.top, sun.middle, ink);
-  const { position, view, light, world } = evaluateFrame(s, f, w, h);
+  const { position, view, light, world, ensemble } = evaluateFrame(s, f, w, h);
   const {
     z,
     pan,
@@ -216,6 +216,25 @@ export function paint(
   paintWorld(c, s, f, pan, world, false, light);
   c.translate(-view.parallax, 0);
   c.blur?.(blurAt(s, "Actor", view.z));
+  function extras(front: boolean) {
+    for (const a of ensemble) {
+      if (a.front !== front) continue;
+      const x = a.x + pan * 0.45;
+      c.save();
+      c.translate(x, a.y);
+      c.scale(a.size, a.size);
+      for (const foot of a.rig.feet)
+        if (foot.y > 175) c.dot(foot.x, 196, 23, "#09091d", 5);
+      castActor(
+        c,
+        a.scene,
+        f,
+        light ? { ...light, direction: light.x < x ? -1 : 1 } : null,
+      );
+      c.restore();
+    }
+  }
+  extras(false);
   if (s.castMode !== "Off screen") {
     groundLight(c, s, position, light);
     if (light && (s.reflection ?? 0.26) > 0) {
@@ -325,6 +344,7 @@ export function paint(
     }
     c.restore();
   }
+  extras(true);
   c.blur?.(blurAt(s, "Foreground", view.z));
   c.translate(-view.parallax * 0.7, 0);
   paintWorld(c, s, f, pan, world, true, light);

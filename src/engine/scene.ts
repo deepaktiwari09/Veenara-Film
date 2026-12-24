@@ -195,6 +195,13 @@ export const drawing = z
   .min(1)
   .max(64);
 export const worldNode = z.strictObject({
+  velocity: z
+    .strictObject({
+      x: z.number().min(-2400).max(2400),
+      y: z.number().min(-2400).max(2400),
+      mass: z.number().min(0.1).max(100),
+    })
+    .optional(),
   collisionRadius: z.number().min(0).max(240).optional(),
   surface: z
     .enum(["Wood", "Metal", "Glass", "Fabric", "Stone", "Rubber"])
@@ -362,24 +369,34 @@ export const puppet = z.strictObject({
   stride: z.number().min(0.5).max(1.5),
   tempo: z.number().min(0.5).max(1.5),
 });
+const performer = z.strictObject({
+  name: z.string().min(1).max(80),
+  asset: z.uuid().optional(),
+  version: z.int().positive(),
+  puppet,
+  skin: color,
+  hair: color,
+  coat: color,
+  build: z.number().min(0.7).max(1.4).optional(),
+  headSize: z.number().min(0.7).max(1.3).optional(),
+  action: z.enum(parts.Action),
+  mood: z.enum(parts.Mood),
+  view: z.enum(parts.View),
+  reaction: z.enum(parts.Mood).optional(),
+  reactionFrame: z.int().min(0).max(17999).optional(),
+});
 export const cues = {
-  partner: z
-    .strictObject({
-      name: z.string().min(1).max(80),
-      asset: z.uuid().optional(),
-      version: z.int().positive(),
-      puppet,
-      skin: color,
-      hair: color,
-      coat: color,
-      build: z.number().min(0.7).max(1.4).optional(),
-      headSize: z.number().min(0.7).max(1.3).optional(),
-      action: z.enum(parts.Action),
-      mood: z.enum(parts.Mood),
-      view: z.enum(parts.View),
-      reaction: z.enum(parts.Mood).optional(),
-      reactionFrame: z.int().min(0).max(17999).optional(),
-    })
+  partner: performer.optional(),
+  ensemble: z
+    .array(
+      performer.extend({
+        x: z.number().min(-1600).max(1600),
+        travel: z.number().min(-1600).max(1600),
+        size: z.number().min(0.2).max(1.5),
+        front: z.boolean(),
+      }),
+    )
+    .max(32)
     .optional(),
   castBeats: z
     .array(

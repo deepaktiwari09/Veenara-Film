@@ -11,14 +11,14 @@ import {
   type Scene,
 } from "./model";
 import { currentLines } from "./writing";
-import { castPartner } from "./engine/ensemble";
+import { castPartner, supporting } from "./engine/ensemble";
 import { continueWorld } from "./continuity";
 export const panelSchema = z.strictObject({
   id: z.uuid(),
   line: z.int().positive(),
   source: z.string(),
   note: z.string(),
-  review:z.string().max(480).optional(),
+  review: z.string().max(480).optional(),
   characterOrigin: z
     .object({
       asset: z.uuid(),
@@ -147,7 +147,21 @@ export function panels(t: Timeline, assets: Asset[] = []) {
                 ? "Talk"
                 : undefined;
       if (action) cast.scene.acting = action;
-      if (other.length === 1) {
+      if (other.length) {
+        const order = (a: Asset) =>
+          normalized(prompt).indexOf(
+            normalized(mentioned([a.name, a.scene.actor], prompt)!),
+          );
+        const recipient = prompt.split(/\b(?:to|from|with)\s+/i).at(-1)!;
+        const first = mentioned(
+          other.flatMap((a) => [a.name, a.scene.actor]),
+          recipient,
+        );
+        const role = (a: Asset) =>
+          first === a.name || first === a.scene.actor ? 0 : 1;
+        other.sort((a, b) => role(a) - role(b) || order(a) - order(b));
+        if (other.length > 1)
+          cast.scene.ensemble = other.slice(1, 33).map(supporting);
         const interaction = /high[- ]fives?/i.test(prompt)
           ? "High five"
           : prop && /\b(pass(es)?|hands?|gives?|throws?)\b/i.test(prompt)
@@ -167,7 +181,9 @@ export function panels(t: Timeline, assets: Asset[] = []) {
           Object.assign(cast.scene, { lightRig: "Prop", opening: 1 });
       }
     }
-    if (location?.world?.some((n) => n.driftX || n.driftY || n.spin)) {
+    if (
+      location?.world?.some((n) => n.velocity || n.driftX || n.driftY || n.spin)
+    ) {
       location = { ...location, ...continueWorld(clip(cast.scene)) };
     }
     return [

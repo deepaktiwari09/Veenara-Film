@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { castPartner } from "./engine/ensemble";
+import { castPartner, supporting } from "./engine/ensemble";
 import { parts } from "./engine/castOptions";
 import type { Asset, Scene } from "./model";
 
@@ -21,7 +21,13 @@ export function PairControls({
       !a.archived &&
       a.scene.actor !== s.actor,
   );
-  if (!s.puppet || (!choices.length && !other)) return null;
+  const group = s.ensemble ?? [];
+  if (!s.puppet || (!choices.length && !other && !group.length)) return null;
+  function edit(i: number, patch: Partial<(typeof group)[number]>) {
+    change({
+      ensemble: group.map((a, j) => (i === j ? { ...a, ...patch } : a)),
+    });
+  }
   return (
     <fieldset>
       <legend>
@@ -50,7 +56,11 @@ export function PairControls({
         </option>
         {other && <option value="remove">Remove partner</option>}
         {choices.map((a, i) => (
-          <option key={i} value={i}>
+          <option
+            key={i}
+            value={i}
+            disabled={group.some((b) => b.asset === a.id)}
+          >
             {a.name}
           </option>
         ))}
@@ -121,6 +131,107 @@ export function PairControls({
           />
         </>
       )}
+      <fieldset>
+        <legend>Supporting cast · {group.length}/32</legend>
+        <label>
+          Add performer
+          <select
+            value=""
+            disabled={group.length >= 32}
+            onChange={(e) =>
+              change({
+                ensemble: [
+                  ...group,
+                  supporting(choices[+e.target.value], group.length),
+                ],
+              })
+            }
+          >
+            <option value="" disabled>
+              Choose from Catalog
+            </option>
+            {choices.map((a, i) => (
+              <option
+                key={a.id}
+                value={i}
+                disabled={
+                  other?.asset === a.id || group.some((b) => b.asset === a.id)
+                }
+              >
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {group.map((a, i) => (
+          <details key={a.asset ?? i}>
+            <summary>
+              {a.name} · v{a.version}
+            </summary>
+            {(
+              [
+                ["action", parts.Action],
+                ["view", parts.View],
+                ["mood", parts.Mood],
+                ["reaction", parts.Mood],
+              ] as const
+            ).map(([k, list]) => (
+              <label key={k}>
+                {k}
+                <select
+                  value={a[k] ?? ""}
+                  onChange={(e) =>
+                    edit(i, { [k]: e.target.value || undefined })
+                  }
+                >
+                  {k === "reaction" && <option value="">Keep mood</option>}
+                  {list.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {(["x", "travel", "size", "reactionFrame"] as const).map((k) => (
+              <label key={k}>
+                {k} · {a[k] ?? "Contact"}
+                <input
+                  type="range"
+                  min={k === "size" ? 0.2 : k === "reactionFrame" ? 0 : -1600}
+                  max={
+                    k === "size"
+                      ? 1.5
+                      : k === "reactionFrame"
+                        ? s.frames - 1
+                        : 1600
+                  }
+                  step={k === "size" ? 0.01 : 1}
+                  value={
+                    a[k] ??
+                    Math.min(s.frames - 1, (s.cue ?? 0) + (s.duration ?? 24))
+                  }
+                  onChange={(e) => edit(i, { [k]: +e.target.value })}
+                />
+              </label>
+            ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={a.front}
+                onChange={(e) => edit(i, { front: e.target.checked })}
+              />{" "}
+              Foreground
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                change({ ensemble: group.filter((_, j) => i !== j) })
+              }
+            >
+              Remove {a.name}
+            </button>
+          </details>
+        ))}
+      </fieldset>
     </fieldset>
   );
 }

@@ -1,6 +1,8 @@
 import type { Scene } from "./scene";
 import { resolveWorld } from "./world";
+import { worldAt } from "./physics";
 import { pose } from "./stage";
+import { ensembleAt } from "./ensemble";
 import type { MapPoint } from "./remap";
 type Segment = {
   start: number;
@@ -21,7 +23,18 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
       Math.max(c.start, (s.cue ?? 0) + (s.duration ?? 24)),
     );
     const focus = s.partner ? cue : Math.floor((c.start + c.end - 1) / 2);
-    for (const f of [...new Set([c.start, focus, c.end - 1])]) {
+    const reactions = (s.ensemble ?? []).flatMap((a) =>
+      a.reaction &&
+      a.reactionFrame !== undefined &&
+      a.reactionFrame >= c.start + 6 &&
+      a.reactionFrame < c.end - 6 &&
+      Math.abs(a.reactionFrame - focus) >= 6
+        ? [a.reactionFrame]
+        : [],
+    );
+    for (const f of [
+      ...new Set([c.start, focus, c.end - 1, ...reactions]),
+    ].sort((a, b) => a - b)) {
       const p = pose(s, f, 1080, 1920);
       const pair = p.interaction;
       const insert = f === focus && p.hasProp;
@@ -53,6 +66,16 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
                 : (head?.y ?? 0)) *
           p.scale;
       let zoom = insert ? 1.65 : reaction ? 1.25 : pair ? 0.72 : 0.96;
+      if (reactions.includes(f)) {
+        const marks = ensembleAt(s, f)
+          .filter((a) => s.ensemble![a.i].reactionFrame === f)
+          .map((a) => a.x + a.rig.head.x * a.size);
+        marks.push(p.x, p.x + (pair?.distance ?? 0) * p.scale);
+        const left = Math.min(...marks),
+          right = Math.max(...marks);
+        x = (left + right) * 0.5;
+        zoom = Math.max(0.1, Math.min(0.95, 365 / (right - left + 125)));
+      }
       if (reaction && p.hasProp && !insert) {
         // Leave room for the item the receiver is now holding under their face.
         const bottom = p.y + (p.propY + 54 * (s.propScale ?? 1)) * p.scale;
@@ -63,25 +86,55 @@ function journey(clips: Segment[], frames: number, avoid: boolean) {
         y = 0;
         zoom = 0.72;
       }
-      if (avoid)
-        for (const n of resolveWorld(
-          s.world ?? [],
-          f / Math.max(1, (s.sourceSpan ?? s.frames) - 1),
-        )) {
-          if (
-            n.hidden ||
-            n.depth <= 0 ||
-            n.kind === "Group" ||
-            n.kind === "None"
-          )
-            continue;
-          const r = (n.collisionRadius || 75) * n.scale + 20;
-          if (Math.hypot(x - n.x, y - n.y) < r) y = n.y - r;
-        }
       if (offset && f === c.start && c.end - c.start > 2) continue;
       keys.push([(offset + f - c.start) / (frames - 1), x, y, zoom]);
     }
     offset += c.end - c.start;
+  }
+  if (keys.length > 600)
+    throw Error(
+      "More than 600 camera marks. Split the journey or synchronize supporting reactions.",
+    );
+  if (!avoid) return keys;
+  // Check the interpolated path at every displayed frame, not just the shot anchors.
+  const ceiling: number[] = [];
+  for (const c of clips)
+    for (let f = c.start; f < c.end; f++) {
+      const [, x] = sampleJourney(keys, ceiling.length / (frames - 1));
+      let limit = Infinity;
+      for (const n of worldAt(c.scene, f)) {
+        if (
+          n.hidden ||
+          n.depth <= 0 ||
+          n.kind === "Group" ||
+          n.kind === "None" ||
+          n.condition === "Broken"
+        )
+          continue;
+        const r = (n.collisionRadius || 75) * n.scale + 20;
+        if (Math.abs(x - n.x) < r) limit = Math.min(limit, n.y - r);
+      }
+      ceiling.push(limit);
+    }
+  if (ceiling.every((y) => !Number.isFinite(y))) return keys;
+  for (let i = 1; i < frames; i++)
+    ceiling[i] = Math.min(ceiling[i], ceiling[i - 1] + 10);
+  for (let i = frames - 2; i >= 0; i--)
+    ceiling[i] = Math.min(ceiling[i], ceiling[i + 1] + 10);
+  // Keep horizontal interpolation intact: lower both bounding keys for each blocked interval.
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1],
+      b = keys[i];
+    const min = Math.min(
+      ...ceiling.slice(
+        Math.round(a[0] * (frames - 1)),
+        Math.round(b[0] * (frames - 1)) + 1,
+      ),
+    );
+    if (min < -100000)
+      throw Error("Foreground blocks this journey. Move the obstacle.");
+    a[2] = Math.min(a[2], min);
+    b[2] = Math.min(b[2], min);
   }
   return keys;
 }

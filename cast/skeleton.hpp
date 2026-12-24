@@ -16,7 +16,9 @@ struct Pose {
   Chain legs[2],arms[2];
   F yaw,front,tilt,phase,look,blink,size,roll;
   int hand;
+  Point cloth[7];
 };
+// Reconstruct a short local history instead of carrying mutable state across seeks.
 inline F cycle(const Character& c,const Cue& q) {
   F speed=q.action==Action::Run ? 1.85f : q.action==Action::Sneak ? .56f : 1.f;
   return (q.frame-q.start)*temperament(c).pace*speed/30;

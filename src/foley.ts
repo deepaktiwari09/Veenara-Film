@@ -154,8 +154,40 @@ export function trace(t: Timeline, muted: string[] = [], seed = 42) {
         position: p,
         view: v,
         world: blockers,
+        ensemble,
       } = evaluateFrame(s, f, w, h);
       const z = (260 * Math.min(w / 410, h / 540)) / v.z;
+      for (const a of ensemble) {
+        const id = `e${index}_${a.i}`,
+          d = a.scene.puppet!,
+          shoes = shoeMaterial(d.shoes);
+        cast[id] ??= {
+          species: "human",
+          shoes,
+          width: a.scene.build ?? 1,
+          height: d.height,
+          glasses: d.glasses.toLowerCase(),
+          hat: d.hat.toLowerCase(),
+          outfit: "cotton",
+        };
+        actors[id] ??= { mass: 65, shoes, comic_blinks: false };
+        const mark = (key: string, q: { x: number; y: number }) =>
+          emit(
+            `${id}.${key}`,
+            a.x + q.x * a.size,
+            (196 - q.y) * a.size,
+            a.front ? 30 : -40,
+          );
+        mark("root", a.rig.hip);
+        mark("head", a.rig.head);
+        mark("chest", a.rig.chest);
+        for (const j of [0, 1]) {
+          mark("foot" + j, a.rig.feet[j]);
+          mark("hand" + j, a.rig.hands[j]);
+          mark("elbow" + j, a.rig.elbows[j]);
+          mark("knee" + j, a.rig.knees[j]);
+        }
+      }
       function emit(
         name: string,
         x: number,

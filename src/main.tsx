@@ -1563,7 +1563,7 @@ function Studio({
     }
   }
   function field(k: keyof Scene) {
-    if (k === "puppet" || k === "castBeats" || k==="partner" || k==="flightKeys") return null;
+    if (k === "puppet" || k === "castBeats" || k==="partner" || k==="ensemble" || k==="flightKeys") return null;
     if (k === "world") return null;
     const raw = schema.shape[k];
     const spec = raw instanceof z.ZodOptional ? raw.unwrap() : raw;

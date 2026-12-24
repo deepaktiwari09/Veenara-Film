@@ -214,6 +214,8 @@ function runtime() {
         reach,
         ((s.separation ?? 220) * 0.5) / size,
         ((s.interaction === "High five" ? -28 : 50) - 196) / size,
+        s.wind ?? 0,
+        s.fabricMotion ?? 0.85,
       );
       if (c) return;
       // Copy into stage-local points immediately: the next sample reuses this buffer.
