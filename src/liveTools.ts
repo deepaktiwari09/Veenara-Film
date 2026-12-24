@@ -15,6 +15,48 @@ const tool = <T extends z.ZodRawShape>(description: string, shape: T) => ({
   schema: z.strictObject(shape),
 });
 export const liveTools = {
+  audio_agent_status: tool(
+    "Verify local Audio Agent Studio MCP discovery and client access.",
+    {},
+  ),
+  audio_job_status: tool("Read an external Audio Agent job and its result.", {
+    job: z.int().positive(),
+  }),
+  import_audio_export: tool(
+    "Copy a completed Audio Agent speech_export or export_audio WAV job to this project's Catalog.",
+    { ...project, job: z.int().positive(), name: text },
+  ),
+  link_audio_voice: tool(
+    "Link an Audio Agent Voice Lab ID to a project Character asset, or omit asset for the project narrator. Null unlinks.",
+    {
+      ...project,
+      asset: index.optional(),
+      voice: z.int().positive().nullable(),
+    },
+  ),
+  list_audio_events: tool(
+    "List selected clip audio, active windows in clip-relative frames, and script cues.",
+    shot,
+  ),
+  assign_sound: tool(
+    "Assign an existing project Sound asset to a clip, or set a reusable asset sound rule. Start offset is clip-relative; other offsets are event-relative. Speech recordings must fit the slot.",
+    {
+      ...timeline,
+      clip: index.optional(),
+      asset: index.optional(),
+      sound: index,
+      role: z.enum(["Dialogue", "Narration", "Effect", "Ambience"]),
+      trigger: z
+        .enum(["Start", "Interaction", "Contact", "Camera midpoint", "Release"])
+        .optional(),
+      offset: index.optional(),
+      frames: z.int().positive().optional(),
+      loop: z.boolean().optional(),
+      volume: z.number().min(0).max(1).optional(),
+      speaker: text.optional(),
+      line: text.optional(),
+    },
+  ),
   studio_status: tool(
     "Inspect the dashboard or an open project window, selection, mode and work in progress.",
     windowTarget,

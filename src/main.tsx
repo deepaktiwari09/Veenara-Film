@@ -57,6 +57,7 @@ import {
   length,
   split,
   copyClip,
+  setClipAudio,
   revise,
   proposal,
   schema,
@@ -100,11 +101,13 @@ import {
 import { spaces, parsePosition, type Space, type Layout } from "./layout";
 import { AssetManager } from "./AssetManager";
 import { compile, importScene } from "./runtimeBridge";
-import { source } from "./media";
+import { decode, importMovie, mix, source, storeTrack } from "./media";
 import { Live } from "./Live";
 import { renderer, type Backend, type Renderer } from "./skia";
 import { Dashboard, GenerationStatus } from "./Dashboard";
 import { ItemPanel } from "./ItemPanel";
+import { ItemAudio } from "./AudioAgent";
+import { audioCall, audioFile, discoverAudio } from "./audioClient";
 import { NextClip } from "./NextClip";
 import { resumeKey } from "./setup";
 import { LiveBuild, useBuildQueue, notifyLibrary } from "./BuildQueue";
@@ -222,7 +225,6 @@ const fresh = (): Library => ({
 });
 import { get } from "idb-keyval";
 import { pack, unpack } from "./pack";
-import { importMovie, mix } from "./media";
 import { engines } from "./engines";
 import type { Media } from "./model";
 function Movie({
@@ -1536,6 +1538,9 @@ function Studio({
   const itemOptions = { prefs, busy: !!busy, brief: p.bible, settings: () => D("Settings") };
   useLiveBridge(async (call, scene) => {
     const { name, args: a } = call;
+    if (name === "audio_agent_status") return discoverAudio();
+    if (name === "audio_job_status")
+      return audioCall("get_job_status", { job: a.job });
     if (name === "studio_status")
       return {
         window: slot === null ? "main" : `project-${slot}`,
@@ -1732,6 +1737,44 @@ function Studio({
     if (reads.has(name)) return projectTool(call, lib, pi, ti, index);
     if (busy || modal || current.current !== lib)
       throw Error("Finish the active dialog or operation first.");
+    if (name === "import_audio_export") {
+      if (p.locks?.some((k) => k === "Catalog" || k === "Audio"))
+        throw Error("Catalog or audio is locked");
+      const file = await audioFile(a.job, a.name);
+      const { key } = await storeTrack(file, 0);
+      if (current.current !== lib)
+        throw Error("Project changed. Retry the import.");
+      const asset = id();
+      if (
+        !edit((_, pr) =>
+          pr.assets.push({
+            id: asset,
+            name: a.name,
+            kind: "Sound",
+            scene: defaults,
+            sound: { key, volume: 0.8 },
+          }),
+        ) ||
+        !(await lastWrite.current)
+      )
+        throw Error("Audio import not confirmed.");
+      return { index: p.assets.length, id: asset };
+    }
+    if (
+      name === "assign_sound" &&
+      (a.role === "Dialogue" || a.role === "Narration")
+    ) {
+      const shot = timeline.clips[a.clip ?? -1],
+        key = p.assets[a.sound]?.sound?.key;
+      if (!shot || !key) throw Error("Choose a clip and a project recording");
+      const duration = (await decode(await source(key))).duration;
+      if (
+        duration * 30 >
+        Math.min(a.frames ?? 18000, length(shot) - (a.offset ?? 0)) + 0.0001
+      )
+        throw Error("Recording exceeds the dialogue slot.");
+      if (current.current !== lib) throw Error("Project changed. Retry.");
+    }
     if (name === "ask_agent") {
       if (prefs.mode === "Manual" || (!n && !page))
         throw Error("Choose an enabled workspace and agent mode.");
@@ -3149,7 +3192,18 @@ function Studio({
                     preview={<Frame media={c.media} s={s} f={Math.floor((c.start+c.end)/2)} ratio={t.ratio} width={480}/>}
                     previous={v=><Frame media={c.media} s={v.scene} f={v.start} ratio={t.ratio} width={360}/>}
                     update={fn=>edit((_,__,___,target)=>fn(target),offset)}
-                  />) : <>
+                  >
+                    <ItemAudio
+                      project={p}
+                      clip={c}
+                      timeline={t}
+                      start={offset}
+                      disabled={!!busy || p.locks?.includes("Audio") || c.locks.includes("Audio")}
+                      save={list => edit((_, __, ___, target) => setClipAudio(target, list))}
+                      sync={motion => edit((_, __, ___, target) => revise(target, motion, "Sync dialogue"))}
+                      voice={v => edit((_, pr) => {pr.narratorVoice = v})}
+                    />
+                  </ItemPanel>) : <>
                   {!page && visible.inspector && workspace.handle("right")}
                   <header>
                     {!page && (
@@ -4114,6 +4168,8 @@ function Studio({
             />
           ) : modal === "Audio Timeline" ? (
             <AudioTimeline
+              project={p}
+              voice={v => edit((_,pr) => {pr.narratorVoice = v})}
               t={t}
               frame={frame}
               save={(tracks) => {

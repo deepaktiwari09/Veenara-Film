@@ -3,6 +3,7 @@ import { get } from "idb-keyval";
 import { createPortal } from "react-dom";
 import { ItemPanel, type PanelOptions } from "./ItemPanel";
 import { CastSheet } from "./CastSheet";
+import { AssetAudio, NewSound } from "./AudioAgent";
 import { Star, Music, Bookmark } from "lucide-react";
 import {
   capture,
@@ -167,6 +168,9 @@ export function AssetManager({
   return (
     <div className="assets">
       <div className="catalog-tools">
+        {!locked && !panel.busy && !p.locks?.includes("Audio") && (
+          <NewSound add={(a) => add(a, false)} />
+        )}
         <button
           className="accent"
           disabled={locked}
@@ -391,6 +395,17 @@ export function AssetManager({
                         )
                       }
                     >
+                      <AssetAudio
+                        asset={a}
+                        project={p}
+                        disabled={
+                          readOnly ||
+                          a.archived ||
+                          panel.busy ||
+                          p.locks?.includes("Audio")
+                        }
+                        update={update}
+                      />
                       {a.kind === "Character" && a.scene.puppet && (
                         <CastSheet
                           key={version(a)}

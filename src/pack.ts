@@ -55,8 +55,11 @@ const origin = z.object({
   version: z.int().positive(),
   global: z.boolean(),
 });
+import { audioBindings } from "./audioBindings";
 const snapshot = z
   .object({
+    audioBindings,
+    audioVoice: z.int().positive().optional(),
     scene: schema,
     media: media.optional(),
     range: z.tuple([frame, frame]).optional(),
@@ -109,6 +112,7 @@ const asset = snapshot
   );
 import { buildSchema } from "./buildState";
 const projectData = z.object({
+  narratorVoice: z.int().positive().optional(),
   build: buildSchema.optional(),
   voices: z.array(voiceSchema).optional(),
   music: z.array(song).optional(),
@@ -162,6 +166,7 @@ const projectData = z.object({
           z
             .object({
               ...range,
+              audioBindings,
               ...itemLog,
               nested: z.int().nonnegative().optional(),
               grade: grade.optional(),
@@ -187,7 +192,9 @@ const projectData = z.object({
               notes: z.array(name),
               feedback: z.array(feedbackSchema).optional(),
               versions: z.array(
-                z.object({ ...range, note: name }).refine(validRange),
+                z
+                  .object({ ...range, note: name, audioBindings })
+                  .refine(validRange),
               ),
             })
             .refine(validRange),
@@ -234,16 +241,21 @@ export function refs(p: Project) {
     ...(p.voices ?? []).flatMap((v) => (v.sample ? [v.sample] : [])),
     ...(p.music ?? []),
     ...p.assets.flatMap((a) =>
-      [a, ...(a.history ?? [])].flatMap<{ key: string }>((v) =>
-        v.media ? [v.media] : v.sound ? [v.sound] : [],
-      ),
+      [a, ...(a.history ?? [])].flatMap<{ key: string }>((v) => [
+        ...(v.media ? [v.media] : v.sound ? [v.sound] : []),
+        ...(v.audioBindings ?? []),
+      ]),
     ),
     ...p.timelines.flatMap((t) => [
       ...(t.tracks ?? []),
       ...(t.video ?? []).flatMap((l) =>
         l.items.flatMap(({ shot }) => (shot.media ? [shot.media] : [])),
       ),
-      ...t.clips.flatMap((c) => (c.media ? [c.media] : [])),
+      ...t.clips.flatMap((c) => [
+        ...(c.media ? [c.media] : []),
+        ...(c.audioBindings ?? []),
+        ...c.versions.flatMap((v) => v.audioBindings ?? []),
+      ]),
     ]),
   ];
 }

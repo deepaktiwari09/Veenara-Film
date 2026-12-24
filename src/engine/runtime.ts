@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { audioBindings } from "../audioBindings";
 import { automation } from "./automation";
 import { grade } from "./grade";
 import { captions } from "./captions";
@@ -14,6 +15,7 @@ const frame = z.int().nonnegative();
 const source = z.strictObject({ key: z.uuid(), name: z.string() });
 const shot = z
   .strictObject({
+    audioBindings,
     scene: schema,
     grade: grade.optional(),
     keys: curve.optional(),

@@ -176,6 +176,8 @@ export type Track = {
   origin?: Origin;
 };
 export type Snapshot = {
+  audioBindings?: import("./audioBindings").AudioBinding[];
+  audioVoice?: number;
   scene: Scene;
   media?: Media;
   range?: [number, number];
@@ -206,6 +208,7 @@ export type Asset = Snapshot &
     })[];
   };
 export type Clip = ItemLog & {
+  audioBindings?: import("./audioBindings").AudioBinding[];
   grade?: import("./engine/grade").Grade;
   timeMap?: import("./engine/remap").MapPoint[];
   keys?: import("./engine/curves").Key[];
@@ -220,7 +223,13 @@ export type Clip = ItemLog & {
   start: number;
   end: number;
   locks: Group[];
-  versions: { scene: Scene; start: number; end: number; note: string }[];
+  versions: {
+    scene: Scene;
+    start: number;
+    end: number;
+    note: string;
+    audioBindings?: Clip["audioBindings"];
+  }[];
   notes: string[];
 };
 export type Timeline = {
@@ -243,6 +252,7 @@ export type Timeline = {
   script: string;
 };
 export type Project = {
+  narratorVoice?: number;
   build?: import("./buildState").Build;
   templates?: import("./engine/graphics").Template[];
   music?: import("./music").Song[];
@@ -438,8 +448,25 @@ export function revise(
     throw Error("Invalid source in/out range");
   c.undoItems?.push(c.versions.length);
   delete c.redoItems;
-  c.versions.push({ scene: c.scene, start: c.start, end: c.end, note });
+  c.versions.push({
+    scene: c.scene,
+    start: c.start,
+    end: c.end,
+    note,
+    ...(c.audioBindings
+      ? { audioBindings: structuredClone(c.audioBindings) }
+      : {}),
+  });
   Object.assign(c, { scene, start, end });
+}
+export function setClipAudio(
+  c: Clip,
+  list: NonNullable<Clip["audioBindings"]>,
+) {
+  if (c.locks.includes("Audio")) throw Error("Clip audio is locked");
+  if (list.length > 128) throw Error("Limit each clip to 128 audio cues.");
+  revise(c, {}, "Edit clip audio");
+  c.audioBindings = list;
 }
 const shot = schema.partial();
 export const proposal = z.strictObject({
@@ -703,6 +730,9 @@ export function placeAsset(
   } else if (a.kind === "Clip") {
     t.clips.splice(insert, 0, {
       ...clip(structuredClone(a.scene)),
+      ...(a.audioBindings
+        ? { audioBindings: structuredClone(a.audioBindings) }
+        : {}),
       media: a.media,
       start: a.range?.[0] ?? 0,
       end: a.range?.[1] ?? a.scene.frames,
@@ -710,11 +740,24 @@ export function placeAsset(
     });
   } else {
     const target = t.clips[index];
+    const audioChange =
+      a.audioBindings?.length ||
+      target.audioBindings?.some((b) => b.source === a.kind);
+    if (audioChange && target.locks.includes("Audio"))
+      throw Error("Clip audio is locked");
+    const bindings = audioChange
+      ? [
+          ...(target.audioBindings ?? []).filter((b) => b.source !== a.kind),
+          ...(a.audioBindings ?? []).map((b) => ({ ...b, source: a.kind })),
+        ]
+      : undefined;
+    if (bindings && bindings.length > 128) throw Error("Too many audio cues");
     revise(
       target,
       Object.fromEntries(groups[a.kind].map((k) => [k, a.scene[k]])),
       note,
     );
+    if (bindings) target.audioBindings = bindings;
     if (origin) (target.origins ??= {})[a.kind] = origin;
   }
 }

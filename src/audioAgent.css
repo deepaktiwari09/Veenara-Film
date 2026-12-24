@@ -1,0 +1,52 @@
+.audio-agent {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.audio-agent summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.audio-agent label,
+.audio-agent small,
+.audio-agent strong,
+.audio-agent audio,
+.audio-agent [role="status"]:not(:empty) {
+  display: block;
+  margin: 9px 0;
+}
+.audio-agent small {
+  color: #aeb6c4;
+}
+.audio-agent
+  :is(audio, progress, textarea, input:not([type="checkbox"]), select) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  min-width: 0;
+}
+.audio-agent progress {
+  accent-color: var(--lime);
+}
+.audio-agent fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.audio-agent button {
+  margin: 4px 6px 4px 0;
+  white-space: normal;
+}
+.audio-entry {
+  padding: 10px;
+  background: #21252c;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+.catalog-tools > .audio-agent[open] {
+  flex: 1 0 100%;
+  padding: 12px;
+  background: #21252c;
+  border-radius: 10px;
+}

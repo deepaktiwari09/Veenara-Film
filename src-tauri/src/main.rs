@@ -2,6 +2,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod storage;
 mod live_mcp;
+mod audio_agent;
 mod speech;
 mod foley;
 use std::{
@@ -334,6 +335,8 @@ fn main() {
             mcp_config,
             live_mcp::mcp_next,
             live_mcp::mcp_reply,
+            audio_agent::audio_agent,
+            audio_agent::audio_result,
             lab
         ])
         .run(tauri::generate_context!())

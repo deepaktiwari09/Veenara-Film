@@ -82,6 +82,10 @@ export function generate(
   if (seconds) s.frames = Math.round(Number(seconds[1]) * 30);
   for (const [kind, a] of picked) {
     if (kind === "Sound") continue;
+    if (a.audioBindings?.length)
+      (shot.audioBindings ??= []).push(
+        ...a.audioBindings.map((b) => ({ ...b, source: b.source ?? kind })),
+      );
     if (kind !== "Clip")
       for (const k of groups[kind]) Object.assign(s, { [k]: a.scene[k] });
     if (a.id)

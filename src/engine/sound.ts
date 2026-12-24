@@ -1,6 +1,7 @@
 import { total, fps, samplesPerFrame, sampleRate } from "./scene";
 import type { Runtime } from "./runtime";
 import { timeAt } from "./remap";
+import { resolveBinding } from "../audioBindings";
 export function sound(
   t: Pick<Runtime, "clips"> & Partial<Pick<Runtime, "tracks">>,
 ) {
@@ -40,6 +41,10 @@ function synth(
   let offset = 44;
   for (const c of t.clips) {
     const { scene: s, start, end, media } = c;
+    const active = c.audioBindings?.filter((b) => resolveBinding(c, b)) ?? [];
+    const customBed = active.some((b) => b.role === "Ambience");
+    const customProp = active.some((b) => b.source === "Prop");
+    const customCamera = active.some((b) => b.source === "Camera");
     if (media || s.space) {
       offset += (end - start) * (samplesPerFrame * 4);
       continue;
@@ -68,7 +73,7 @@ function synth(
       const bed =
         0.16 * Math.sin(hz * phase) + 0.1 * Math.sin((hz * 1.5 + 0.25) * phase);
       const ping =
-        s.prop === "None" || age < 0
+        customProp || s.prop === "None" || age < 0
           ? 0
           : 0.45 *
             Math.sin(
@@ -85,7 +90,7 @@ function synth(
             ) *
             Math.exp(-age * 4);
       const air =
-        s.camera === "Still"
+        customCamera || s.camera === "Still"
           ? 0
           : 0.05 * Math.sin(u * Math.PI) * Math.sin(i * i * 0.008);
       const gain =
@@ -97,7 +102,11 @@ function synth(
           (end * samplesPerFrame - j) / 500,
         );
       for (const pan of [0.65, 1]) {
-        d.setInt16(offset, gain * (bed + air + pan * ping), true);
+        d.setInt16(
+          offset,
+          gain * ((customBed ? 0 : bed) + air + pan * ping),
+          true,
+        );
         offset += 2;
       }
     }

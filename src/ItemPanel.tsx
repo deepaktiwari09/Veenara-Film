@@ -221,6 +221,7 @@ export function ItemPanel<T extends Item>(props: Props<T>) {
         {tab === 0 && (
           <>
             <div className="item-preview">{preview}</div>
+            {!asset && children}
             {!asset && (
               <>
                 <dl>
@@ -293,7 +294,7 @@ export function ItemPanel<T extends Item>(props: Props<T>) {
                 </form>
               </>
             )}
-            {children}
+            {asset && children}
             {!(asset && item.sound) &&
               Object.entries(groups).map(([group, keys]) => {
                 const entries = keys.filter((k) => scene[k] !== undefined);
@@ -301,7 +302,8 @@ export function ItemPanel<T extends Item>(props: Props<T>) {
                   entries.length > 0 && (
                     <details key={group}>
                       <summary>
-                        {group} · {entries.length}
+                        {group === "Audio" ? "Scene volume" : group} ·{" "}
+                        {entries.length}
                       </summary>
                       <dl>
                         {entries.map((k) => (

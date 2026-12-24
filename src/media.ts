@@ -1,4 +1,5 @@
 import { get, set } from "idb-keyval";
+import { resolveBinding } from "./audioBindings";
 import { gainAt } from "./engine/automation";
 import { comedy } from "./engine/comedy";
 import { channel, finishMix, flat } from "./engine/master";
@@ -129,13 +130,29 @@ export async function mix(
     ...a,
     inPoint: 0,
     count: Infinity,
+    loop: undefined as boolean | undefined,
     mapped: undefined as Runtime["clips"][number] | undefined,
   }));
   let at = 0;
   for (const c of t.clips) {
+    for (const a of c.audioBindings ?? []) {
+      const position = resolveBinding(c, a);
+      if (position)
+        clips.push({
+          ...a,
+          ...position,
+          at: at + position.at,
+          mapped: undefined,
+          strip: {
+            ...flat,
+            voice: a.role === "Dialogue" || a.role === "Narration",
+          },
+        });
+    }
     if (c.media?.audio)
       clips.push({
         ...c.media,
+        loop: false,
         at,
         inPoint: c.start,
         mapped: c.timeMap ? c : undefined,
@@ -150,6 +167,7 @@ export async function mix(
         if (shot.media?.audio)
           clips.push({
             ...shot.media,
+            loop: false,
             at,
             inPoint: shot.start,
             mapped: shot.timeMap ? shot : undefined,
@@ -162,19 +180,31 @@ export async function mix(
     if (!a.volume) continue;
     const buffer = cache.get(a.key) ?? (await decode(await source(a.key)));
     cache.set(a.key, buffer);
-    const start = a.mapped ? 0 : a.inPoint * 1600,
-      stop = a.mapped
-        ? a.count * 1600
-        : Math.min(buffer.length, start + a.count * 1600);
+    const start = a.mapped || a.loop ? 0 : a.inPoint * 1600,
+      stop =
+        a.mapped || a.loop
+          ? a.count * 1600
+          : Math.min(buffer.length, start + a.count * 1600);
     const file = stem ? wave(pcm.length / 2) : null;
     const samples = file ? new Int16Array(file.buffer, 44) : null;
     for (let ch = 0; ch < 2; ch++) {
       const raw = buffer.getChannelData(
         Math.min(ch, buffer.numberOfChannels - 1),
       );
-      const x = a.mapped
+      let x = a.mapped
         ? retime(raw, a.mapped, a.mapped.start, a.mapped.end)
         : raw;
+      if (a.loop) {
+        x = new Float32Array(stop);
+        let at = 0,
+          from = (a.inPoint * 1600) % raw.length;
+        while (at < stop) {
+          const n = Math.min(raw.length - from, stop - at);
+          x.set(raw.subarray(from, from + n), at);
+          at += n;
+          from = 0;
+        }
+      }
       let j = 44 + 4 * a.at * 1600 + ch * 2;
       const process = channel(x.subarray(start, stop), a.strip ?? flat, ch);
       for (let i = start; i < stop && j + 1 < bytes.length; i++, j += 4) {

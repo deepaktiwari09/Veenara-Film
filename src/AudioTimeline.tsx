@@ -2,12 +2,19 @@ import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { gainAt, peaks, unity, type Automation } from "./engine/automation";
 import { decode, source, mix } from "./media";
 import { sound } from "./engine/sound";
+import { resolveBinding } from "./audioBindings";
+import { TimelineNarration } from "./AudioAgent";
+import type { Project } from "./model";
 import { total, type Track, type Timeline } from "./model";
 export function AudioTimeline({
+  project,
+  voice,
   t,
   frame,
   save,
 }: {
+  project: Project;
+  voice: (value?: number) => void;
   t: Timeline;
   frame: number;
   save: (tracks: Track[]) => void;
@@ -113,9 +120,54 @@ export function AudioTimeline({
       lock(false);
     }
   }
-  if (!a) return <p>Add audio in Catalog first.</p>;
+  let start = 0;
+  const events = t.clips.flatMap((shot, index) => {
+    const at = start;
+    start += shot.end - shot.start;
+    return (shot.audioBindings ?? []).map((cue, i) => {
+      const range = resolveBinding(shot, cue);
+      return (
+        <p key={`${index}/${i}`}>
+          Clip {index + 1} · {cue.role} · {cue.name} ·{" "}
+          {range
+            ? `F${at + range.at}–${at + range.at + range.count - 1}`
+            : "Inactive"}
+        </p>
+      );
+    });
+  });
+  const linked = events.length ? (
+    <details open>
+      <summary>Clip audio · {events.length}</summary>
+      {events}
+      <small>Edit these placements in Storyboard → Inspect → Audio.</small>
+    </details>
+  ) : null;
+  const narration = !project.locks?.includes("Audio") && (
+    <TimelineNarration
+      project={project}
+      timeline={t}
+      voice={voice}
+      save={(track) => {
+        save([...tracks, track]);
+        return true;
+      }}
+    />
+  );
+  if (!a)
+    return (
+      <fieldset disabled={busy}>
+        {narration}
+        {linked}
+        {linked && <button onClick={() => void preview()}>Preview mix</button>}
+        <p role="status">{error}</p>
+        {url && <audio controls src={url} />}
+      </fieldset>
+    );
   return (
     <fieldset disabled={busy}>
+      {narration}
+      {linked}
       <select
         aria-label="Audio track"
         value={i}

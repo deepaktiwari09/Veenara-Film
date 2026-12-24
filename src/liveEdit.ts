@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { capture, matches, usage, version } from "./assets";
+import { capture, matches, usage, version, publish } from "./assets";
+import { audioBinding, resolveBinding } from "./audioBindings";
 import { boardsSchema, panels } from "./boards";
 import { execute, enforce } from "./creative";
 import { graphic } from "./engine/graphics";
@@ -22,6 +23,7 @@ import {
   proposal,
   ratios,
   revise,
+  setClipAudio,
   schema,
   total,
   type Library,
@@ -93,6 +95,64 @@ export function projectTool(
   const note = "MCP · " + call.name;
   const { name, args: a } = call;
   switch (name) {
+    case "link_audio_voice": {
+      if (a.asset === undefined) p.narratorVoice = a.voice ?? undefined;
+      else {
+        const actor = asset();
+        if (actor.kind !== "Character") throw Error("Choose a character");
+        publish(actor, { ...actor, audioVoice: a.voice ?? undefined }, note);
+      }
+      break;
+    }
+    case "list_audio_events": {
+      const c = shot(),
+        start = total(t.clips.slice(0, ci));
+      return {
+        start,
+        events:
+          c.audioBindings?.map((b) => ({
+            ...b,
+            window: resolveBinding(c, b) ?? null,
+          })) ?? [],
+        cues:
+          t.cues?.filter(
+            (q) => q.at >= start && q.at < start + c.end - c.start,
+          ) ?? [],
+        narrator: p.narratorVoice,
+      };
+    }
+    case "assign_sound": {
+      const v = item(),
+        s = at(p.assets, a.sound, "sound");
+      if (!s.sound || s.archived) throw Error("Choose an active Sound asset");
+      const speech = a.role === "Dialogue" || a.role === "Narration";
+      if (
+        "kind" in v &&
+        (speech || v.kind === "Character" || v.kind === "Sound")
+      )
+        throw Error("Use a clip for speech or a playable preset for effects.");
+      const trigger = a.trigger ?? "Start";
+      if (speech && trigger !== "Start")
+        throw Error("Speech uses a timed slot");
+      const b = audioBinding.parse({
+        key: s.sound.key,
+        name: s.name,
+        role: a.role,
+        trigger,
+        loop: a.loop ?? false,
+        offset:
+          (a.offset ?? 0) + ("start" in v && trigger === "Start" ? v.start : 0),
+        frames: a.frames,
+        volume: a.volume ?? s.sound.volume,
+        speaker: a.speaker,
+        line: a.line,
+      });
+      const list = [...(v.audioBindings ?? []), b];
+      if (list.length > 128) throw Error("Too many audio cues");
+      if ("kind" in v) publish(v, { ...v, audioBindings: list }, note);
+      else setClipAudio(v, list);
+      break;
+    }
     case "inspect_project":
       return {
         name: p.name,
@@ -236,6 +296,8 @@ export function projectTool(
       );
       if (generated?.origins)
         next.origins = { ...generated.origins, ...next.origins };
+      if (generated?.audioBindings)
+        next.audioBindings = generated.audioBindings;
       t.clips.push(next);
       break;
     }
@@ -329,6 +391,7 @@ export function projectTool(
   };
 }
 export const reads = new Set([
+  "list_audio_events",
   "inspect_project",
   "inspect_timeline",
   "inspect_clip",

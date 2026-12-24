@@ -31,14 +31,25 @@ export function restoreItem(item: Item, action: "undo" | "redo" | number) {
   const current = versions.length;
   if ("versions" in item) {
     const v = item.versions[index];
+    if (
+      item.locks.includes("Audio") &&
+      JSON.stringify(item.audioBindings) !== JSON.stringify(v.audioBindings)
+    )
+      throw Error("Clip audio is locked");
     // Clear optional fields absent from the prior scene before validating locks.
     const reset = Object.fromEntries(
       Object.keys(item.scene).map((k) => [k, undefined]),
     );
     revise(item, { ...reset, ...v.scene }, note, [v.start, v.end]);
+    if (v.audioBindings) item.audioBindings = structuredClone(v.audioBindings);
+    else delete item.audioBindings;
   } else {
     const v = item.history![index];
-    publish(item, v, note);
+    publish(
+      item,
+      { ...v, audioVoice: v.audioVoice, audioBindings: v.audioBindings },
+      note,
+    );
     if (v.details) {
       item.name = v.details.name;
       item.tags = v.details.tags?.slice();

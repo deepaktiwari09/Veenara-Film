@@ -5,6 +5,9 @@ export function capture(c: Clip, kind: Asset["kind"]): Snapshot {
     throw Error("Choose an animated shot for this preset.");
   return structuredClone({
     scene: c.scene,
+    ...(kind === "Clip" && c.audioBindings
+      ? { audioBindings: c.audioBindings }
+      : {}),
     media: c.media,
     range: [c.start, c.end] as [number, number],
   });
@@ -28,6 +31,8 @@ export function publish(a: Asset, next: Snapshot, note = "Publish version") {
       media,
       range,
       sound,
+      audioBindings: a.audioBindings,
+      audioVoice: a.audioVoice,
       note,
       details: { name: a.name, tags: a.tags, description: a.description },
     }),
@@ -39,6 +44,9 @@ export function publish(a: Asset, next: Snapshot, note = "Publish version") {
       media: next.media,
       range: next.range,
       sound: next.sound,
+      audioBindings:
+        "audioBindings" in next ? next.audioBindings : a.audioBindings,
+      audioVoice: "audioVoice" in next ? next.audioVoice : a.audioVoice,
     }),
   );
 }

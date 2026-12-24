@@ -104,7 +104,16 @@ export function enforce(before: Project, after: Project) {
     deny("Catalog");
   if (
     locks.includes("Audio") &&
-    (different(before.voices, after.voices) ||
+    (before.narratorVoice !== after.narratorVoice ||
+      different(
+        before.assets
+          .map((a) => [a.id, a.audioVoice, a.audioBindings, a.sound])
+          .filter((a) => a.slice(1).some(Boolean)),
+        after.assets
+          .map((a) => [a.id, a.audioVoice, a.audioBindings, a.sound])
+          .filter((a) => a.slice(1).some(Boolean)),
+      ) ||
+      different(before.voices, after.voices) ||
       different(before.music, after.music))
   )
     deny("Audio");
@@ -153,8 +162,25 @@ export function enforce(before: Project, after: Project) {
     if (locks.includes("Audio") && different(t.video, next.video))
       deny("Audio");
     const byId = new Map(next.clips.map((c) => [c.id, c]));
+    if (
+      locks.includes("Audio") &&
+      different(
+        t.clips
+          .filter((c) => c.audioBindings?.length)
+          .map((c) => [c.id, c.audioBindings]),
+        next.clips
+          .filter((c) => c.audioBindings?.length)
+          .map((c) => [c.id, c.audioBindings]),
+      )
+    )
+      deny("Audio");
     for (const c of t.clips) {
       const current = byId.get(c.id);
+      if (
+        c.locks.includes("Audio") &&
+        different(c.audioBindings, current?.audioBindings)
+      )
+        deny("Audio");
       for (const g of Object.keys(groups) as Group[]) {
         if (
           (locks.includes(g) || c.locks.includes(g)) &&

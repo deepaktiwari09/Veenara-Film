@@ -15,7 +15,8 @@ export function compile(t: Timeline) {
     name: t.name,
     ratio: t.ratio,
     clips: t.clips.map(
-      ({ scene, start, end, media, keys, timeMap, grade }) => ({
+      ({ scene, start, end, media, keys, timeMap, grade, audioBindings }) => ({
+        ...(audioBindings ? { audioBindings } : {}),
         ...(grade ? { grade } : {}),
         ...(timeMap ? { timeMap } : {}),
         ...(keys ? { keys } : {}),
@@ -45,7 +46,10 @@ export async function importScene(
 ) {
   const t = validate(value);
   const keys = new Set(t.tracks.map((a) => a.key));
-  for (const c of t.clips) if (c.media) keys.add(c.media.key);
+  for (const c of t.clips) {
+    if (c.media) keys.add(c.media.key);
+    for (const a of c.audioBindings ?? []) keys.add(a.key);
+  }
   for (const lane of t.video ?? [])
     for (const { shot } of lane.items) if (shot.media) keys.add(shot.media.key);
   for (const key of keys) await resolve(key);

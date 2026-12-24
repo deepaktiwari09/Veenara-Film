@@ -10,6 +10,7 @@ import {
 import { runAgent } from "./agent";
 import { defaultsForSettings } from "./storage";
 import { HardwarePanel } from "./HardwarePanel";
+import { AudioConnection } from "./AudioAgent";
 import { engines } from "./engines";
 import { id } from "./model";
 type Prefs = typeof defaultsForSettings;
@@ -319,6 +320,7 @@ export function SettingsPage({
         )}
         {page === 3 && (
           <>
+            <AudioConnection />
             {text("python", "Python executable for Render Lab")}
             <fieldset>
               <legend>MCP Platform</legend>
