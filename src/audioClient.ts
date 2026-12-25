@@ -46,13 +46,22 @@ export async function discoverAudio() {
   await audioCall("list_jobs");
   return info;
 }
-export async function runAudio(
+export function serialAudio<T>(work: () => Promise<T>) {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("studio-audio-agent", work)
+    : work();
+}
+export function runAudio(...args: Parameters<typeof submitAudio>) {
+  return serialAudio(() => submitAudio(...args));
+}
+async function submitAudio(
   name: string,
   args: Record<string, unknown>,
   report: (job: AudioJob) => void,
   client: Client = audioCall,
   listening: () => boolean = () => true,
 ) {
+  if (!listening()) throw Error("Audio request stopped.");
   const { job } = z
     .object({ job: z.int().positive() })
     .parse(await client(name, args));

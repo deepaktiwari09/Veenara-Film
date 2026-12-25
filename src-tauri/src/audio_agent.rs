@@ -32,7 +32,7 @@ fn request(name: &str, args: Value) -> ResultS<Value> {
             args["id"].as_u64().is_some_and(|n| n > 0)
                 && args.as_object().is_some_and(|o| o.len() == 1)
         }
-        "generate_speech" | "generate_sound_effect" | "voice_save" => true,
+        "generate_speech" | "generate_sound_effect" | "voice_save" | "narrate" => true,
         _ => false,
     };
     if !allowed {

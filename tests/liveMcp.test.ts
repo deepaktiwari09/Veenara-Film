@@ -8,7 +8,7 @@ import { librarySchema } from "../src/pack";
 import { acceptStage, beginBuild } from "../src/projectBuild";
 
 test("MCP template overrides survive checkpoints and conflicting agent suggestions", () => {
-  const p = beginBuild("Orbit", true);
+  const p = beginBuild("Orbit", true, "Off");
   p.build!.requested = { name: "Orbit launch", ratio: "9:16" };
   const restored = librarySchema.parse({ projects: [p], global: [] })
     .projects[0];

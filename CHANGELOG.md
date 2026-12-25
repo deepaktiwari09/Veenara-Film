@@ -1,4 +1,9 @@
-# v0.95.0 — Windows Production
+# v0.95.0-preview.18 — Live Draft audio
+
+- Choose voices and effects, voices only, effects only or manual audio for new dashboard drafts and saved templates. MCP clients can set `audio` to `Full`, `Speech`, `Effects` or `Off`.
+- Live Draft creates Voice Lab references before recording dialogue or narration, places editable recordings and timed effects on shots, estimates mouth motion and enables mix ducking. Audio jobs run serially with saved export checkpoints.
+- Includes the new template browser, background builds, character and storyboard reviews, expanded staging tools and Audio Agent Studio integration.
+- Windows x64 preview only. Installer signing, clean-machine validation and a full live audio generation run with this installer are pending.
 
 - Start fresh libraries and manual projects empty. Add a full-window settings page, OpenCode model and variant selection and readable provider errors on nonzero CLI exits.
 

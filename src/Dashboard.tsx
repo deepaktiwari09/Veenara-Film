@@ -15,7 +15,8 @@ import { clock } from "./Workspace";
 import { destination, resumeKey } from "./setup";
 import "./dashboard.css";
 
-import { PromptLibrary } from "./PromptLibrary";
+import { DraftSound, PromptLibrary } from "./PromptLibrary";
+import type { DraftAudio } from "./buildState";
 import { BuildCard, type useBuildQueue } from "./BuildQueue";
 const Cover = memo(function Cover({
   t,
@@ -144,7 +145,7 @@ type Props = {
   adapter: string;
   open: (i: number, ti: number, f: number) => void;
   modal: (name: string) => void;
-  generate: (idea: string) => Promise<boolean>;
+  generate: (idea: string, audio: DraftAudio) => Promise<boolean>;
 };
 export function Dashboard({
   projects,
@@ -160,6 +161,7 @@ export function Dashboard({
   modal,
   generate,
 }: Props) {
+  const [audio, setAudio] = useState<DraftAudio>("Full");
   const [idea, set] = useState(""),
     [query, filter] = useState(""),
     [sort, order] = useState("Recent");
@@ -221,7 +223,7 @@ export function Dashboard({
               return;
             submitting.current = true;
             try {
-              if (await generate(idea.trim())) {
+              if (await generate(idea.trim(), audio)) {
                 set((current) => (current === idea ? "" : current));
                 filter("");
                 order("Recent");
@@ -263,6 +265,12 @@ export function Dashboard({
             <ArrowRight />
           </button>
         </form>
+        <div className="row">
+          <DraftSound value={audio} change={setAudio} />
+          {audio !== "Off" && (
+            <small>Open Audio Agent Studio · one job at a time</small>
+          )}
+        </div>
         <button
           className="agent-info"
           disabled={!!busy}
@@ -292,7 +300,8 @@ export function Dashboard({
         {!busy && (
           <PromptLibrary
             projects={projects}
-            apply={(text) => {
+            apply={(text, audio) => {
+              setAudio(audio ?? "Full");
               set(text);
               requestAnimationFrame(() => {
                 input.current?.focus();

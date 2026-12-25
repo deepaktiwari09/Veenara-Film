@@ -71,6 +71,7 @@ export const liveTools = {
       name: text.max(100),
       ratio: z.enum(["16:9", "9:16", "1:1", "4:5", "21:9", "4K"]).optional(),
       idea: text.optional(),
+      audio: briefSchema.shape.audio,
     },
   ),
   open_project: tool(

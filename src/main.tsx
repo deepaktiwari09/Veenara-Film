@@ -716,7 +716,7 @@ function Studio({
     store({ ...lib, projects: [...lib.projects, next] });
     enter(lib.projects.length);
   }
-  async function generateProject(idea: string) {
+  async function generateProject(idea: string, audio: import("./buildState").DraftAudio) {
     if (!desktop) {
       S("Open the desktop app to use Video Agent.");
       return false;
@@ -725,7 +725,7 @@ function Studio({
     setCreated(null);
     try {
       await appendProject(
-        beginBuild(idea, prefs.mode === "Assisted"),
+        beginBuild(idea, prefs.mode === "Assisted", audio),
         +prefs.retention,
       );
       notifyLibrary();
@@ -1598,7 +1598,11 @@ function Studio({
           if (idea && prefs.mode === "Manual")
             throw Error("Enable Assisted or Autonomous mode in Studio first.");
           next = idea
-            ? beginBuild(idea, prefs.mode === "Assisted")
+            ? beginBuild(
+                idea,
+                prefs.mode === "Assisted",
+                name === "create_project" ? a.audio : template?.audio,
+              )
             : blankProject("Untitled");
           if (template) {
             next.name = template.name;

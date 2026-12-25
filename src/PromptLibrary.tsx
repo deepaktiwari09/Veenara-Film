@@ -143,6 +143,28 @@ const savedSchema = z.object({
 });
 type Saved = z.infer<typeof savedSchema>;
 const changed = "studio:templates-changed";
+export function DraftSound({
+  value,
+  change,
+}: {
+  value: Brief["audio"];
+  change: (mode: NonNullable<Brief["audio"]>) => void;
+}) {
+  return (
+    <label>
+      Live Draft audio{" "}
+      <select
+        value={value ?? "Full"}
+        onChange={(e) => change(e.target.value as NonNullable<Brief["audio"]>)}
+      >
+        <option value="Full">Voices + effects</option>
+        <option value="Speech">Voices only</option>
+        <option value="Effects">Effects only</option>
+        <option value="Off">Off · add manually</option>
+      </select>
+    </label>
+  );
+}
 export function createTemplate(input: Partial<Brief>) {
   const brief = briefSchema.strict().parse({
     category: "Storytelling",
@@ -209,7 +231,7 @@ function LibraryDialog({
   projects: Project[];
   initial?: Brief;
   close: () => void;
-  apply: (idea: string) => void;
+  apply: (idea: string, audio: Brief["audio"]) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, edit] = useState(initial);
@@ -503,6 +525,10 @@ function LibraryDialog({
                   onChange={(e) => edit({ ...draft, language: e.target.value })}
                 />
               </label>
+              <DraftSound
+                value={draft.audio}
+                change={(audio) => edit({ ...draft, audio })}
+              />
               <label>
                 Visual style
                 <input
@@ -571,7 +597,8 @@ function LibraryDialog({
               className="accent"
               disabled={!valid.success}
               onClick={() => {
-                if (valid.success) apply(promptFor(valid.data));
+                if (valid.success)
+                  apply(promptFor(valid.data), valid.data.audio);
               }}
             >
               Use prompt
@@ -588,7 +615,7 @@ export function PromptLibrary({
   apply,
 }: {
   projects: Project[];
-  apply: (text: string) => void;
+  apply: (text: string, audio: Brief["audio"]) => void;
 }) {
   const [open, show] = useState<{ initial?: Brief }>();
   return (
@@ -623,9 +650,9 @@ export function PromptLibrary({
           projects={projects}
           initial={open.initial}
           close={() => show(undefined)}
-          apply={(text) => {
+          apply={(text, audio) => {
             show(undefined);
-            apply(text);
+            apply(text, audio);
           }}
         />
       )}

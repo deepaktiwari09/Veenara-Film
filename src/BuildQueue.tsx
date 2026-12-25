@@ -27,9 +27,12 @@ import {
 } from "./model";
 import type { Build } from "./buildState";
 import { draw } from "./render";
+import { serialAudio } from "./audioClient";
+import { recordTask } from "./draftAudio";
+import { source } from "./media";
 
 type Prefs = typeof defaultsForSettings;
-type Run = { job: string; stopped: boolean };
+type Run = { job: string; stopped: boolean; audio?: Promise<void> };
 export function notifyLibrary() {
   window.dispatchEvent(new StorageEvent("storage", { key: refreshKey }));
 }
@@ -64,6 +67,26 @@ export function useBuildQueue(
         });
         if (!running || run.stopped) return;
         p = running;
+        if (p.build!.stage === "audio") {
+          run.job = "";
+          await serialAudio(() => {
+            if (run.stopped) return Promise.resolve();
+            run.audio = (async () => {
+              const save = async (next: Project) => {
+                const saved = await change(index, p, next);
+                if (!saved) {
+                  run.stopped = true;
+                  throw Error("Draft changed");
+                }
+                p = saved;
+              };
+              const next = await recordTask(p, save, () => run.stopped);
+              if (!run.stopped) await save(next);
+            })();
+            return run.audio;
+          });
+          continue;
+        }
         const prompt = stageRequest(p, lib.creator);
         let fix = "";
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -139,6 +162,9 @@ export function useBuildQueue(
     try {
       if (run && action === "pause") {
         run.stopped = true;
+        // Let a submission in flight save its ticket before incrementing the
+        // version for pause. Never cancel another application's recording.
+        if (run.audio) await run.audio.catch(() => {});
         if (run.job)
           void invoke("cancel_agent", { job: run.job }).catch((e) =>
             report(String(e)),
@@ -274,6 +300,36 @@ export function BuildCard({
     </article>
   );
 }
+function DraftPlayer({ mediaKey, name }: { mediaKey: string; name: string }) {
+  const [url, set] = useState("");
+  useEffect(() => {
+    let closed = false,
+      src = "";
+    source(mediaKey)
+      .then((file) => {
+        if (!closed) {
+          src = URL.createObjectURL(file);
+          set(src);
+        }
+      })
+      .catch(() => {
+        if (!closed) set("");
+      });
+    return () => {
+      closed = true;
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [mediaKey]);
+  return url ? (
+    <audio
+      aria-label={name}
+      style={{ width: "100%" }}
+      controls
+      preload="none"
+      src={url}
+    />
+  ) : null;
+}
 function Still({
   scene,
   ratio = "16:9",
@@ -371,7 +427,9 @@ export function LiveBuild({
           <button className="accent" onClick={approve}>
             {b.stage === "approval"
               ? "Approve characters"
-              : "Accept storyboard"}
+              : b.recording?.tasks.length
+                ? "Accept storyboard & record audio"
+                : "Accept storyboard"}
           </button>
         )}
       </header>
@@ -379,6 +437,13 @@ export function LiveBuild({
         <Progress b={b} />
       </section>
       {(error || b.error) && <p role="alert">{error || b.error}</p>}
+      {b.audio && b.audio !== "Off" && (
+        <p>
+          Audio Agent Studio · {b.audio} · {b.recording?.cursor ?? 0} of{" "}
+          {b.recording?.tasks.length ?? 0} audio tasks complete. Keep Audio
+          Agent Studio open.
+        </p>
+      )}
       <p>
         Live draft · Manage background work on the dashboard. Editing opens when
         you finish or keep the draft.
@@ -428,12 +493,18 @@ export function LiveBuild({
                 )}
                 <figcaption>
                   <strong>
-                    {i + 1}. {s.title} · {s.frames}f
+                    {i + 1}. {s.title} · {t.clips[i]?.end ?? s.frames}f
                   </strong>
                   <p>
                     {s.location} · {s.action}
                   </p>
                   {s.script}
+                  {t.clips[i]?.audioBindings?.map((a) => (
+                    <div key={a.key}>
+                      {a.role} · {a.speaker ?? a.name}
+                      <DraftPlayer mediaKey={a.key} name={a.name} />
+                    </div>
+                  ))}
                 </figcaption>
               </figure>
             ))}

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ratios, sizes } from "./engine/scene";
+import { draftAudio } from "./buildState";
 import { total, type Project } from "./model";
 
 export const categories = [
@@ -24,6 +25,7 @@ export const briefSchema = z.object({
   check: z.string(),
   style: z.string(),
   language: z.string(),
+  audio: draftAudio.optional(),
 });
 export type Brief = z.infer<typeof briefSchema>;
 type Row = [

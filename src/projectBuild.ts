@@ -9,12 +9,22 @@ import {
   type Profile,
   type Scene,
 } from "./model";
-import { castList, outline, type Build } from "./buildState";
+import {
+  castList,
+  outline,
+  type Build,
+  type DraftAudio,
+  type AudioTask,
+} from "./buildState";
 import { artDirector, directionRules } from "./artDirection";
 import { reviewDirection } from "./setup";
 
 export const session = id();
-export function beginBuild(idea: string, assisted: boolean) {
+export function beginBuild(
+  idea: string,
+  assisted: boolean,
+  audio: DraftAudio = "Full",
+) {
   const title =
     idea.match(/^Create a \d+-second (.+?) video in /i)?.[1] ??
     idea.split("\n")[0].slice(0, 64);
@@ -23,6 +33,7 @@ export function beginBuild(idea: string, assisted: boolean) {
   p.chat = [idea];
   p.build = {
     idea,
+    audio,
     assisted,
     id: id(),
     version: 0,
@@ -77,7 +88,15 @@ export function stageRequest(p: Project, creator?: Profile) {
   switch (b.stage) {
     case "script":
       return request(
-        `Plan only the story, named cast, locations and timed script. ${json(outline)}. At 30 fps match the requested total duration, at most 18000 frames. One visible lead per shot or actor:null for inserts. Use consistent exact names. Give each beat a distinct visible action and a clear payoff. script is spoken text or "" for silence. No artwork.`,
+        `Plan only the story, named cast, locations and timed script. ${json(outline)}. At 30 fps match the requested total duration, at most 18000 frames. One visible lead per shot or actor:null for inserts. Use consistent exact names. Give each beat a distinct visible action and a clear payoff. script is spoken text or "" for silence. No artwork. ${
+          b.audio && b.audio !== "Off"
+            ? `Audio Agent mode: ${b.audio}. Set silent:true only when the whole project explicitly needs no generated audio in this mode. ${
+                b.audio === "Effects"
+                  ? ""
+                  : "Supply language (Auto for other languages). Write one short spoken turn per speaking shot, no speaker labels or stage directions. Allow at least 15 frames per word. Set narration:true for voiceover, otherwise the visible actor speaks. For each distinct speaker including narrator supply reference on their first speaking shot: an original natural 18-22 word solo audition in their language and distinctive register; this is NOT playback dialogue."
+              } ${b.audio === "Speech" ? "" : "Plan nonmusical sound: ambience as an English location sound prompt where audible, effect as an English Foley prompt for a meaningful action with zero-based effectFrame inside the shot. No speech or music in these prompts. Include at least one sound unless explicitly silent."}`
+            : ""
+        }`,
         data,
       );
     case "cast":
@@ -120,10 +139,72 @@ export function finishBuild(p: Project) {
   const { build, ...rest } = p;
   return rest;
 }
+function startAudio(p: Project): Project {
+  const b = p.build!;
+  if (!b.recording?.tasks.length) return finishBuild(p);
+  return { ...p, build: { ...b, status: "queued", stage: "audio" } };
+}
+function planAudio(b: Build) {
+  if (!b.audio || b.audio === "Off") return;
+  if (b.outline!.silent) return;
+  const refs = new Map<string, AudioTask>(),
+    lines: AudioTask[] = [],
+    sounds: AudioTask[] = [];
+  for (const [shot, s] of b.outline!.shots.entries()) {
+    if (b.audio !== "Effects" && s.script.trim()) {
+      const dialogue = s.actor && !s.narration;
+      const speaker = dialogue ? s.actor! : "Narrator";
+      if (dialogue && speaker === "Narrator")
+        throw Error("Use a distinct name for the on-screen performer.");
+      if (!refs.has(speaker)) {
+        if (!s.reference || s.reference.length < 24)
+          throw Error(
+            `Supply a 6–10 second reference sentence for ${speaker}.`,
+          );
+        const seed = ((parseInt(b.id.slice(0, 7), 16) + shot) % 1000000) + 1;
+        refs.set(speaker, {
+          kind: "Reference",
+          speaker,
+          shot,
+          seed,
+          text: s.reference,
+          offset: 0,
+        });
+      }
+      lines.push({
+        kind: dialogue ? "Dialogue" : "Narration",
+        speaker,
+        shot,
+        seed: refs.get(speaker)!.seed,
+        text: s.script.trim(),
+        offset: 0,
+      });
+    }
+    if (b.audio !== "Speech") {
+      if (s.ambience)
+        sounds.push({ kind: "Ambience", shot, text: s.ambience, offset: 0 });
+      if (s.effect) {
+        if ((s.effectFrame ?? 0) >= s.frames)
+          throw Error(`Effect outside shot ${shot + 1}`);
+        sounds.push({
+          kind: "Effect",
+          shot,
+          text: s.effect,
+          offset: s.effectFrame ?? 0,
+        });
+      }
+    }
+  }
+  if (!lines.length && !sounds.length)
+    throw Error(
+      "Supply the requested audio cues or mark the intentionally silent project with silent:true.",
+    );
+  return { tasks: [...refs.values(), ...lines, ...sounds], cursor: 0 };
+}
 export function approveBuild(p: Project): Project {
   const b = p.build!;
   if (b.status !== "waiting") throw Error("No pending review.");
-  if (b.stage === "review") return finishBuild(p);
+  if (b.stage === "review") return startAudio(p);
   if (b.stage !== "approval") throw Error("No proposed cast.");
   const assets = b.cast!.map((look) => ({
     id: id(),
@@ -163,6 +244,7 @@ export function acceptStage(
         if (b.requested.ratio) plan.ratio = b.requested.ratio;
       }
       b.outline = plan;
+      b.recording = planAudio(b);
       p.name = plan.name;
       p.bible = plan.brief;
       t.ratio = plan.ratio;
@@ -238,6 +320,12 @@ export function acceptStage(
         script: beat.script,
         frames: beat.frames,
         prompt: beat.action,
+        ...(b.audio ? { volume: 0 } : {}),
+        ...(b.audio &&
+        b.audio !== "Off" &&
+        (beat.narration || b.audio === "Effects")
+          ? { lipMode: "Off" }
+          : {}),
       });
       t.clips.push(clip(scene));
       b.shotTimes.push(ms);
@@ -245,7 +333,7 @@ export function acceptStage(
         const issues = reviewDirection(p);
         if (issues.length) throw Error(issues.join(" "));
         p.chat.push(`Prepared ${t.clips.length} shots.`);
-        if (!b.assisted) return finishBuild(p);
+        if (!b.assisted) return startAudio(p);
         b.stage = "review";
         b.status = "waiting";
       }
@@ -260,6 +348,8 @@ export function buildProgress(b: Build) {
   const count = b.outline?.shots.length ?? 0,
     done = b.shotTimes.length;
   const cast = b.outline?.shots.some((s) => s.actor) ? 1 : 0;
+  const r = b.recording,
+    task = r?.tasks[r.cursor];
   const step = {
     script: 1,
     cast: 2,
@@ -267,6 +357,7 @@ export function buildProgress(b: Build) {
     sets: 2 + cast,
     shots: 3 + cast + done,
     review: 3 + cast + count,
+    audio: 3 + cast + count + (r?.cursor ?? 0),
   }[b.stage];
   const label = {
     script: "Writing script & shot plan",
@@ -275,6 +366,7 @@ export function buildProgress(b: Build) {
     sets: "Drawing locations",
     shots: `Staging shot ${done + 1} of ${count}`,
     review: "Review storyboard",
+    audio: `Audio ${1 + (r?.cursor ?? 0)}/${r?.tasks.length} · ${task?.kind} · ${task?.speaker ?? `Shot ${(task?.shot ?? 0) + 1}`}${r?.job ? ` · ${r.method} #${r.job}${r.pending ? " · Check Audio Agent approval" : ""}` : ""}`,
   }[b.stage];
-  return { step, max: 3 + cast + count, label };
+  return { step, max: 3 + cast + count + (r?.tasks.length ?? 0), label };
 }
