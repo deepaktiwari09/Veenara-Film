@@ -12,7 +12,7 @@ try {
     npm.cmd run tauri -- build --bundles nsis --config $config
     if($LASTEXITCODE){throw 'Signed build failed'}
     $version=(Get-Content package.json -Raw|ConvertFrom-Json).version
-    foreach($file in @('src-tauri\target\release\video-agent-studio.exe',"src-tauri\target\release\bundle\nsis\Video Agent Studio_${version}_x64-setup.exe")){
+    foreach($file in @('src-tauri\target\release\veenara-film.exe',"src-tauri\target\release\bundle\nsis\Veenara Film_${version}_x64-setup.exe")){
         $sig=Get-AuthenticodeSignature -FilePath $file
         if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Thumbprint -ne $Thumbprint -or !$sig.TimeStamperCertificate){throw "Unverified signature: $file"}
         Get-FileHash $file

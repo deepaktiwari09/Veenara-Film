@@ -1,6 +1,6 @@
 {
-  "productName": "Video Agent Studio",
-  "version": "0.95.0",
+  "productName": "Veenara Film",
+  "version": "0.96.0",
   "identifier": "com.deepaktiwari09.videoagentstudio",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "Video Agent Studio",
+        "title": "Veenara Film",
         "width": 1440,
         "height": 930,
         "minWidth": 1040,
@@ -24,6 +24,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "OpenSchooler",
     "resources": {"../CanvasKit-LICENSE.txt":"CanvasKit-LICENSE.txt"},
     "targets": ["nsis", "dmg"],
     "icon": ["icons/icon.ico", "icons/icon.icns", "icons/128x128.png"]

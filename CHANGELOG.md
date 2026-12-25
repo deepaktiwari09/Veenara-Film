@@ -1,3 +1,10 @@
+# v0.96.0 — Veenara Film by OpenSchooler
+
+- Video Agent Studio is now Veenara Film. Windows shortcuts, window titles and the executable use the new name.
+- New exports go to `Documents\Veenara Film`. Earlier exports remain in `Documents\Video Agent Studio`. Existing library and media storage identifiers are retained.
+- Film prefers Veenara Sound and can still connect to Audio Agent Studio 0.15.1 at its default per-user location.
+- Windows x64: close the old application before installing. Keep your existing application data. The installer is unsigned; clean-machine upgrades have not been tested.
+
 # v0.95.0 — Live Draft audio
 
 - Choose voices and effects, voices only, effects only or manual audio for new dashboard drafts and saved templates. MCP clients can set `audio` to `Full`, `Speech`, `Effects` or `Off`.

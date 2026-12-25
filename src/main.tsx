@@ -2004,7 +2004,7 @@ function Studio({
               />
               Home
             </button>
-            <strong>Video Agent Studio</strong>
+            <strong>Veenara Film</strong>
             <i />
             <button
               className="project-name"

@@ -11,11 +11,7 @@ pub async fn direct_sound(
     data: String,
 ) -> ResultS<serde_json::Value> {
     folder(&app, &job)?;
-    let dir = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio")
+    let dir = crate::export_root(&app)?
         .join(format!("Sound-{job}"));
     let default = app
         .path()

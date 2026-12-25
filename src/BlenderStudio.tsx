@@ -71,7 +71,7 @@ export function BlenderStudio({
       <p>
         Leave project blank to build a 3D blocking scene with baked Studio
         camera motion. An existing .blend uses its own scene and camera. Outputs
-        go to Documents → Video Agent Studio.
+        go to Documents → Veenara Film.
       </p>
       <label>
         Blender executable

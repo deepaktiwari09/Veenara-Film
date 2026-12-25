@@ -10,11 +10,7 @@ pub async fn exchange_job(
     scene: String,
 ) -> ResultS<String> {
     let src = folder(&app, &job)?;
-    let dest = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio")
+    let dest = crate::export_root(&app)?
         .join(format!("Exchange-{job}"));
     tauri::async_runtime::spawn_blocking(move || {
         if !(1..=18000).contains(&frames) {

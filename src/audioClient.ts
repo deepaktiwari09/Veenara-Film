@@ -42,7 +42,7 @@ export async function discoverAudio() {
     "generate_sound_effect",
   ].filter((k) => !info.tools.includes("audio." + k));
   if (missing.length)
-    throw Error("Missing Audio Agent tools: " + missing.join(", "));
+    throw Error("Missing Veenara Sound tools: " + missing.join(", "));
   await audioCall("list_jobs");
   return info;
 }
@@ -68,10 +68,10 @@ async function submitAudio(
   report({ id: job, method: "audio." + name, status: "pending", progress: 0 });
   for (;;) {
     if (!listening() && name !== "voice_save")
-      throw Error(`Check job #${job} in Audio Agent Studio.`);
+      throw Error(`Check job #${job} in Veenara Sound.`);
     const j = jobSchema.parse(await client("get_job_status", { job, wait: 4 }));
     if (j.id !== job || j.method !== "audio." + name)
-      throw Error("Audio Agent returned a different job.");
+      throw Error("Veenara Sound returned a different job.");
     report(j);
     if (j.status === "done") return j.result;
     if (j.status === "failed" || j.status === "canceled")

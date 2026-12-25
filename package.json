@@ -1,6 +1,6 @@
 {
-  "name": "video-agent-studio",
-  "version": "0.95.0",
+  "name": "veenara-film",
+  "version": "0.96.0",
   "private": true,
   "type": "module",
   "scripts": {

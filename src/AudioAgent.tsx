@@ -70,7 +70,7 @@ function useAudio() {
       {busy && job && (
         <div>
           <progress
-            aria-label="Audio Agent job"
+            aria-label="Veenara Sound job"
             max={100}
             value={job.status === "pending" ? undefined : job.progress}
           />
@@ -105,7 +105,7 @@ export function AudioConnection() {
   const [jobs, list] = useState<AudioJob[]>([]);
   return (
     <fieldset className="audio-agent">
-      <legend>Audio Agent Studio</legend>
+      <legend>Veenara Sound</legend>
       <p>
         Local MCP · Keep the audio app open and allow local clients in Agent →
         Connections. Review queued requests there.
@@ -474,12 +474,12 @@ function TakePicker({
             })
           }
         >
-          Browse Audio Agent {kind === "speech" ? "speech" : "effects"}
+          Browse Veenara Sound {kind === "speech" ? "speech" : "effects"}
         </button>
         {rows.length > 0 && (
           <>
             <select
-              aria-label="Audio Agent take"
+              aria-label="Veenara Sound take"
               value={take}
               onChange={(e) => select(+e.target.value)}
             >
@@ -546,7 +546,7 @@ function TakePicker({
                 const { take } = z
                   .object({ take: z.int().positive() })
                   .parse(result);
-                if (!mounted.current) return "Saved in Audio Agent";
+                if (!mounted.current) return "Saved in Veenara Sound";
                 return fetchTake(take);
               })
             }
@@ -804,7 +804,7 @@ export function ItemAudio({
     <details className="audio-agent">
       <summary>
         {character
-          ? "Voice · Audio Agent Studio"
+          ? "Voice · Veenara Sound"
           : `Audio · ${bindings.length} assigned`}
       </summary>
       <fieldset disabled={disabled}>

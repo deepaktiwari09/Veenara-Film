@@ -28,11 +28,7 @@ pub async fn deliver(
 ) -> ResultS<String> {
     let dir = folder(&app, &job)?;
     let (encoder, sound, ext) = profile(&codec, video, audio)?;
-    let dest = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio");
+    let dest = crate::export_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         fs::create_dir_all(&dest).map_err(err)?;
         let temp = dir.join(format!("output.{ext}"));

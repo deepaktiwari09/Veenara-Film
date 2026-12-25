@@ -16,18 +16,18 @@ const tool = <T extends z.ZodRawShape>(description: string, shape: T) => ({
 });
 export const liveTools = {
   audio_agent_status: tool(
-    "Verify local Audio Agent Studio MCP discovery and client access.",
+    "Verify local Veenara Sound MCP discovery and client access.",
     {},
   ),
-  audio_job_status: tool("Read an external Audio Agent job and its result.", {
+  audio_job_status: tool("Read an external Veenara Sound job and its result.", {
     job: z.int().positive(),
   }),
   import_audio_export: tool(
-    "Copy a completed Audio Agent speech_export or export_audio WAV job to this project's Catalog.",
+    "Copy a completed Veenara Sound speech_export or export_audio WAV job to this project's Catalog.",
     { ...project, job: z.int().positive(), name: text },
   ),
   link_audio_voice: tool(
-    "Link an Audio Agent Voice Lab ID to a project Character asset, or omit asset for the project narrator. Null unlinks.",
+    "Link a Veenara Sound Voice Lab ID to a project Character asset, or omit asset for the project narrator. Null unlinks.",
     {
       ...project,
       asset: index.optional(),

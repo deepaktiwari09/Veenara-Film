@@ -197,7 +197,7 @@ export function Dashboard({
           width="32"
           alt=""
         />
-        <strong>Video Agent Studio</strong>
+        <strong>Veenara Film</strong>
         <div className="grow" />
         <button disabled={!!busy} onClick={() => modal("Open copy")}>
           <FolderOpen />
@@ -268,7 +268,7 @@ export function Dashboard({
         <div className="row">
           <DraftSound value={audio} change={setAudio} />
           {audio !== "Off" && (
-            <small>Open Audio Agent Studio · one job at a time</small>
+            <small>Open Veenara Sound · one job at a time</small>
           )}
         </div>
         <button

@@ -1,4 +1,6 @@
-# Video Agent Studio
+# Veenara Film by OpenSchooler
+
+New exports use Documents → Veenara Film. Earlier exports stay in Documents → Video Agent Studio. The application identifier and browser storage keys remain stable so existing libraries stay accessible.
 
 Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is an early Windows-tested build, with a separate Windows bridge to an installed `animate-true-shorts` director. The editor's real-time canvas renderer runs independently of that bridge.
 
@@ -9,7 +11,7 @@ Desktop animation editor built with Tauri 2, React, TypeScript and Rust. This is
 3. Click the project name to start another project. Use the plus next to the timeline name to start a new episode or duplicate the current edit. Choose an aspect ratio in the viewer. Save characters, environments, props and whole clips to a project or global catalog. These are snapshots; edits won't silently change other clips.
 4. Use **Script** for the project bible and episode text. Append lines as shots to build a rough cut. Edit caption text per shot; caption timing is evenly distributed, not word-aligned. In **Catalog**, import MP4 or WebM for a new shot, or add audio at the playhead. Imported tracks have start-frame and volume controls. Codec support depends on the webview; check notices for unsupported audio.
 5. **History** restores previous inspector takes and shows notes. The undo/redo stack is session-local. **Quality** links to suspect frames. Review all cuts, caption readability and the mix before delivery.
-6. **Export timeline MP4** writes under the OS Documents folder → `Video Agent Studio`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
+6. **Export timeline MP4** writes under the OS Documents folder → `Veenara Film`. Export snapshots the edit, writes temporary JPEG frames and stereo PCM, then encodes, counts frames and decodes the full output. Allow disk space for frames. The current limit is ten minutes, with shorter sequences recommended. Cancel is available during frame generation.
 
 ## Modular cast
 
@@ -171,7 +173,7 @@ Export → Project Portability checks nested sequences and local media, copies r
 
 ## Delivery Studio
 
-Export → Delivery Studio offers H.264 or HEVC with AAC in MP4, and VP9 with Opus in WebM. Pick a preset or tune target video (250–150,000 kb/s) and audio (64–320 kb/s) bitrates. Choose timelines for serial, independently recoverable jobs. Each uses the timeline's dimensions, 30 fps and existing mix. Actual average bitrate depends on the content. Studio probes codecs, dimensions, frame count, duration and stereo 48 kHz audio and decodes the result before publishing it to Documents → Video Agent Studio.
+Export → Delivery Studio offers H.264 or HEVC with AAC in MP4, and VP9 with Opus in WebM. Pick a preset or tune target video (250–150,000 kb/s) and audio (64–320 kb/s) bitrates. Choose timelines for serial, independently recoverable jobs. Each uses the timeline's dimensions, 30 fps and existing mix. Actual average bitrate depends on the content. Studio probes codecs, dimensions, frame count, duration and stereo 48 kHz audio and decodes the result before publishing it to Documents → Veenara Film.
 
 ## Professional Exchange
 
@@ -183,16 +185,16 @@ Storyboard → Plugin System opens an editable Storm kit example. Install or loa
 
 API 1 packages use a unique lowercase `id`, `name`, `version` and one or more of `effects`, `generators`, `assets`, `templates`. Effects use emitter settings. Generator shots substitute `$input` into `prompt` and apply optional scene `settings` after local generation. Asset settings overlay Studio defaults. Templates use Graphics Studio designs. [Schema and example](src/plugins.ts). Packages are declarative and do not run external scripts.
 
-## Audio Agent Studio
+## Veenara Sound
 
-**Live Draft (v0.95.0).** Choose **Live Draft audio** on the dashboard or in a template. **Voices + effects** is the default. Choose **Off · add manually** to work without Audio Agent Studio. Assisted mode starts recording after storyboard acceptance. Keep the dashboard open; check Audio Agent Studio for pending approvals. Pause stops further submissions, not an already submitted recording. Resume follows the saved job. If the audio app is unavailable, reopen it and retry, or use **Keep draft** to finish manually. A long take can extend a shot. Review the resulting duration, estimated mouth motion and mix before export.
+**Live Draft (v0.95.0).** Choose **Live Draft audio** on the dashboard or in a template. **Voices + effects** is the default. Choose **Off · add manually** to work without Veenara Sound. Assisted mode starts recording after storyboard acceptance. Keep the dashboard open; check Veenara Sound for pending approvals. Pause stops further submissions, not an already submitted recording. Resume follows the saved job. If the audio app is unavailable, reopen it and retry, or use **Keep draft** to finish manually. A long take can extend a shot. Review the resulting duration, estimated mouth motion and mix before export.
 
-In Windows, open Audio Agent Studio 0.15.1 and enable local clients in **Agent → Connections**. Use **Settings → Integrations → Audio Agent Studio → Test connection** in Video Agent Studio. The native client starts `%LOCALAPPDATA%\Audio Agent Studio\audio-agent-studio.exe --mcp` directly. It checks the tool catalog and job access; **Check models** reports registrations separately. Review pending jobs in Audio Agent Studio. A generation and its WAV export are separate requests. Keep both applications open until completion. Closing an inspector does not cancel queued jobs; recover a completed WAV by export job number or browse the library again.
+In Windows, open Veenara Sound (or Audio Agent Studio 0.15.1) and enable local clients in **Agent → Connections**. Use **Settings → Integrations → Veenara Sound → Test connection** in Veenara Film. The native client starts `%LOCALAPPDATA%\Veenara Sound\veenara-sound.exe --mcp` directly, falling back to `%LOCALAPPDATA%\Audio Agent Studio\audio-agent-studio.exe` for older installations. It checks the tool catalog and job access; **Check models** reports registrations separately. Review pending jobs in Veenara Sound. A generation and its WAV export are separate requests. Keep both applications open until completion. Closing an inspector does not cancel queued jobs; recover a completed WAV by export job number or browse the library again.
 
-- **Catalog:** import a recording or use Audio Agent effects. In a preset's Inspect → Audio, assign recordings, set frame offsets, duration, gain and loop, then apply the preset. Start, interaction start, contact (interaction cue + duration), simulated release and camera midpoint are supported triggers. Previous placements keep their own copies of the rules. Use Sound → Replace audio to publish a new recording.
+- **Catalog:** import a recording or use Veenara Sound effects. In a preset's Inspect → Audio, assign recordings, set frame offsets, duration, gain and loop, then apply the preset. Start, interaction start, contact (interaction cue + duration), simulated release and camera midpoint are supported triggers. Previous placements keep their own copies of the rules. Use Sound → Replace audio to publish a new recording.
 - **Character → Voice:** link a Voice Lab profile, or submit a 3–20 second reference with transcript and authorization. References are staged locally for the voice job and removed when Video Studio observes completion, failure or cancellation. The project stores local voice IDs. Recheck links when moving computers. Reference recordings are not playback tracks.
 - **Storyboard → Inspect → Audio:** select a Voice Studio cue, estimated script slot or custom interval. Upload, select a project recording, fetch a take, or request Drama-3 speech or MOSS effects. Preview before assigning. Dialogue and narration must fit their slot. Use **Sync mouth** on the primary actor for waveform-based estimated motion, not forced alignment. Use **Audio Timeline** for continuous narration across cuts, clip-event positions and previewing the mix. Clip assignments follow the source clip through trims, splits and reordering. Audio is decoded to 48 kHz; a frame is 1,600 samples.
-- **MCP:** `audio_agent_status`, `audio_job_status`, `import_audio_export`, `link_audio_voice`, `assign_sound`, `list_audio_events`. For example after an Audio Agent `audio.speech_export` job finishes, call `import_audio_export` with `{"project":0,"job":42,"name":"Mira take"}`, then `assign_sound` with `{"project":0,"clip":0,"sound":3,"role":"Dialogue","speaker":"Mira","offset":12,"frames":60}` using the returned asset index in place of 3. `import_audio_export` accepts completed WAV jobs, not arbitrary paths. Use Audio Agent's own MCP server for other operations.
+- **MCP:** `audio_agent_status`, `audio_job_status`, `import_audio_export`, `link_audio_voice`, `assign_sound`, `list_audio_events`. For example after a Veenara Sound `audio.speech_export` job finishes, call `import_audio_export` with `{"project":0,"job":42,"name":"Mira take"}`, then `assign_sound` with `{"project":0,"clip":0,"sound":3,"role":"Dialogue","speaker":"Mira","offset":12,"frames":60}` using the returned asset index in place of 3. `import_audio_export` accepts completed WAV jobs, not arbitrary paths. Use Veenara Sound's own MCP server for other operations.
 
 ## MCP Platform
 
@@ -221,7 +223,7 @@ Storyboard → ComfyUI Integration loads a trusted API-format workflow on a runn
 
 ## Blender Integration
 
-Storyboard → Blender Integration launches a separate background Blender process. Supply the executable path and optionally a local `.blend`. Blank source creates editable 3D blocking geometry with baked actor, prop and orthographic camera animation. Existing projects use their own active scene and camera. Save a separate project or render up to 1,800 frames at 30 fps, 640 px long edge. Import the MP4 or transfer the opening orthographic XY, roll and span to a generated shot. Studio uses 100 stage units per Blender unit. Outputs include the blend, exchange JSON and any rendered frames under Documents → Video Agent Studio.
+Storyboard → Blender Integration launches a separate background Blender process. Supply the executable path and optionally a local `.blend`. Blank source creates editable 3D blocking geometry with baked actor, prop and orthographic camera animation. Existing projects use their own active scene and camera. Save a separate project or render up to 1,800 frames at 30 fps, 640 px long edge. Import the MP4 or transfer the opening orthographic XY, roll and span to a generated shot. Studio uses 100 stage units per Blender unit. Outputs include the blend, exchange JSON and any rendered frames under Documents → Veenara Film.
 
 ## Engine SDK
 
@@ -341,7 +343,7 @@ Click the V/A count next to the timeline selector. Add video lanes and insert in
 
 ## Audio Mastering
 
-Catalog → Audio Mastering provides track volume, pan, linear end-gain automation, bass and treble in dB. Dialogue tracks trigger ducking of other sources. Adjust master compressor threshold (dBFS), ratio, duck depth (dB) and integrated loudness target (LUFS). Meter the stereo mix before applying. A −1 dBFS sample-peak ceiling takes priority over loudness. Export stems writes aligned 48 kHz WAVs under Documents/Video Agent Studio: 000 is the synth bed, followed by numbered nonmuted tracks, embedded video audio, optional comedy and Master.wav. Stems precede bus dynamics. Bypass returns to the standard mixer.
+Catalog → Audio Mastering provides track volume, pan, linear end-gain automation, bass and treble in dB. Dialogue tracks trigger ducking of other sources. Adjust master compressor threshold (dBFS), ratio, duck depth (dB) and integrated loudness target (LUFS). Meter the stereo mix before applying. A −1 dBFS sample-peak ceiling takes priority over loudness. Export stems writes aligned 48 kHz WAVs under Documents/Veenara Film: 000 is the synth bed, followed by numbered nonmuted tracks, embedded video audio, optional comedy and Master.wav. Stems precede bus dynamics. Bypass returns to the standard mixer.
 
 ## Comedy Sound Director
 
@@ -365,7 +367,7 @@ In Sound Director, select a performer and tune mass, shoes, clothing, exertion b
 
 ## Sound Director
 
-Open Catalog → Sound Director. Choose active buses and a seed, render, inspect events and audition the pass before applying. The adapter samples evaluated actor, prop, camera and transition motion at 30 fps and runs the installed `~/.agents/skills/animate-true-shorts/scripts/foley` engine. Requires Python with NumPy and FFmpeg; configure Python in Settings. Each 0.5–120 second pass writes a fresh trace, cast, cue CSV, settings, 48 kHz stems, loudness report and mix under Documents/Video Agent Studio. The mix replaces the basic synth bed during playback and export. Existing tracks remain separate. Render a new pass after timing or motion changes.
+Open Catalog → Sound Director. Choose active buses and a seed, render, inspect events and audition the pass before applying. The adapter samples evaluated actor, prop, camera and transition motion at 30 fps and runs the installed `~/.agents/skills/animate-true-shorts/scripts/foley` engine. Requires Python with NumPy and FFmpeg; configure Python in Settings. Each 0.5–120 second pass writes a fresh trace, cast, cue CSV, settings, 48 kHz stems, loudness report and mix under Documents/Veenara Film. The mix replaces the basic synth bed during playback and export. Existing tracks remain separate. Render a new pass after timing or motion changes.
 
 ## Speech Intelligence
 

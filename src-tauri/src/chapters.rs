@@ -34,11 +34,7 @@ pub async fn join_chapters(
 ) -> ResultS<String> {
     folder(&app, &job)?;
     let list = manifest(&names, &counts)?;
-    let dest = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio");
+    let dest = crate::export_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let path = dest.join(format!("Master-{job}.mp4"));
         let file = dest.join(format!("{job}.ffconcat"));

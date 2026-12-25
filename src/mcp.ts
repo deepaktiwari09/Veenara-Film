@@ -165,7 +165,7 @@ export function rpc(root: string, value: unknown, live = false) {
           ? version
           : "2025-11-25",
         capabilities: { tools: {} },
-        serverInfo: { name: "video-agent-studio", version: "2.0.0" },
+        serverInfo: { name: "veenara-film", version: "2.0.0" },
       },
     };
   }

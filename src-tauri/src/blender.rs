@@ -9,11 +9,7 @@ pub async fn blender_job(
     mut data: Value,
 ) -> ResultS<Value> {
     folder(&app, &job)?;
-    let dir = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio")
+    let dir = crate::export_root(&app)?
         .join(format!("Blender-{job}"));
     tauri::async_runtime::spawn_blocking(move || {
         let program = PathBuf::from(&exe);

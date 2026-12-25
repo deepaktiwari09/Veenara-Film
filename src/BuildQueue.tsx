@@ -439,9 +439,8 @@ export function LiveBuild({
       {(error || b.error) && <p role="alert">{error || b.error}</p>}
       {b.audio && b.audio !== "Off" && (
         <p>
-          Audio Agent Studio · {b.audio} · {b.recording?.cursor ?? 0} of{" "}
-          {b.recording?.tasks.length ?? 0} audio tasks complete. Keep Audio
-          Agent Studio open.
+          Veenara Sound · {b.audio} · {b.recording?.cursor ?? 0} of{" "}
+          {b.recording?.tasks.length ?? 0} audio tasks complete. Keep Veenara Sound open.
         </p>
       )}
       <p>

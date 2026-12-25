@@ -90,7 +90,7 @@ export function stageRequest(p: Project, creator?: Profile) {
       return request(
         `Plan only the story, named cast, locations and timed script. ${json(outline)}. At 30 fps match the requested total duration, at most 18000 frames. One visible lead per shot or actor:null for inserts. Use consistent exact names. Give each beat a distinct visible action and a clear payoff. script is spoken text or "" for silence. No artwork. ${
           b.audio && b.audio !== "Off"
-            ? `Audio Agent mode: ${b.audio}. Set silent:true only when the whole project explicitly needs no generated audio in this mode. ${
+            ? `Veenara Sound mode: ${b.audio}. Set silent:true only when the whole project explicitly needs no generated audio in this mode. ${
                 b.audio === "Effects"
                   ? ""
                   : "Supply language (Auto for other languages). Write one short spoken turn per speaking shot, no speaker labels or stage directions. Allow at least 15 frames per word. Set narration:true for voiceover, otherwise the visible actor speaks. For each distinct speaker including narrator supply reference on their first speaking shot: an original natural 18-22 word solo audition in their language and distinctive register; this is NOT playback dialogue."
@@ -366,7 +366,7 @@ export function buildProgress(b: Build) {
     sets: "Drawing locations",
     shots: `Staging shot ${done + 1} of ${count}`,
     review: "Review storyboard",
-    audio: `Audio ${1 + (r?.cursor ?? 0)}/${r?.tasks.length} · ${task?.kind} · ${task?.speaker ?? `Shot ${(task?.shot ?? 0) + 1}`}${r?.job ? ` · ${r.method} #${r.job}${r.pending ? " · Check Audio Agent approval" : ""}` : ""}`,
+    audio: `Audio ${1 + (r?.cursor ?? 0)}/${r?.tasks.length} · ${task?.kind} · ${task?.speaker ?? `Shot ${(task?.shot ?? 0) + 1}`}${r?.job ? ` · ${r.method} #${r.job}${r.pending ? " · Check Veenara Sound approval" : ""}` : ""}`,
   }[b.stage];
   return { step, max: 3 + cast + count + (r?.tasks.length ?? 0), label };
 }

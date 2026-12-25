@@ -12,11 +12,7 @@ pub async fn hyper_project(
     if scenes.is_empty() || scenes.len() > 500 {
         return Err("Use 1–500 graphic beats".into());
     }
-    let root = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio")
+    let root = crate::export_root(&app)?
         .join(format!("HyperFrames-{job}"));
     tauri::async_runtime::spawn_blocking(move || {
         fs::create_dir_all(root.parent().unwrap()).map_err(err)?;

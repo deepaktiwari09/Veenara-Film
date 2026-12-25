@@ -14,6 +14,9 @@ use std::{
 };
 use tauri::Manager;
 type ResultS<T> = Result<T, String>;
+fn export_root(app: &tauri::AppHandle) -> ResultS<PathBuf> {
+    Ok(app.path().document_dir().map_err(err)?.join("Veenara Film"))
+}
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -78,7 +81,7 @@ fn folder(app: &tauri::AppHandle, job: &str) -> ResultS<PathBuf> {
 #[tauri::command]
 async fn save_stem(app:tauri::AppHandle,job:String,index:i32,data:String)->ResultS<String>{
     folder(&app,&job)?;
-    let dir=app.path().document_dir().map_err(err)?.join("Video Agent Studio").join(format!("Stems-{job}"));
+    let dir = export_root(&app)?.join(format!("Stems-{job}"));
     tauri::async_runtime::spawn_blocking(move||{
         fs::create_dir_all(&dir).map_err(err)?;
         let name=if index<0{"Master.wav".to_owned()}else{format!("{index:03}.wav")};
@@ -110,11 +113,7 @@ async fn finish(app: tauri::AppHandle, job: String, frames: u32, proxy:Option<bo
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let limit = threads.unwrap_or(cores).clamp(1, cores.min(24)).to_string();
     let dir = folder(&app, &job)?;
-    let dest = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio");
+    let dest = export_root(&app)?;
     fs::create_dir_all(&dest).map_err(err)?;
     tauri::async_runtime::spawn_blocking(move || {
         let path = if proxy==Some(true){dir.join("Sequence.mp4")}else{dest.join(format!(
@@ -223,12 +222,7 @@ async fn lab(
     } else {
         python
     };
-    let dir = app
-        .path()
-        .document_dir()
-        .map_err(err)?
-        .join("Video Agent Studio")
-        .join(job);
+    let dir = export_root(&app)?.join(job);
     fs::create_dir_all(&dir).map_err(err)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut child = command(&python)
@@ -272,14 +266,14 @@ async fn open_window(
     }
     let title = if project.is_some() {
         format!(
-            "{} — Video Agent Studio",
+            "{} — Veenara Film",
             name.chars()
                 .filter(|c| !c.is_control())
                 .take(100)
                 .collect::<String>()
         )
     } else {
-        "Video Agent Studio".into()
+        "Veenara Film".into()
     };
     let url =
         tauri::WebviewUrl::App(format!("index.html?timeline={timeline}&frame={frame}").into());
