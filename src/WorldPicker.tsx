@@ -6,6 +6,7 @@ import {
   alignStem,
   resolve,
   review,
+  reportSchema,
   visitSchema,
   worldSchema,
   takeSchema,
@@ -472,26 +473,173 @@ export function WorldPicker({
         )}
         <h3>Timeline visits · {visits.length}</h3>
         {visits.map((v, i) => (
-          <div className="world-row" key={i}>
-            <button onClick={() => open(v, v)}>
-              {v.label} · {v.place} · {v.continuity} · day {v.day} · frame{" "}
-              {v.at}
-            </button>
-            <small>{v.audio.length} linked stems</small>
-            <button
-              disabled={locked}
-              onClick={() =>
-                save(
-                  visits.filter((_, j) => i !== j),
-                  [],
-                )
-              }
-            >
-              Unpin · keep tracks
-            </button>
+          <div key={`${v.hash}:${i}:${v.label}`}>
+            <div className="world-row">
+              <button onClick={() => open(v, v)}>
+                {v.label} · {v.place} · {v.continuity} · day {v.day} · frame{" "}
+                {v.at}
+              </button>
+              <small>{v.audio.length} linked stems</small>
+              <button
+                disabled={locked || !!v.changes?.length}
+                onClick={() =>
+                  save(
+                    visits.filter((_, j) => i !== j),
+                    [],
+                  )
+                }
+              >
+                Unpin · keep tracks
+              </button>
+            </div>
+            <details className="change-report">
+              <summary>
+                World Change Report · {v.label} · {v.changes?.length ?? 0}
+              </summary>
+              <p>
+                Only lasting events at {v.place} belong here. Worlds reviews
+                each saved proposal. Camera moves, takes and rendering choices
+                stay in Film.
+              </p>
+              {v.changes?.map((r) => (
+                <p key={r.id}>
+                  Proposed · Day {r.day} · {r.kind} · {r.title} ·{" "}
+                  {r.id.slice(0, 8)}
+                </p>
+              ))}
+              <ChangeForm
+                visit={v}
+                locked={locked}
+                submit={(change) => {
+                  const next = visits.map((row, j) =>
+                    j === i
+                      ? visitSchema.parse({
+                          ...row,
+                          changes: [...(row.changes ?? []), change],
+                        })
+                      : row,
+                  );
+                  if (!save(next, []))
+                    throw Error("Could not save. Reopen this timeline.");
+                  tell(
+                    "Proposal added. After Film saves, review it in Worlds → Series continuity.",
+                  );
+                }}
+              />
+            </details>
           </div>
         ))}
       </fieldset>
     </div>
+  );
+}
+
+function ChangeForm({
+  visit,
+  locked,
+  submit,
+}: {
+  visit: Visit;
+  locked: boolean;
+  submit: (r: NonNullable<Visit["changes"]>[number]) => void;
+}) {
+  const [kind, choose] = useState("Damaged"),
+    [error, fail] = useState("");
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget,
+          f = new FormData(form);
+        try {
+          const day = Number(f.get("day"));
+          if (day < visit.day) throw Error("Choose the visit day or later.");
+          submit(
+            reportSchema.parse({
+              id: crypto.randomUUID(),
+              day,
+              title: f.get("title"),
+              kind,
+              ferry:
+                kind === "Ferry"
+                  ? {
+                      vessel: f.get("vessel"),
+                      crew: f.get("crew"),
+                      setup: Number(f.get("setup")),
+                      capacity: Number(f.get("capacity")),
+                    }
+                  : undefined,
+            }),
+          );
+          form.reset();
+          choose("Damaged");
+          fail("");
+        } catch (e) {
+          fail(String(e));
+        }
+      }}
+    >
+      <div className="world-choices">
+        <label>
+          Durable event
+          <select
+            name="kind"
+            value={kind}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {["Built", "Damaged", "Repaired", "Retired", "Use", "Ferry"].map(
+              (k) => (
+                <option key={k}>{k}</option>
+              ),
+            )}
+          </select>
+        </label>
+        <label>
+          Effective day
+          <input
+            required
+            type="number"
+            min={visit.day}
+            max={2147483647}
+            defaultValue={visit.day}
+            name="day"
+          />
+        </label>
+        <label>
+          What changed?
+          <input required maxLength={200} pattern=".*\S.*" name="title" />
+        </label>
+      </div>
+      {kind === "Ferry" && (
+        <div className="world-choices">
+          <label>
+            Vessel
+            <input name="vessel" required maxLength={60} />
+          </label>
+          <label>
+            Crew
+            <input name="crew" required maxLength={60} />
+          </label>
+          <label>
+            Setup days
+            <input type="number" min={2} max={365000} name="setup" required />
+          </label>
+          <label>
+            Trips per day
+            <input
+              type="number"
+              min={1}
+              max={1000000}
+              name="capacity"
+              required
+            />
+          </label>
+        </div>
+      )}
+      <button className="accent" disabled={locked}>
+        Propose in Worlds
+      </button>
+      <span role="alert">{error}</span>
+    </form>
   );
 }

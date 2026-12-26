@@ -1,4 +1,31 @@
 import test from "node:test";
+import { reportSchema } from "../src/worldLink";
+test("world reports exclude temporary direction and require ferry resources", () => {
+  const r = {
+    id: crypto.randomUUID(),
+    title: "Rail closure",
+    day: 40,
+    kind: "Damaged",
+  };
+  assert.equal(reportSchema.safeParse(r).success, true);
+  for (const kind of ["Camera", "Retake", "Ferry"])
+    assert.equal(reportSchema.safeParse({ ...r, kind }).success, false);
+  const ferry = {
+    crew: "Eastbank crew",
+    vessel: "Lotus",
+    setup: 2,
+    capacity: 60,
+  };
+  assert.ok(reportSchema.safeParse({ ...r, kind: "Ferry", ferry }).success);
+  for (const bad of [{ setup: 1 }, { capacity: 0 }, { crew: "Lotus" }])
+    assert.ok(
+      !reportSchema.safeParse({
+        ...r,
+        kind: "Ferry",
+        ferry: { ...ferry, ...bad },
+      }).success,
+    );
+});
 import assert from "node:assert/strict";
 import {
   resolve,

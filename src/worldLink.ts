@@ -1,7 +1,32 @@
 import { z } from "zod";
 const key = z.string().min(1).max(64);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
+export const reportSchema = z
+  .object({
+    id: z.uuid(),
+    day: z.int32(),
+    title: z.string().trim().min(1).max(200),
+    kind: z.enum(["Built", "Damaged", "Repaired", "Retired", "Use", "Ferry"]),
+    ferry: z
+      .object({
+        vessel: z.string().trim().min(1).max(60),
+        crew: z.string().trim().min(1).max(60),
+        setup: z.int().min(2).max(365000),
+        capacity: z.int().min(1).max(1000000),
+      })
+      .optional(),
+  })
+  .refine(
+    (r) =>
+      r.kind === "Ferry"
+        ? !!r.ferry &&
+          r.ferry.crew.toLowerCase() !== r.ferry.vessel.toLowerCase() &&
+          r.day + r.ferry.setup <= 2147483647
+        : !r.ferry,
+    "Assign separate vessel and crew and allow at least two setup days.",
+  );
 export const visitSchema = z.object({
+  changes: z.array(reportSchema).max(100).optional(),
   version: z.literal(1),
   id: key,
   hash,

@@ -61,3 +61,10 @@ dialog:has(.world-picker) {
 .world-picker p {
   margin: 7px 0;
 }
+.world-picker .change-report {
+  max-height: none;
+  margin: 8px 0 14px;
+}
+.world-picker .change-report input:user-invalid {
+  border-color: #ffad85;
+}
