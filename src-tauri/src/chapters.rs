@@ -35,7 +35,7 @@ pub async fn join_chapters(
     folder(&app, &job)?;
     let list = manifest(&names, &counts)?;
     let dest = crate::export_root(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    heavy("Film render",move || {
         let path = dest.join(format!("Master-{job}.mp4"));
         let file = dest.join(format!("{job}.ffconcat"));
         let frames: u32 = counts.iter().sum();

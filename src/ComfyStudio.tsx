@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { graph, outputs, type Output } from "./comfy";
 import { id } from "./model";
+import { exclusive } from "./engineQueue";
 export function ComfyStudio({ ingest }: { ingest: (file: File) => void }) {
   const [text, write] = useState(""),
     [prompt, describe] = useState(""),
@@ -34,13 +35,14 @@ export function ComfyStudio({ ingest }: { ingest: (file: File) => void }) {
       lock(false);
     }
   }
-  async function watch(key: string) {
+  async function watch(key: string, owned = false) {
     if (!/^[a-f0-9-]{1,64}$/i.test(key)) throw Error("Invalid job ID");
     list([]);
-    for (let i = 0; i < 1800 && !stop.current; i++) {
-      say(`Monitoring ${key}`);
+    for (let i = 0; i < 1800 && (owned || !stop.current); i++) {
+      if (!stop.current) say(`Monitoring ${key}`);
       const result = outputs(await call("/history/" + key), key);
       if (result) {
+        if (stop.current) return;
         list(result);
         say(`${result.length} image or video outputs`);
         return;
@@ -48,6 +50,7 @@ export function ComfyStudio({ ingest }: { ingest: (file: File) => void }) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     say("Monitoring stopped. Resume with the job ID.");
+    if (owned) throw Error("ComfyUI timed out. Check the local server.");
   }
   async function submit() {
     const data = graph(text, prompt, reference, seed);
@@ -61,7 +64,7 @@ export function ComfyStudio({ ingest }: { ingest: (file: File) => void }) {
     if (stop.current) return;
     const { prompt_id } = await call("/prompt", { prompt: data });
     select(prompt_id);
-    await watch(prompt_id);
+    await watch(prompt_id, true);
   }
   async function collect(file: Output) {
     const route = "/view?" + new URLSearchParams(file).toString();
@@ -133,7 +136,9 @@ export function ComfyStudio({ ingest }: { ingest: (file: File) => void }) {
             onChange={(e) => choose(+e.target.value)}
           />
         </label>
-        <button onClick={() => void run(submit)}>Queue local workflow</button>
+        <button onClick={() => void run(() => exclusive("ComfyUI", submit))}>
+          Queue local workflow
+        </button>
         <label>
           Job ID
           <input

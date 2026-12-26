@@ -23,7 +23,7 @@ pub async fn direct_sound(
     } else {
         python
     };
-    tauri::async_runtime::spawn_blocking(move||{
+    crate::heavy("Foley",move||{
         fs::create_dir_all(dir.parent().unwrap()).map_err(err)?;
         fs::create_dir(&dir).map_err(err)?;
         let mut child=command(&python).current_dir(&dir)

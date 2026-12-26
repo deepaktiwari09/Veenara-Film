@@ -69,7 +69,7 @@ pub async fn comfy(port: u16, route: String, payload: Option<Value>) -> ResultS<
 #[tauri::command]
 pub async fn still_clip(app: tauri::AppHandle, job: String, data: String) -> ResultS<String> {
     let dir = folder(&app, &job)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    heavy("Film render",move || {
         fs::create_dir_all(dir.parent().unwrap()).map_err(err)?;
         fs::create_dir(&dir).map_err(err)?;
         let result = (|| {

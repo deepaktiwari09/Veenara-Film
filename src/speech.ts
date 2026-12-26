@@ -34,7 +34,11 @@ export function payload(c: Cue, v: Voice | undefined, s: Settings) {
     instructions: [v?.direction, c.direction].filter(Boolean).join(". "),
   };
 }
-export async function synthesize(
+import { exclusive } from "./engineQueue";
+export function synthesize(...args: Parameters<typeof speak>) {
+  return exclusive("Speech", () => speak(...args), args[3]);
+}
+async function speak(
   c: Cue,
   v: Voice | undefined,
   s: Settings,
@@ -50,9 +54,9 @@ export async function synthesize(
   const started = Date.now();
   while (Date.now() - started < 900000) {
     await new Promise((r) => setTimeout(r, 1500));
-    signal.throwIfAborted();
     const item = JSON.parse(await call("/history/" + prompt_id))[prompt_id];
     if (!item) continue;
+    signal.throwIfAborted();
     if (item.status?.status_str === "error")
       throw Error("Drama 3 job failed. Check the local job record.");
     const file = item.outputs?.["2"]?.audio?.[0];

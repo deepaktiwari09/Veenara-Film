@@ -11,7 +11,7 @@ pub async fn blender_job(
     folder(&app, &job)?;
     let dir = crate::export_root(&app)?
         .join(format!("Blender-{job}"));
-    tauri::async_runtime::spawn_blocking(move || {
+    heavy("Blender",move || {
         let program = PathBuf::from(&exe);
         if !matches!(
             program.file_name().and_then(|s| s.to_str()),

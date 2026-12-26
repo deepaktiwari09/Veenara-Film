@@ -1,5 +1,6 @@
 import { Timeline, locate, total, sizes } from "./model";
 import { invoke } from "@tauri-apps/api/core";
+import { exclusive } from "./engineQueue";
 import { Reader, mix } from "./media";
 
 import { draw } from "./canvas";
@@ -19,7 +20,20 @@ import { maskAt } from "./engine/compositing";
 import { sourceAt } from "./engine/remap";
 import { evaluate, place } from "./engine/curves";
 export { draw, sound };
-export async function render(
+type RenderArgs =
+  Parameters<typeof renderFrames> extends [unknown, ...infer Args]
+    ? Args
+    : never;
+export function render(...args: RenderArgs) {
+  args[1]("Waiting for the shared render queue…");
+  return exclusive(
+    "Film render",
+    (report) => renderFrames(report, ...args),
+    args[2],
+  );
+}
+async function renderFrames(
+  report: (percent: number) => void,
   timeline: Timeline,
   progress: (value: string) => void,
   signal: AbortSignal,
@@ -53,6 +67,7 @@ export async function render(
   let lastYield = performance.now();
   try {
     for (let frame = 0; frame < n; frame++) {
+      report((95 * frame) / n);
       if (performance.now() - lastYield >= slice) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         lastYield = performance.now();
@@ -155,6 +170,7 @@ export async function render(
     if (control) await control.checkpoint();
     signal.throwIfAborted();
     control?.encoding();
+    report(96);
     progress("Encoding and verifying…");
     if (exchange)
       return await invoke<string>("exchange_job", {

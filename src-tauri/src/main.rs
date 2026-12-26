@@ -1,6 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod storage;
+mod engine;
+mod engine_client;
+fn heavy<T:Send+'static>(name:&'static str,work:impl FnOnce()->ResultS<T>+Send+'static)->tauri::async_runtime::JoinHandle<ResultS<T>>{
+    tauri::async_runtime::spawn_blocking(move||{
+        let mut job=engine::Ticket::new(name)?;
+        job.wait(||false)?;
+        let result=work();
+        job.finish(if result.is_ok(){"completed"}else{"failed"})?;
+        result
+    })
+}
 mod live_mcp;
 mod audio_agent;
 mod speech;
@@ -224,7 +235,7 @@ async fn lab(
     };
     let dir = export_root(&app)?.join(job);
     fs::create_dir_all(&dir).map_err(err)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    heavy("Film lab",move || {
         let mut child = command(&python)
             .current_dir(&dir)
             .args(["-B", "-c", include_str!("../lab.py")])
@@ -298,13 +309,20 @@ fn mcp_config(app: tauri::AppHandle) -> ResultS<String> {
 }
 fn main() {
     tauri::Builder::default()
+        .on_page_load(|view, payload| {
+            if matches!(payload.event(),tauri::webview::PageLoadEvent::Started){
+                engine_client::release(view.label());
+            }
+        })
         .manage(agents::Jobs::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                engine_client::release(window.label());
                 window.state::<agents::Jobs>().stop_window(window.label())
             }
         })
         .invoke_handler(tauri::generate_handler![
+            engine_client::engine_job,
             speech::speech,
             foley::direct_sound,
             open_window,

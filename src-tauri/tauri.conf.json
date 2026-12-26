@@ -1,6 +1,6 @@
 {
   "productName": "Veenara Film",
-  "version": "0.96.0",
+  "version": "0.96.1",
   "identifier": "com.deepaktiwari09.videoagentstudio",
   "build": {
     "beforeBuildCommand": "npm run build",

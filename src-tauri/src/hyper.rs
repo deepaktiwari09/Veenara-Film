@@ -14,7 +14,7 @@ pub async fn hyper_project(
     }
     let root = crate::export_root(&app)?
         .join(format!("HyperFrames-{job}"));
-    tauri::async_runtime::spawn_blocking(move || {
+    heavy("HyperFrames",move || {
         fs::create_dir_all(root.parent().unwrap()).map_err(err)?;
         fs::create_dir(&root).map_err(err)?;
         fs::create_dir(root.join("compositions")).map_err(err)?;
