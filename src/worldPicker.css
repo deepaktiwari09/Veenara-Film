@@ -1,0 +1,63 @@
+dialog:has(.world-picker) {
+  width: min(980px, 95vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+.world-picker {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.world-picker fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.world-picker label {
+  display: block;
+  margin: 8px 0;
+}
+.world-picker :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  margin: 5px 0;
+  width: 100%;
+}
+.world-picker :is(summary, h3) {
+  font-weight: 600;
+  color: var(--lime);
+}
+.world-picker summary {
+  cursor: pointer;
+}
+.world-picker details {
+  border-top: var(--line);
+  padding: 10px 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.world-choices,
+.world-columns {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.world-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+}
+.world-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.world-flags,
+.world-picker [role="alert"] {
+  color: #ffd49b;
+  background: #312b24;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 10px 0;
+}
+.world-picker p {
+  margin: 7px 0;
+}

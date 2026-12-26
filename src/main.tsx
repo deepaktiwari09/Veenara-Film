@@ -192,6 +192,7 @@ import { ResearchStudio } from "./ResearchStudio";
 import { ReframeStudio } from "./ReframeStudio";
 import { composite, exposureBase, type CutContext } from "./transition";
 import { Continuity } from "./ContinuityStudio";
+import { WorldPicker } from "./WorldPicker";
 import { FlightStudio, applyFlight } from "./FlightStudio";
 import { carry } from "./continuity";
 import { MotionStudio } from "./MotionStudio";
@@ -1003,7 +1004,7 @@ function Studio({
         !c.media &&
         !c.locks.includes("Environment") &&
         !p.locks?.includes("Environment")
-          ? ["World Builder", "World Continuity"]
+          ? ["Worlds", "World Builder", "World Continuity"]
           : []),
         ...studios
           .filter(
@@ -2033,6 +2034,9 @@ function Studio({
               </button>
             )}
             <div className="grow" />
+            <button disabled={!!busy} onClick={() => openModal("Worlds")}>
+              Worlds
+            </button>
             {!!n && (
               <>
                 <select
@@ -3927,7 +3931,21 @@ function Studio({
         )}
       {modal && (
         <Modal key={modal} title={modal} close={() => D("")}>
-          {modal === "Review MCP character" && characterProposal ? (
+          {modal === "Worlds" ? (
+            <WorldPicker
+              timeline={t}
+              frame={frame}
+              locked={!!p.locks?.some((k) => k === "Environment" || k === "Sequence")}
+              audioLocked={!!p.locks?.includes("Audio")}
+              save={(visits, tracks) => {
+                if (current.current !== lib) return false;
+                return edit((_, __, tl) => {
+                  tl.worldVisits = visits;
+                  if (tracks.length) (tl.tracks ??= []).push(...tracks);
+                });
+              }}
+            />
+          ) : modal === "Review MCP character" && characterProposal ? (
             <div data-human-only>
               <h3>{characterProposal.scene.actor}</h3>
               {characterProposal.scene.puppet ? (

@@ -137,6 +137,8 @@ export function enforce(before: Project, after: Project) {
     )
       deny("Graphics");
     if (!next) deny("Timeline");
+    if ((locks.includes("Environment") || locks.includes("Sequence")) &&
+        different(t.worldVisits, next.worldVisits)) deny("World visits");
     if (
       locks.includes("Script") &&
       (t.script !== next.script || different(t.drafts, next.drafts))

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod storage;
+mod worlds;
 mod engine;
 mod engine_client;
 fn heavy<T:Send+'static>(name:&'static str,work:impl FnOnce()->ResultS<T>+Send+'static)->tauri::async_runtime::JoinHandle<ResultS<T>>{
@@ -322,6 +323,9 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            worlds::world_heads,
+            worlds::world_snapshot,
+            worlds::world_audio,
             engine_client::engine_job,
             speech::speech,
             foley::direct_sound,

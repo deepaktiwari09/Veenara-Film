@@ -7,6 +7,7 @@ import { grade } from "./engine/grade";
 import { captions } from "./engine/captions";
 import { graphic, template } from "./engine/graphics";
 import { remap } from "./engine/remap";
+import { visitSchema } from "./worldLink";
 import { curve } from "./engine/curves";
 import { videoLane } from "./engine/runtime";
 import { gag } from "./engine/comedy";
@@ -136,6 +137,7 @@ const projectData = z.object({
         memory: name.optional(),
         plan: planSchema.optional(),
         script: name,
+        worldVisits: z.array(visitSchema).optional(),
         drafts: z.array(draftSchema).optional(),
         cues: z.array(cueSchema).optional(),
         director: directorSchema.optional(),

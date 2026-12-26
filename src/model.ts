@@ -233,6 +233,7 @@ export type Clip = ItemLog & {
   notes: string[];
 };
 export type Timeline = {
+  worldVisits?: import("./worldLink").Visit[];
   qualityHistory?: import("./regression").History;
   captions?: import("./engine/captions").Captions;
   graphics?: import("./engine/graphics").Graphic[];

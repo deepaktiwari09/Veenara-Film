@@ -1,10 +1,11 @@
 [package]
 name="veenara-film"
-version="0.96.1"
+version="0.97.0"
 edition="2021"
 [build-dependencies]
 tauri-build= { version = "2", features = [] }
 [dependencies]
+ring="0.17"
 tauri= { version = "2", features = [] }
 serde_json="1"
 rusqlite= {version="0.37",features= ["bundled"] }
